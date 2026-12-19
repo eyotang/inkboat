@@ -13,6 +13,8 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  onClosing(request:()=>Promise<boolean>):void;
+  closeWindow():void;
   pane(
     kind: "pet" | "reference" | "phone",
     render: () => unknown,

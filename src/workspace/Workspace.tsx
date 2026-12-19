@@ -34,6 +34,12 @@ export function Workspace(p: { app: ApplicationState }) {
     p.app.navigation;
   return (
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
+      {p.app.closing.warning()?<View class="gap-2 bg-[#fff2cc] p-2">
+      <Text class="text-[#854216]">{p.app.closing.warning()}</Text>
+      <View class="flex-row gap-2"><Action label="继续编辑" run={p.app.closing.cancel}/>
+      {p.app.closing.canLeave()?<Action label="确认仍要关闭" run={p.app.leave}/>:null}
+      </View>
+      </View>:null}
       {p.app.session.conflict() || (!ready() && status().includes("副本")) ? <Recovery app={p.app}/> : null}
       {focus() ? <Action label="退出专注" run={()=>{p.app.appearance.exit();focus.set(false)}} /> : <Toolbar app={p.app} />}
       {!hasFiles && failed() && ready() ? (

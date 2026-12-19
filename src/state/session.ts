@@ -45,6 +45,7 @@ export function createSession(disk: Disk) {
       resolving.set(false);
     }
   }
+  const loading = signal(true);
   const previousPath = signal("");
   async function load() {
     try {
@@ -56,6 +57,8 @@ export function createSession(disk: Disk) {
       status.set(loaded.status);
     } catch {
       status.set("读取失败，已禁止写入");
+    } finally {
+      loading.set(false);
     }
   }
   function edit(change: () => void) {
@@ -78,6 +81,7 @@ export function createSession(disk: Disk) {
     repo.save(JSON.stringify(data()));
   }
   return {
+    loading,
     conflict,
     resolve,
     resolving,

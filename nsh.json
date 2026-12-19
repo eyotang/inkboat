@@ -1,6 +1,7 @@
 {
   "name": "砚舟 InkBoat",
   "capabilities": {
+    "application": true,
     "audio": true,
     "picker": true,
     "network": {

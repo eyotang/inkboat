@@ -1,3 +1,4 @@
+import {onClosing,closeWindow} from "./closing";
 import { pane } from "./panes";
 import { rankFiles, removeRank } from "./cache";
 import { speak } from "./speech";
@@ -14,6 +15,7 @@ import {
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  onClosing,closeWindow,
   pane,
   font: registerFont,
   rankFiles,

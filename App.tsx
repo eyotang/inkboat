@@ -15,6 +15,7 @@ function App() {
     runLocal,
     streamLocal,
   });
+  desktop.onClosing(app.closing.request);
   void app.session.load();
   return <Workspace app={app} />;
 }
