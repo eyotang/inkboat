@@ -13,6 +13,7 @@ export const kinds = [
 export type Kind = (typeof kinds)[number];
 export type Card = {
   character?: Profile;
+  referenceId?: number;
   tag?: string;
   syncJot?: boolean;
   node?: number;
@@ -30,7 +31,8 @@ export function validateCards(cards: Card[]) {
         !c ||
         (c.syncJot !== undefined &&
           (typeof c.syncJot !== "boolean" || c.kind !== "灵感")) ||
-        !!(c.character!==undefined&&(c.kind!=="角色"||!validProfile(c.character))) ||
+        (c.referenceId!==undefined && (c.kind!=="角色"||!Number.isSafeInteger(c.referenceId))) ||
+        (c.character!==undefined&&(c.kind!=="角色"||!validProfile(c.character))) ||
         !kinds.includes(c.kind) ||
         typeof c.title !== "string" ||
         typeof c.content !== "string" ||

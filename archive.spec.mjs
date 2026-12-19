@@ -185,3 +185,39 @@ test("移动卷章后保留独立空卷及章节 ID", async () => {
     originalIds.reverse(),
   );
 });
+test("原版角色库按编号更新，保留分组、头像、别名、关系和其他资料",()=>{
+ const key="idb/reference.json";
+ const doc={version:1,bookId:"1",characters:[{id:13,bookId:"1",name:"同名",sortNo:3,role:1,aliases:["海"],voice:"短句",groupId:18,avatar:"图",relationships:{ref:8}},{id:6,bookId:"1",name:"同名",sortNo:1,role:3}],characterGroups:[{id:18,title:"船队"}],characterRelations:[{id:90,bookId:"1",fromId:13,toId:6,label:"亲人",relationType:"family"}],characterCanvasPositions:{13:{x:50,y:70}},worldSettings:[{id:3,name:"遗迹"}]};
+ const make=value=>packed((f,m)=>{m.counts.idb.reference=1;f[key]=encode({db:"ew-local-reference",store:"book-reference",keyPath:null,records:[{key:"1",value}]})});
+ const raw=make(doc),sha=digest(raw),data=importArchive(raw,"role").data;
+ const cards=data.books[0].cards;
+ assert.deepEqual(cards.map(c=>c.referenceId),[6,13]);
+ assert.equal(cards[1].links[0].to,cards[0].node);
+ assert.deepEqual(read(unzipSync(exportArchive(data,raw))[key]).records[0].value,doc);
+ cards[1].title="新名";cards[1].character.voice="长句";cards.reverse();
+ cards.push({kind:"角色",title:"新角",removed:false,content:"新备注",character:{aliases:["小蓝"],role:2}});
+ const result=exportArchive(data,raw),value=read(unzipSync(result)[key]).records[0].value;
+ assert.equal(digest(raw),sha);
+ for(const k of ["characterGroups","characterRelations","characterCanvasPositions","worldSettings"])assert.deepEqual(value[k],doc[k]);
+ assert.deepEqual(value.characters[0],{...doc.characters[0],name:"新名",voice:"长句",sortNo:1});
+ const cold=importArchive(result,"again").data.books[0].cards;
+ assert.deepEqual(cold.map(c=>c.title),["新名","同名","新角"]);assert.equal(cold[2].content,"新备注");
+ assert.throws(()=>importArchive(make({...doc,bookId:"2"}),"bad"),/归属/);
+ cards[0].removed=true;assert.throws(()=>exportArchive(data,raw),/恢复原角色/);
+});
+test("本地角色分组跨批同号合并与原版格式重开",async()=>{
+ const {combineArchives}=await import("./src/exchange/combine.ts");
+ const packages=["甲","乙"].map(name=>{
+ const lib=initial();
+ lib.books[0].cards=[{kind:"角色",title:name,character:{age:"20",gender:1,group:"组"+name,tags:["灯",name]},node:1,links:[{to:2,label:"同伴"}],content:"记"+name,removed:false},{kind:"角色",title:"助手",node:2,content:"",removed:false}];
+ return exportArchive(lib);
+ });
+ const merged=combineArchives(packages);
+ const data=importArchive(merged,"batch").data;
+ const reopened=importArchive(exportArchive(data,merged),"cold").data;
+ for(const [i,name] of ["甲","乙"].entries()){
+ const [a,b]=reopened.books[i].cards;
+ assert.equal(a.character.group,"组"+name);assert.equal(a.character.age,"20");assert.deepEqual(a.character.tags,["灯",name]);
+ assert.equal(a.title,name);assert.equal(a.content,"记"+name);assert.equal(a.links[0].to,b.node);
+ }
+});

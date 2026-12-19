@@ -25,6 +25,10 @@ test("同名书角色资料分开、按别名找回", async () => {
       await a.type("id:cardContent", "旧文");
       await a.press("角色资料");
       await a.press("反派");
+      await a.press("其他");
+      await a.type("id:profile-group", "船队");
+      await a.type("id:profile-tags", "潮、雾");
+      await a.type("id:profile-age", "廿一");
       await a.type("id:aliases", "小岚、阿蓝");
       for (const key of [
         "appearance",
@@ -56,6 +60,10 @@ test("同名书角色资料分开、按别名找回", async () => {
       await a.press("船长");
       await a.press("角色资料");
       await a.waitFor("✓ 反派");
+      await a.waitFor("✓ 其他");
+      expect(a.value("id:profile-group")).toBe("船队");
+      expect(a.value("id:profile-tags")).toBe("潮、雾");
+      expect(a.value("id:profile-age")).toBe("廿一");
       expect(a.requests().length).toBe(0);
     }
   }
