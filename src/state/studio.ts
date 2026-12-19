@@ -1,4 +1,5 @@
-import {tagOf} from "../core/cards";
+import { createThreads } from "./threads";
+import { tagOf } from "../core/cards";
 import { signal, effect } from "nsh";
 import { breakdown, dialogue } from "../core/studio";
 import { digest } from "../exchange/archive";
@@ -10,11 +11,12 @@ type Book = ReturnType<Session["b"]>;
 type Mode = "拆解" | "全书报告" | "写作对话";
 const hash = (s: string) => digest(new TextEncoder().encode(s));
 export function createStudio(
-  { data, b, ready, edit, failed }: Session,
+  session: Session,
   disk: Desktop,
   run: Services["runLocal"],
   model: () => string,
 ) {
+  const { data, b, ready, edit, failed } = session;
   const opened = signal(false),
     message = signal(""),
     busy = signal(false),
@@ -28,10 +30,17 @@ export function createStudio(
     thread: string;
     question: string;
   } | null>(null);
-  const turns = () => b().runs.filter((r) => r.turn);
-  const threadId = () => thread() || turns()[0]?.turn?.thread || "1";
+  const turns = () => b().runs.filter((r) => r.turn && !r.turn.removed);
+  function unusedThread() {
+    const ids = new Set(b().runs.map((r) => r.turn?.thread));
+    let id = 1;
+    while (ids.has(String(id))) id++;
+    return String(id);
+  }
+  const threadId = () => thread() || turns()[0]?.turn?.thread || unusedThread();
   const history = () => turns().filter((r) => r.turn?.thread === threadId());
   const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
+  const directory = createThreads(session, busy, select, threadId);
   function reset() {
     preview.set(null);
     question.set("");
@@ -43,6 +52,7 @@ export function createStudio(
   effect(() => {
     if (current !== b()) {
       current = b();
+      directory.reset();
       reset();
       opened.set(false);
     }
@@ -54,6 +64,7 @@ export function createStudio(
   function select(id: string) {
     reset();
     thread.set(id);
+    directory.group.set("");
   }
   async function pick() {
     if (busy() || !ready()) return;
@@ -160,7 +171,12 @@ export function createStudio(
       const r = await run(model(), p.text, p.task);
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话")
-        r.turn = { thread: p.thread, question: p.question };
+        r.turn = {
+          thread: p.thread,
+          question: p.question,
+          group: p.owner.runs.find((x) => x.turn?.thread === p.thread)?.turn
+            ?.group,
+        };
       else r.study = hash(p.text);
       edit(() => p.owner.runs.unshift(r));
       preview.set(null);
@@ -177,7 +193,7 @@ export function createStudio(
     if (!b().runs.includes(r) || r.applied) return;
     edit(() => {
       b().cards.push({
-        tag:r.turn?tagOf(r.output):undefined,
+        tag: r.turn ? tagOf(r.output) : undefined,
         kind: r.turn ? "灵感" : "参考",
         title: r.turn?.question.slice(0, 32) || r.task,
         content: r.output,
@@ -187,6 +203,7 @@ export function createStudio(
     });
   }
   return {
+    directory,
     opened,
     toggle,
     staged,
@@ -201,7 +218,7 @@ export function createStudio(
     history,
     select,
     threadId,
-    newThread: () => select(Date.now() + "-" + b().runs.length),
+    newThread: () => select(unusedThread()),
     preview: () => (preview()?.owner === b() ? preview() : null),
     cancel: () => preview.set(null),
     retain,

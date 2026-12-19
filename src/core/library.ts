@@ -182,7 +182,7 @@ export function decode(raw: string | null | undefined): Library {
       b.runs.some(
         (r) =>
           !r ||
-          (r.turn!==undefined&&(!r.turn||typeof r.turn.thread!=="string"||typeof r.turn.question!=="string"||r.task!=="写作对话"))||
+          (r.turn!==undefined&&(!r.turn||(r.turn.group!==undefined&&typeof r.turn.group!=="string")||(r.turn.removed!==undefined&&typeof r.turn.removed!=="boolean")||typeof r.turn.thread!=="string"||typeof r.turn.question!=="string"||r.task!=="写作对话"))||
           (r.study!==undefined&&(typeof r.study!=="string"||!/^([a-f0-9]{64})$/.test(r.study)))||
           typeof r.task !== "string" ||
           typeof r.output !== "string" ||

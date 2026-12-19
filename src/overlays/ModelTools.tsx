@@ -80,7 +80,7 @@ export function ModelTools(p: { app: ApplicationState }) {
       <Text class="dark:text-[#faf7ef]">
         本书工作流历史 · 输入 / 输出 token 合计 {totals().input} / {totals().output}
       </Text>
-      {(b().runs ?? []).map((r) => (
+      {(b().runs ?? []).filter(r=>!r.turn?.removed).map((r) => (
         <Action
           label={
             r.task +

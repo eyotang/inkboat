@@ -101,3 +101,89 @@ test("多轮对话主动确认、失败重试、新线程隔离和灵感留存",
   await app.press("春");
   expect(app.value("id:cardContent")).toBe("答复2");
 });
+test("对话分组、按回答检索、整组回收、重开恢复与历史隔离", async () => {
+  const runs = ["冬", "秋", "春"].map((question, i) => ({
+    task: "写作对话",
+    turn: { thread: i === 1 ? "2" : "1", question },
+    model: "fixture",
+    output: "回声" + question,
+    time: 1700000000000 - i,
+    inputTokens: 1,
+    outputTokens: 1,
+    applied: false,
+  }));
+  const raw = JSON.stringify({
+    index: 0,
+    books: [
+      {
+        name: "渡口",
+        index: 0,
+        notes: "",
+        chapters: [{ title: "序", body: "", history: [] }],
+        runs,
+      },
+    ],
+  });
+  let a = await open("./App.tsx", {
+    ...opts,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  const enter = async () => {
+    await a.waitFor("已保存");
+    await a.keyboard.press("mod+k");
+    await a.type("id:globalQuery", "Agent 写作");
+    await a.keyboard.press("enter");
+    await a.press("搜索与管理对话");
+  };
+  await enter();
+  await a.type("id:threadGroup", "节气");
+  await a.press("设置当前对话分组");
+  await a.press("分组 · 节气");
+  expect(a.shows("打开对话 · 秋")).toBe(false);
+  await a.type("id:threadQuery", "回声春");
+  await a.press("回收对话 · 春");
+  await a.waitFor("已保存");
+  const rows = JSON.parse(a.storage()["library.v1"]).books[0].runs;
+  expect(rows.filter((r: any) => r.turn.removed).length).toBe(2);
+  expect(rows[1].turn.removed === undefined).toBe(true);
+  a = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await enter();
+  expect(a.shows("回声冬")).toBe(false);
+  await a.type("id:studioQuestion", "续");
+  await a.press("预览对话输入");
+  expect(a.shows("回声春")).toBe(false);
+  await a.press("对话回收站");
+  await a.press("分组 · 节气");
+  await a.press("恢复对话 · 冬");
+  await a.waitFor("回声春");
+  await a.waitFor("已保存");
+  expect(a.requests().length).toBe(0);
+  expect(
+    JSON.parse(a.storage()["library.v1"]).books[0].runs[2].turn.removed,
+  ).toBe(false);
+});
+test("全回收后新对话避开历史标识", async () => {
+  const a = await open("./App.tsx", {
+    ...opts,
+    network: { [route]: { body: { response: "合成回复" } } },
+  });
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.press("工具");
+  await a.type("id:localModel", "fixture");
+  await a.press("拆解与写作对话");
+  for (const q of ["旧会话", "新会话"]) {
+    await a.type("id:studioQuestion", q);
+    await a.press("预览对话输入");
+    await a.press("确认本机生成");
+    await a.waitFor("合成回复");
+    if (q === "旧会话") {
+      await a.press("搜索与管理对话");
+      await a.press("回收对话 · 旧会话");
+    }
+  }
+  await a.waitFor("已保存");
+  const runs = JSON.parse(a.storage()["library.v1"]).books[0].runs;
+  expect(runs[0].turn.thread !== runs[1].turn.thread).toBe(true);
+  expect(a.requests()[1].body!.includes("旧会话")).toBe(false);
+});
