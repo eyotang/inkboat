@@ -10,6 +10,13 @@ import { Editor } from "./Editor";
 import { Typeset } from "./Typeset";
 import { Tools } from "../overlays/Tools";
 export function Workspace(p: { app: ApplicationState }) {
+  const session = p.app.session;
+  // Never mount native input buffers or editor shortcuts against a provisional book.
+  return <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
+    {session.ready() ? <Unlocked app={p.app}/> : <Recovery app={p.app}/>}
+  </View>;
+}
+function Unlocked(p: { app: ApplicationState }) {
   const { focus } = p.app.desk;
   const words=(text:string)=>p.app.desk.prefs().spaces?Array.from(text).length:count(text);
   const nav = p.app.navigation;
@@ -40,7 +47,6 @@ export function Workspace(p: { app: ApplicationState }) {
       {p.app.closing.canLeave()?<Action label="确认仍要关闭" run={p.app.leave}/>:null}
       </View>
       </View>:null}
-      {p.app.session.conflict() || (!ready() && status().includes("副本")) ? <Recovery app={p.app}/> : null}
       {focus() ? <Action label="退出专注" run={()=>{p.app.appearance.exit();focus.set(false)}} /> : <Toolbar app={p.app} />}
       {!hasFiles && failed() && ready() ? (
         <Text class="bg-[#a42f23] p-2 text-white">

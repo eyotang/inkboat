@@ -9,7 +9,9 @@ import { Input } from "nsh/base";
 import { Action, dark } from "../ui/Action";
 import { splitTitle } from "../core/library";
 export function Editor(p: { app: ApplicationState }) {
-  cleanup(()=>p.app.closing.composing.set(false))
+  let mounted = true;
+  const acceptsInput = () => mounted && p.app.session.ready();
+  cleanup(()=>{mounted=false;p.app.closing.composing.set(false)})
   let draft: {focus():void;setSelection(start:number,end:number):void}|undefined;
   const { b, c } = p.app.session;
   const {
@@ -183,13 +185,13 @@ export function Editor(p: { app: ApplicationState }) {
         multiline
         testID="draft"
         ref={(ref)=>{draft=ref}}
-        onCompositionChange={(e)=>p.app.closing.composing.set(e.composing)}
-        onSelectionChange={(e)=>{p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
+        onCompositionChange={(e)=>{if(acceptsInput())p.app.closing.composing.set(e.composing)}}
+        onSelectionChange={(e)=>{if(!acceptsInput())return;p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
         onCaretMove={(e)=>p.app.paper.pulse(e.bounds.origin.x,e.bounds.origin.y,e.bounds.size.height)}
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>
-          {p.app.manuscript.input(e.value);p.app.challenge.input()}
+          {if(!acceptsInput())return;p.app.manuscript.input(e.value);p.app.challenge.input()}
         }
       />
       <Pulse app={p.app}/>
