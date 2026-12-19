@@ -1,3 +1,4 @@
+import {worldTypes} from "../core/world";
 import {Character} from "./Character";
 import {eventFields,dateOf} from "../core/dates";
 import {Field} from "../ui/Field";
@@ -83,6 +84,10 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
             )}
             {m.kind()==="角色"&&!m.removed()&&m.active()?.title?<Action label="高亮下一处角色名" run={()=>p.locate(m.active()?.title??"")}/>:null}
             {m.kind()==="角色"&&!m.removed()?<Character cards={m}/>:null}
+            {m.kind()==="设定"&&!m.removed()?<View class="gap-2">
+            <Field testID="worldGroup" placeholder="设定分组，留空移出" value={m.active()?.world?.group??""} change={group=>m.world({group})}/>
+            <View class="flex-row flex-wrap gap-2">{worldTypes.map((name,type)=><Action label={((m.active()?.world?.type??5)===type?"✓ ":"")+name} run={()=>m.world({type})}/>)}</View>
+            </View>:null}
             <Relations app={p.app}/>
             {m.kind()==="时间线"&&!m.removed()?<View class="gap-1">
             {(Object.keys(eventFields) as (keyof typeof eventFields)[]).map(k=><Field testID={"event-"+k} placeholder={eventFields[k]} value={m.active()?.event?.[k]??""} change={v=>m.editEvent(k,v)}/>)}

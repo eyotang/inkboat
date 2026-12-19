@@ -1,3 +1,5 @@
+import {cardDetails} from "../core/cards";
+import {bookLabel} from "../core/identity";
 import { Canvas, Scroll, Text, View, windowSize, signal } from "nsh";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
@@ -86,7 +88,7 @@ export function Reference(p: Props) {
   return (
     <Scroll class="flex-1 bg-[#f7f3e7] dark:bg-[#193330]">
       <View class="gap-3 p-4">
-        <Text class="text-xl dark:text-white">{b().name}</Text>
+        <Text class="text-xl dark:text-white">{bookLabel(app.session.data(),b())}</Text>
         <Text class="dark:text-white">{b().notes || "暂无作品设定"}</Text>
         <View class="flex-row flex-wrap gap-2">
           {["", "角色", "设定", "灵感", "参考", "大纲", "时间线"].map((x) => (
@@ -100,7 +102,7 @@ export function Reference(p: Props) {
               <Text class="text-base font-bold dark:text-white">
                 {c.kind} · {c.title}
               </Text>
-              <Text class="dark:text-white">{c.content}</Text>
+              <Text class="dark:text-white">{cardDetails(c)}</Text>
             </View>
           ))}
       </View>

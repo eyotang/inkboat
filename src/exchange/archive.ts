@@ -1,4 +1,4 @@
-import {readCharacters,characterWriter} from "./characters.ts";
+import {readReferences,referenceWriter} from "./references.ts";
 import { zipSync, unzipSync, sha256 } from "../../vendor/codec.mjs";
 import { compatible, readTransfer } from "./legacy.ts";
 import { decode, sameJson, type Library } from "../core/library.ts";
@@ -268,7 +268,7 @@ export function importArchive(bytes: Uint8Array, batch: string) {
       ).books[0];
       item.originalGroup =
         lib.groups.find((g) => String(g.id) === String(b.groupId))?.title ?? "";
-      if(refs)item.cards.push(...readCharacters(refs,String(b.id)));
+      if(refs)item.cards.push(...readReferences(refs,String(b.id)));
       item.archive = { source, batch };
       for (const c of item.chapters) {
         const id = (c as any).legacy.chapter.id;
@@ -332,7 +332,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
     fonts = base?.fonts ?? [];
   const refKey="idb/reference.json";
   const refs=files[refKey]?parse(files,refKey):{db:"ew-local-reference",store:"book-reference",keyPath:null,records:[]};
-  const saveCharacters=characterWriter(refs);
+  const saveReferences=referenceWriter(refs);
   let changedRefs=false;
   const allocGroup = allocator(lib.groups),
     groupMap = new Map<string, number>();
@@ -358,7 +358,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
       bookId = String(id);
     ensure(!ids.has(Number(id)), "同一批次包含重复作品");
     ids.add(Number(id));
-    if(saveCharacters(bookId,b.cards,!!old))changedRefs=true;
+    if(saveReferences(bookId,b.cards,!!old))changedRefs=true;
     const record = old ?? {
       ...transfer.book,
       id,

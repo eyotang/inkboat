@@ -1,3 +1,5 @@
+import { eventFields } from "./dates.ts";
+import { validWorld, worldInfo, type World } from "./world.ts";
 import { describe, validProfile, type Profile } from "./character.ts";
 import { compareEvents, type EventFields } from "./dates.ts";
 export const kinds = [
@@ -12,6 +14,7 @@ export const kinds = [
 ] as const;
 export type Kind = (typeof kinds)[number];
 export type Card = {
+  world?: World;
   character?: Profile;
   referenceId?: number;
   event?: EventFields;
@@ -33,8 +36,10 @@ export function validateCards(cards: Card[]) {
         (c.syncJot !== undefined &&
           (typeof c.syncJot !== "boolean" || c.kind !== "灵感")) ||
         (c.referenceId !== undefined &&
-          (!["角色", "时间线"].includes(c.kind) ||
+          (!["角色", "时间线", "设定"].includes(c.kind) ||
             !Number.isSafeInteger(c.referenceId))) ||
+        (c.world !== undefined &&
+          (c.kind !== "设定" || !validWorld(c.world))) ||
         (c.event !== undefined &&
           (c.kind !== "时间线" ||
             !c.event ||
@@ -93,6 +98,7 @@ export function findCards(
       c.removed === removed &&
       (!term ||
         c.title.toLowerCase().includes(term) ||
+        worldInfo(c.world).toLowerCase().includes(term) ||
         describe(c.character).toLowerCase().includes(term) ||
         c.content.toLowerCase().includes(term)),
   );
@@ -130,11 +136,22 @@ export function cardLabels(cards: Card[]) {
     cards.map((c, i) => {
       const name = title(c);
       if (names.get(name) === 1) return [c, name];
-      const hint = c.character?.group || c.character?.aliases?.[0];
+      const hint =
+        c.world?.group || c.character?.group || c.character?.aliases?.[0];
       return [
         c,
         name + " · " + c.kind + " " + (i + 1) + (hint ? " · " + hint : ""),
       ];
     }),
   );
+}
+
+export function cardDetails(c: Card) {
+  const metadata = Object.entries(eventFields).flatMap(([k, title]) => {
+    const text = c.event?.[k as keyof typeof eventFields];
+    return text ? [title + " · " + text] : [];
+  });
+  return [c.content, describe(c.character), worldInfo(c.world), ...metadata]
+    .filter(Boolean)
+    .join("\n");
 }

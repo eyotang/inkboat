@@ -142,6 +142,11 @@ export function createCards(
       if(!card||card.removed||card.kind!=="时间线")return;
       edit(()=>{card.event={...card.event,[key]:value}});
     },
+    world(change:Partial<import("../core/world").World>){
+      const card=active();
+      if(!card||card.removed||card.kind!=="设定")return;
+      edit(()=>{card.world={type:5,...card.world,...change}});
+    },
     profile(change:Profile){
       const card=active();
       if(!card||card.removed||card.kind!=="角色")return;
