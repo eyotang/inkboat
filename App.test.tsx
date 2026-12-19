@@ -289,3 +289,48 @@ test("无目录大稿失败提示与重试保护", async () => {
   expect(app.storage()["library.v1"] === raw).toBe(true);
   expect(app.value("id:draft")).toBe("尾");
 });
+
+for (const names of [[], ["空卷", "卷乙"]]) {
+  test("空书往返首次编辑 " + names.length, async () => {
+    const app = await open("./App.tsx", {
+      width: 1100,
+      height: 780,
+      platform: "macos",
+    });
+    await app.waitFor("尚未写入");
+    await app.press("继续写作");
+    await app.press("工具");
+    const raw = JSON.stringify({
+      version: 1,
+      book: { id: 5, title: "空书" },
+      volumes: names.map((title, id) => ({ title, id })),
+      chapters: [],
+    });
+    app.onPick(() => [
+      { name: "empty.json", data: new TextEncoder().encode(raw) },
+    ]);
+    await app.press("选择旧库或 JSON");
+    await app.waitFor("已解析，请点追加导入确认");
+    await app.press("追加导入");
+    await app.waitFor("已保存");
+    const next = await open("./App.tsx", {
+      width: 1100,
+      height: 780,
+      storage: app.storage(),
+    });
+    await next.waitFor("已保存");
+    await next.press("继续写作");
+    await next.press("工具");
+    await next.press("导出易作单书 JSON");
+    const payload = JSON.parse(next.value("id:transfer")!);
+    expect(payload.volumes.length).toBe(names.length);
+    expect(payload.chapters.length).toBe(0);
+    await next.press("工具");
+    await next.type("id:draft", "开篇");
+    await next.waitFor("已保存");
+    const b = JSON.parse(next.storage()["library.v1"]).books[1];
+    expect(b.chapters.length).toBe(1);
+    expect(b.chapters[0].volume).toBe(names[0] ?? "第一卷");
+    expect(b.chapters[0].body).toBe("开篇");
+  });
+}

@@ -96,7 +96,7 @@ export async function legacy(
           b.chapters.push(c);
         }
       if (b.chapters.length !== items.length) throw Error("缺卷");
-      if (!items.length) b.chapters.push(chapter(1));
+
       return b;
     });
   return decode(JSON.stringify({ books: result, index: 0 }));
@@ -150,7 +150,7 @@ export function readTransfer(raw: string) {
       b.chapters.push(c);
     }
   if (b.chapters.length !== chapters.length) throw Error("缺卷");
-  if (!chapters.length) b.chapters.push(chapter(1));
+
   return decode(JSON.stringify({ books: [b], index: 0 }));
 }
 export function compatible(b: ReturnType<typeof book>) {
@@ -204,12 +204,10 @@ export function compatible(b: ReturnType<typeof book>) {
           ? c.formatted.doc
           : {
               type: "doc",
-              content: c.body
-                .split("\n")
-                .map((text) => ({
-                  type: "paragraph",
-                  content: text ? [{ type: "text", text }] : [],
-                })),
+              content: c.body.split("\n").map((text) => ({
+                type: "paragraph",
+                content: text ? [{ type: "text", text }] : [],
+              })),
             },
     };
   });
@@ -221,7 +219,7 @@ export function compatible(b: ReturnType<typeof book>) {
       id,
       title: b.name,
       intro: b.notes,
-      lastChapterId: chapters[b.index].id,
+      lastChapterId: chapters[b.index]?.id ?? null,
     },
     volumes,
     chapters,

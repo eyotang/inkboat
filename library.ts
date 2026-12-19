@@ -17,7 +17,17 @@ export const book = (n: number) => ({
   chapters: [chapter(1)],
   index: 0,
 });
-export const initial = () => ({ books: [book(1)], index: 0 });
+export const defaults = {
+  minutes: 10,
+  copies: 12,
+  daily: 2000,
+  monthly: 60000,
+};
+export const initial = () => ({
+  books: [book(1)],
+  index: 0,
+  preferences: { ...defaults },
+});
 export type Library = ReturnType<typeof initial>;
 export function decode(raw: string | null | undefined): Library {
   if (raw == null) return initial();
@@ -28,6 +38,14 @@ export function decode(raw: string | null | undefined): Library {
     !data.books[data.index]
   )
     throw Error("作品索引异常");
+  data.preferences ??= { ...defaults };
+  const { minutes, copies, daily, monthly } = data.preferences;
+  if (
+    ![10, 20, 30].includes(minutes) ||
+    ![copies, daily, monthly].every((v) => Number.isSafeInteger(v) && v > 0) ||
+    copies > 100
+  )
+    throw Error("设置异常");
   for (const b of data.books) {
     if (
       (b.volumeNames !== undefined &&
@@ -37,7 +55,7 @@ export function decode(raw: string | null | undefined): Library {
       typeof b.notes !== "string" ||
       !Array.isArray(b.chapters) ||
       !Number.isInteger(b.index) ||
-      !b.chapters[b.index]
+      (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
     for (const c of b.chapters) {
@@ -75,14 +93,33 @@ function align(c: Chapter) {
   c.formats ??= [];
   while (c.formats.length < c.history.length) c.formats.push(null);
 }
+export function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a))
+    return (
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((v, i) => sameJson(v, b[i]))
+    );
+  if (Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      (k) =>
+        Object.prototype.hasOwnProperty.call(b, k) &&
+        sameJson(
+          (a as Record<string, unknown>)[k],
+          (b as Record<string, unknown>)[k],
+        ),
+    )
+  );
+}
 export function snapshot(c: Chapter) {
   align(c);
   const format = activeFormat(c);
-  if (
-    c.history[0] === c.body &&
-    JSON.stringify(c.formats[0]) === JSON.stringify(format)
-  )
-    return;
+  if (c.history[0] === c.body && sameJson(c.formats[0], format)) return;
   const limit = Math.max(10, c.history.length);
   c.history = [c.body, ...c.history].slice(0, limit);
   c.formats = [format, ...c.formats].slice(0, limit);
@@ -94,8 +131,7 @@ export function restore(c: Chapter, index: number) {
   const before = activeFormat(c);
   // 恢复时只在历史中缺少当前正文和格式组合时留存。旧记录不作全局去重。
   const same = (i: number) =>
-    c.history[i] === c.body &&
-    JSON.stringify(c.formats[i] ?? null) === JSON.stringify(before);
+    c.history[i] === c.body && sameJson(c.formats[i] ?? null, before);
   if (same(index)) return;
   if (!c.history.some((_, i) => same(i))) {
     c.history.push(c.body);
@@ -141,6 +177,7 @@ export function write(
 }
 export function move(b: ReturnType<typeof book>, delta: number, whole = false) {
   const current = b.chapters[b.index];
+  if (!current) return;
   const rows = whole
     ? [...new Set(b.chapters.map((c) => c.volume))]
     : b.chapters.map((_, i) => String(i));

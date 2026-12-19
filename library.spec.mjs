@@ -73,3 +73,54 @@ test("恢复保留同文不同格式，已有重复历史不被清洗", async ()
   assert.deepEqual(c.formatted, heading);
   assert.equal(c.history.filter((x) => x === "甲乙").length, 1);
 });
+
+test("跨闰日月历、连续写作与作品筛选", async () => {
+  const { monthGrid, activity } = await import("./calendar.ts");
+  const { initial, book } = await import("./library.ts");
+  const data = initial();
+  data.books.push(book(2));
+  data.books[0].chapters[0].days = { "2024-02-29": 4, "2024-03-01": 6 };
+  data.books[1].chapters[0].days = { "2024-02-29": 7 };
+  const feb = monthGrid(data, new Date(2024, 1, 10), false);
+  assert.equal(feb.totals[28], 11);
+  assert.equal(feb.weeks.at(-1)[3], 29);
+  const summary = activity(data, true, new Date(2024, 2, 1));
+  assert.equal(summary.streak, 2);
+  assert.deepEqual(summary.week.slice(-2), [4, 6]);
+});
+test("格式嵌套键序无关，数组顺序和真实样式仍有意义", async () => {
+  const { chapter, snapshot, restore, sameJson } = await import("./library.ts");
+  const c = chapter(1);
+  const one = {
+    type: "heading",
+    attrs: { level: 2, extra: { a: 1, b: 2 } },
+    content: [
+      {
+        type: "text",
+        text: "甲",
+        marks: [{ type: "bold" }, { type: "italic" }],
+      },
+    ],
+  };
+  const two = {
+    attrs: { extra: { b: 2, a: 1 }, level: 2 },
+    content: one.content,
+    type: "heading",
+  };
+  c.body = "甲";
+  c.formatted = { body: "甲", doc: { type: "doc", content: [one] } };
+  c.history = ["甲", "乙"];
+  c.formats = [{ doc: { content: [two], type: "doc" }, body: "甲" }, null];
+  snapshot(c);
+  assert.equal(c.history.length, 2);
+  restore(c, 1);
+  assert.deepEqual(c.history, ["甲"]);
+  assert.equal(sameJson(one, two), true);
+  assert.equal(
+    sameJson(one, { ...one, attrs: { ...one.attrs, level: 3 } }),
+    false,
+  );
+  const reversed = structuredClone(two);
+  reversed.content[0].marks.reverse();
+  assert.equal(sameJson(one, reversed), false);
+});

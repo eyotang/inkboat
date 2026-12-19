@@ -9,7 +9,7 @@ import { cleanup } from "nsh";
 import { qimao } from "./online";
 import { legacy, readTransfer, compatible } from "./legacy";
 import { Picker, computed } from "nsh";
-import { monthGrid } from "./calendar";
+import { monthGrid, activity } from "./calendar";
 import horizontal from "./assets/brand/inkboat-horizontal.svg";
 import horizontalDark from "./assets/brand/inkboat-horizontal-reverse.svg";
 import small from "./assets/brand/inkboat-mark-small.svg";
@@ -38,6 +38,7 @@ import {
   book,
   count,
   snapshot,
+  sameJson,
   restore,
   replace,
   write,
@@ -80,7 +81,11 @@ function Typeset(p: {
   function save() {
     const body = session.textBetween(undefined, undefined, "\n");
     const formatted = { body, doc: session.getJSON() };
-    if (JSON.stringify(formatted) === JSON.stringify(target.formatted)) return;
+    if (
+      sameJson(formatted, target.formatted) ||
+      (!body && !target.body && !target.formatted)
+    )
+      return;
     p.save(() => {
       write(target, body);
       target.formatted = formatted;
@@ -137,7 +142,21 @@ function App() {
   const query = signal(""),
     replacement = signal("");
   const b = () => data().books[data().index];
-  const c = () => b().chapters[b().index];
+  const emptyDrafts = new WeakMap<
+    ReturnType<typeof book>,
+    ReturnType<typeof chapter>
+  >();
+  const c = () => {
+    const owner = b();
+    if (owner.chapters.length) return owner.chapters[owner.index];
+    let draft = emptyDrafts.get(owner);
+    if (!draft) {
+      draft = chapter(1);
+      draft.volume = owner.volumeNames?.[0] ?? draft.volume;
+      emptyDrafts.set(owner, draft);
+    }
+    return draft;
+  };
   const typesetting = signal<ReturnType<typeof chapter> | null>(null);
   const richVisible = computed<boolean>(
     () => !!typesetting() && typesetting() === c(),
@@ -343,7 +362,31 @@ function App() {
   }
   let primary = Promise.resolve(),
     archived = 0;
-  const backupStatus = signal("每 5 分钟备份变更 · 保留 12 个时段");
+  const backupStatus = signal("");
+  const prefs = () => data().preferences;
+  const progress = computed<ReturnType<typeof activity>>(() =>
+    activity(data(), currentOnly()),
+  );
+  const copiesInput = signal(""),
+    dailyInput = signal(""),
+    monthlyInput = signal("");
+  let lastBackup = Date.now();
+  function configure() {
+    const copies = Number(copiesInput() || prefs().copies);
+    const daily = Number(dailyInput() || prefs().daily);
+    const monthly = Number(monthlyInput() || prefs().monthly);
+    if (
+      ![copies, daily, monthly].every(
+        (n) => Number.isSafeInteger(n) && n > 0,
+      ) ||
+      copies > 100
+    ) {
+      backupStatus.set("请输入正整数，备份份数最多 100");
+      return;
+    }
+    edit(() => Object.assign(prefs(), { copies, daily, monthly }));
+    backupStatus.set("设置已应用，缩减轮换范围不会删除旧文件");
+  }
   let saving = false;
   async function archive(manual = false) {
     if (!ready() || saving || (!manual && archived === revision)) return;
@@ -351,8 +394,14 @@ function App() {
     const id = revision;
     try {
       if (!process.dataDir) throw Error();
-      const slot = Math.floor(Date.now() / 300000) % 12;
+      const cursor = Number((await Storage.getItem("archive.cursor")) ?? 0);
+      const slot =
+        Number.isSafeInteger(cursor) && cursor >= 0
+          ? cursor % prefs().copies
+          : 0;
       await atomic(timedPath(slot), JSON.stringify(data()));
+      await Storage.setItem("archive.cursor", String(slot + 1));
+      lastBackup = Date.now();
       archived = id;
       backupStatus.set(
         "文件备份 " + (slot + 1) + " · " + new Date().toLocaleString(),
@@ -363,13 +412,18 @@ function App() {
       saving = false;
     }
   }
-  if (process.dataDir) setInterval(() => archive(), 300000);
+  if (process.dataDir) {
+    const timer = setInterval(() => {
+      if (Date.now() - lastBackup >= prefs().minutes * 60000) archive();
+    }, 60000);
+    cleanup(() => clearInterval(timer));
+  }
   const slotInput = signal("");
   async function loadSlot() {
     try {
       buffer.set("");
       const n = Number(slotInput());
-      if (!Number.isInteger(n) || n < 1 || n > 12 || !process.dataDir)
+      if (!Number.isInteger(n) || n < 1 || n > 100 || !process.dataDir)
         throw Error();
       const raw = await readFile(timedPath(n - 1), "utf8");
       const copy = decode(raw);
@@ -425,7 +479,19 @@ function App() {
     .catch(() => status.set("读取失败，已禁止写入"));
   function edit(change: () => void) {
     if (!ready()) return;
+    const owner = b();
+    const draft = owner.chapters.length ? null : c();
     change();
+    if (
+      draft &&
+      !owner.chapters.length &&
+      (draft.body ||
+        draft.title !== "第1章" ||
+        draft.volume !== (owner.volumeNames?.[0] ?? "第一卷"))
+    ) {
+      owner.chapters.push(draft);
+      emptyDrafts.delete(owner);
+    }
     data.set({ ...data() });
     const id = ++revision;
     clearTimeout(completion);
@@ -629,7 +695,7 @@ function App() {
                     {row().item.name || "未命名作品"}
                   </Text>
                   <Text class="flex-1 text-sm text-[#716b61] dark:text-[#d8d6ca]">
-                    {row().item.chapters[row().item.index].title}
+                    {row().item.chapters[row().item.index]?.title ?? "暂无章节"}
                   </Text>
                   <Text class="text-sm text-[#716b61] dark:text-[#d8d6ca]">
                     {total(row().item)} 字
@@ -733,7 +799,8 @@ function App() {
                 edit(() => {
                   const next = chapter(b().chapters.length + 1);
                   next.volume = c().volume;
-                  b().chapters.splice(++b().index, 0, next);
+                  if (b().chapters.length) b().index++;
+                  b().chapters.splice(b().index, 0, next);
                   query.set("");
                   drawer.set(false);
                 })
@@ -912,11 +979,72 @@ function App() {
                         ))}
                       </View>
                     ))}
+                    <Text class="dark:text-[#faf7ef]">
+                      今日 {progress().today} / {prefs().daily} 字 · 连续{" "}
+                      {progress().streak} 天 · 所选月{" "}
+                      {grid().totals.reduce((a, b) => a + b, 0)} /{" "}
+                      {prefs().monthly} 字
+                    </Text>
+                    <Text class="dark:text-[#faf7ef]">
+                      近七日新增（最右为今日）
+                    </Text>
+                    <View class="flex-row items-end gap-2">
+                      {progress().week.map((n) => (
+                        <View class="flex-1">
+                          <Text class="dark:text-[#faf7ef] text-xs">{n}</Text>
+                          <View
+                            class="bg-[#548780]"
+                            style={{
+                              height: Math.max(1, (64 * n) / progress().max),
+                            }}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                    <View class="flex-row gap-2">
+                      <Input
+                        class="flex-1 h-9 dark:text-[#faf7ef]"
+                        value={dailyInput()}
+                        placeholder="日目标"
+                        onChange={(e) => dailyInput.set(e.value)}
+                      />
+                      <Input
+                        class="flex-1 h-9 dark:text-[#faf7ef]"
+                        value={monthlyInput()}
+                        placeholder="月目标"
+                        onChange={(e) => monthlyInput.set(e.value)}
+                      />
+                    </View>
+                    <Text class="dark:text-[#faf7ef]">
+                      每 {prefs().minutes} 分钟备份变更 · 轮换 {prefs().copies}{" "}
+                      份
+                    </Text>
+                    <View class="flex-row gap-2">
+                      {[10, 20, 30].map((m) => (
+                        <Action
+                          label={m + " 分钟"}
+                          run={() =>
+                            edit(() => {
+                              prefs().minutes = m;
+                            })
+                          }
+                        />
+                      ))}
+                    </View>
+                    <View class="flex-row gap-2">
+                      <Input
+                        class="flex-1 h-9 dark:text-[#faf7ef]"
+                        value={copiesInput()}
+                        placeholder="备份份数 1–100"
+                        onChange={(e) => copiesInput.set(e.value)}
+                      />
+                      <Action label="应用目标和份数" run={configure} />
+                    </View>
                     <Text class="dark:text-[#faf7ef]">{backupStatus()}</Text>
                     <Action label="立即备份" run={() => archive(true)} />
                     <Input
                       value={slotInput()}
-                      placeholder="备份编号 1–12"
+                      placeholder="备份编号 1–100"
                       onChange={(e) => slotInput.set(e.value)}
                     />
                     <Action label="读取文件备份" run={loadSlot} />

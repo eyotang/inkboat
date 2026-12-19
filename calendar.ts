@@ -32,3 +32,28 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
     totals,
   };
 }
+
+export function activity(data: Library, current: boolean, now = new Date()) {
+  const days = new Map<string, number>();
+  for (const b of current ? [data.books[data.index]] : data.books)
+    for (const c of b.chapters)
+      for (const [key, n] of Object.entries(c.days))
+        days.set(key, (days.get(key) ?? 0) + n);
+  const value = (ago: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+    return (
+      days.get(
+        [
+          d.getFullYear(),
+          String(d.getMonth() + 1).padStart(2, "0"),
+          String(d.getDate()).padStart(2, "0"),
+        ].join("-"),
+      ) ?? 0
+    );
+  };
+  let streak = 0;
+  while (streak < days.size && value(streak) > 0) streak++;
+  const week = Array.from({ length: 7 }, (_, i) => value(6 - i));
+  const max = Math.max(1, ...week);
+  return { today: value(0), streak, week, max };
+}
