@@ -1,6 +1,6 @@
 import { readdir, lstat, unlink } from "fs/promises";
 import process from "process";
-const allowed = /^rank-[124]-[01]-[1-5]\.json$/;
+const allowed = /^rank-[124]-[01]-[0-5]\.json$/;
 export async function rankFiles() {
   const base = process.dataDir;
   if (!base) throw Error();

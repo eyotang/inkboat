@@ -7,7 +7,11 @@ export type RankingRow = {
   category: string;
   value: string;
 };
-export function summarize(rows: RankingRow[], previous: RankingRow[]) {
+export function summarize(
+  rows: RankingRow[],
+  previous: RankingRow[],
+  combined = false,
+) {
   const categories = new Map<string, number>();
   const list = rows.map((r, i) => {
     categories.set(r.category, (categories.get(r.category) ?? 0) + 1);
@@ -15,7 +19,9 @@ export function summarize(rows: RankingRow[], previous: RankingRow[]) {
     const change = !previous.length
       ? ""
       : before < 0
-        ? "新入本页"
+        ? combined
+          ? "新入样本"
+          : "新入本页"
         : before > i
           ? "↑" + (before - i)
           : before < i
@@ -29,18 +35,24 @@ export function summarize(rows: RankingRow[], previous: RankingRow[]) {
     .map(([name, n]) => name + " " + n)
     .join(" · ");
   return (
-    "本页分类 · " +
+    (combined ? "前五页分类 · " : "本页分类 · ") +
     top +
     "\n" +
-    (previous.length ? "对比上次读取的同榜同页\n" : "") +
+    (previous.length
+      ? combined
+        ? "同榜前五页去重序号变化\n"
+        : "对比上次读取的同榜同页\n"
+      : "") +
     list.join("\n")
   );
 }
-export function rankCsv(rows: RankingRow[]) {
+export function rankCsv(rows: RankingRow[], combined = false) {
   const cell = (s: string) =>
     '"' + (/^[\s]*[+=@-]/.test(s) ? "'" : "") + s.replaceAll('"', '""') + '"';
   return (
-    "\ufeff本页序号,书名,作者,分类,指标\r\n" +
+    "\ufeff" +
+    (combined ? "汇总序号" : "本页序号") +
+    ",书名,作者,分类,指标\r\n" +
     rows
       .map((r, i) =>
         [String(i + 1), r.title, r.author, r.category, r.value]
@@ -50,11 +62,11 @@ export function rankCsv(rows: RankingRow[]) {
       .join("\r\n")
   );
 }
-export function rankBrief(title: string, rows: RankingRow[]) {
+export function rankBrief(title: string, rows: RankingRow[], combined = false) {
   return JSON.stringify({
     榜单: title,
     条目: rows.map(({ title, category, value }, index) => ({
-      本页序号: index + 1,
+      [combined ? "汇总序号" : "本页序号"]: index + 1,
       书名: title,
       分类: category,
       指标: value,

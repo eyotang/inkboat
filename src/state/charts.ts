@@ -1,3 +1,10 @@
+import {
+  readHistory,
+  combine,
+  record,
+  dayKey,
+  type Sample,
+} from "../core/rankHistory";
 import type { Services } from "./ports";
 import { signal } from "nsh";
 import {
@@ -16,6 +23,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     rankPage = signal(1),
     female = signal(false);
   const chart = signal<Chart>(1);
+  const combined = signal(false);
   const preview = signal("");
   const currentRows = signal<RankingRow[]>([]);
   async function exportRanks() {
@@ -25,12 +33,12 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
       "/qimao-" +
       chart() +
       "-" +
-      rankPage() +
+      (combined() ? "all-" + Number(female()) : rankPage()) +
       "-" +
       Date.now() +
       ".csv";
     try {
-      await atomic(path, rankCsv(currentRows()));
+      await atomic(path, rankCsv(currentRows(), combined()));
       ranks.set(ranks() + "\n已导出 " + path);
       try {
         await disk.reveal(path);
@@ -40,8 +48,57 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     }
   }
   let requestId = 0;
+  async function collect() {
+    const id = ++requestId,
+      girl = female(),
+      kind = chart(),
+      day = dayKey(new Date());
+    const path = dataDir + "/rank-" + kind + "-" + Number(girl) + "-0.json";
+    preview.set("");
+    currentRows.set([]);
+    combined.set(true);
+    rankTitle.set(
+      "七猫" + charts[kind] + " · " + (girl ? "女频" : "男频") + " · 前五页",
+    );
+    const pages: RankingRow[][] = [];
+    try {
+      for (let page = 1; page <= 5; page++) {
+        ranks.set("汇总中 · 第 " + page + " 页");
+        pages.push(await qimao(girl, page, kind));
+        if (id !== requestId) return;
+      }
+      if (day !== dayKey(new Date())) throw Error();
+      const rows = combine(pages);
+      let history: Sample[] = [];
+      if (dataDir) {
+        const existing = (await disk.rankFiles()).some(
+          (file) => dataDir + "/" + file.name === path,
+        );
+        if (existing) history = readHistory(await disk.readText(path));
+      }
+      if (id !== requestId) return;
+      const result = record(history, { day, rows });
+      currentRows.set(rows);
+      ranks.set(
+        result.summary +
+          "\n" +
+          summarize(rows, result.prior?.rows ?? [], true) +
+          (dataDir ? "" : "\n当前环境不保存跨日样本"),
+      );
+      if (dataDir)
+        try {
+          await atomic(path, JSON.stringify(result.samples));
+        } catch {
+          if (id === requestId) ranks.set(ranks() + "\n本次汇总未缓存");
+        }
+    } catch {
+      if (id === requestId)
+        ranks.set("汇总未完成，请核对网络和历史缓存；没有写入不完整样本");
+    }
+  }
   async function loadRanks(girl: boolean, page: number, kind: Chart = chart()) {
     if (page < 1 || page > 5) return;
+    combined.set(false);
     chart.set(kind);
     preview.set("");
     currentRows.set([]);
@@ -83,6 +140,8 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
   }
 
   return {
+    collect,
+    combined,
     ranks,
     rankTitle,
     rankPage,
@@ -92,7 +151,9 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     preview,
     prepare: () =>
       preview.set(
-        currentRows().length ? rankBrief(rankTitle(), currentRows()) : "",
+        currentRows().length
+          ? rankBrief(rankTitle(), currentRows(), combined())
+          : "",
       ),
     exportRanks,
     loadRanks,

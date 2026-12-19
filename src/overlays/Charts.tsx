@@ -6,6 +6,7 @@ import { charts, Chart } from "../core/charts";
 export function Charts(p: { app: ApplicationState }) {
   const { data } = p.app.session;
   const {
+    collect,combined,
     ranks,
     rankTitle,
     rankPage,
@@ -35,10 +36,11 @@ export function Charts(p: { app: ApplicationState }) {
           <Action label={charts[k]} run={() => loadRanks(female(), 1, k)} />
         ))}
         {currentRows().length ? (
-          <Action label="本页 CSV" run={exportRanks} />
+          <Action label={combined()?"汇总 CSV":"本页 CSV"} run={exportRanks} />
         ) : null}
       </View>
-      {currentRows().length?<Action label="预览本页解读数据" run={prepare}/>:null}
+      <Action label="读取当前榜前五页并对比历史" run={collect}/>
+      {currentRows().length?<Action label={combined()?"预览汇总解读数据":"预览本页解读数据"} run={prepare}/>:null}
       {preview()?<View class="gap-2">
         <Text class="dark:text-[#faf7ef]">确认后仅向上方填写的本机模型发送以下榜单数据和分析指令，结果存入本书工作流历史。</Text>
         <Text class="dark:text-[#faf7ef]">{preview()}</Text>

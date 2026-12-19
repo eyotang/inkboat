@@ -94,3 +94,54 @@ test("菜单隐藏重开后可恢复，快捷润色只预览选区", async () =>
   expect(next.value("id:modelDraft")).toBe("雨停");
   expect(next.requests().length).toBe(0);
 });
+for (const fail of [false, true])
+  test(
+    "五页榜单汇总" + (fail ? "缺页不发布" : "按书去重并可预览"),
+    async () => {
+      let i = 0;
+      const app = await open("./App.tsx", {
+        platform: "macos",
+        width: 1100,
+        height: 900,
+        network: {
+          "GET https://www.qimao.com/*": () => {
+            i++;
+            if (fail && i === 3) return { error: "offline" };
+            return {
+              body: {
+                data: {
+                  table_data: [
+                    {
+                      book_id: Math.max(2, i),
+                      title: "合成" + i,
+                      author: "甲",
+                      category2_name: "奇幻",
+                      number: i,
+                    },
+                  ],
+                },
+              },
+            };
+          },
+        },
+      });
+      await app.waitFor("尚未写入");
+      await app.press("继续写作");
+      await app.press("工具");
+      await app.press("读取当前榜前五页并对比历史");
+      if (fail) {
+        await app.waitFor(
+          "汇总未完成，请核对网络和历史缓存；没有写入不完整样本",
+        );
+        expect(app.shows("汇总 CSV")).toBe(false);
+        expect(app.requests().length).toBe(3);
+      } else {
+        await app.waitFor("预览汇总解读数据");
+        await app.press("预览汇总解读数据");
+        expect(app.requests().length).toBe(5);
+        expect(app.shows("确认本机解读")).toBe(true);
+        await app.press("读取女频");
+        expect(app.shows("确认本机解读")).toBe(false);
+      }
+    },
+  );

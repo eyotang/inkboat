@@ -1,0 +1,91 @@
+import type { RankingRow } from "./charts.ts";
+export type Sample = { day: string; rows: RankingRow[] };
+export function dayKey(d: Date) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+export function readHistory(raw: string): Sample[] {
+  const value = JSON.parse(raw);
+  if (!Array.isArray(value) || value.length > 14) throw Error();
+  const days = new Set<string>();
+  for (const sample of value) {
+    if (
+      !sample ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(sample.day) ||
+      days.has(sample.day) ||
+      !Array.isArray(sample.rows) ||
+      !sample.rows.length ||
+      sample.rows.length > 500
+    )
+      throw Error();
+    days.add(sample.day);
+    const ids = new Set<string>();
+    for (const row of sample.rows) {
+      if (
+        !row ||
+        !row.id ||
+        ids.has(row.id) ||
+        [row.id, row.title, row.author, row.category, row.value].some(
+          (v) => typeof v !== "string",
+        )
+      )
+        throw Error();
+      ids.add(row.id);
+    }
+  }
+  return value;
+}
+export function combine(pages: RankingRow[][]) {
+  const ids = new Set<string>();
+  const rows: RankingRow[] = [];
+  if (
+    pages.length !== 5 ||
+    pages.some((page) => !page.length || page.length > 100)
+  )
+    throw Error();
+  for (const page of pages)
+    for (const row of page)
+      if (!ids.has(row.id)) {
+        ids.add(row.id);
+        rows.push(row);
+      }
+  return rows;
+}
+export function record(history: Sample[], today: Sample) {
+  const samples = [today, ...history.filter((x) => x.day !== today.day)]
+    .sort((a, b) => b.day.localeCompare(a.day))
+    .slice(0, 14);
+  const prior = samples.find((x) => x.day < today.day);
+  const counts = (rows: RankingRow[]) => {
+    const m = new Map<string, number>();
+    for (const row of rows) m.set(row.category, (m.get(row.category) ?? 0) + 1);
+    return m;
+  };
+  const now = counts(today.rows),
+    old = counts(prior?.rows ?? []);
+  const changes = [...new Set([...now.keys(), ...old.keys()])].map((k) => {
+    const count = now.get(k) ?? 0;
+    const delta = count - (old.get(k) ?? 0);
+    return (
+      k +
+      " " +
+      count +
+      (prior ? "（" + (delta > 0 ? "+" : "") + delta + "）" : "")
+    );
+  });
+  return {
+    samples,
+    prior,
+    summary:
+      today.day +
+      " · 去重后 " +
+      today.rows.length +
+      " 本" +
+      (prior ? " · 对比 " + prior.day : " · 暂无较早日期样本") +
+      "\n分类数量 " +
+      changes.join(" · "),
+  };
+}
