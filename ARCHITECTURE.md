@@ -40,3 +40,7 @@
 ## 写作工具增量
 
 12e3336 之后加入 core/desk 的 TXT 预检和本章字面检测、state/desk 的专注状态和设置用例、settings/Writing 的控件。书库解码补齐旧版缺省值，正文仍为 19 号字和 34 行高。快捷键绑定随 Workspace 释放。复测日志为 evidence/desk-*.log，desk-package.log 指向新包。查找、保存、词库与专注切换使用 NSH 无界面事件，真实物理键盘和其他平台未验收。
+
+### 跨批归档
+
+`state/exchange.ts` 管理确认与修订检查，从同一份快照逐批取得原归档并核对摘要。`exchange/combine.ts` 仅接收字节数组，在内存解析、重排关联编号、重建清单并回读验证。失败时不触碰磁盘。成功后由用例通过持久化端口另存并回读。配置与服务均不激活。三批同号、冲突、统计和位置映射见 `tests/combine.spec.mjs`，双包追加、覆盖重开与文件校验见 `scripts/native-combine.py`。

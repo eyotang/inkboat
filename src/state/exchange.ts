@@ -1,3 +1,4 @@
+import { combineArchives } from "../exchange/combine";
 import { UnsavedRevision } from "../persistence/repository";
 import { textLibrary } from "../core/desk";
 import { signal } from "nsh";
@@ -72,6 +73,7 @@ export function createExchange(
   async function stageZip() {
     if (!ready() || zipBusy) return;
     zipBusy = true;
+    mergeRequest.set(-1);
     staged.set(null);
     confirmReplace.set(false);
     zipMessage.set("");
@@ -103,6 +105,7 @@ export function createExchange(
   async function stagePrevious() {
     if (!ready() || zipBusy || !previousPath()) return;
     zipBusy = true;
+    mergeRequest.set(-1);
     staged.set(null);
     confirmReplace.set(false);
     try {
@@ -154,6 +157,7 @@ export function createExchange(
       await repo.commit(before, raw, safety, () => {
         data.set(next);
         if (safety) previousPath.set(safety);
+        mergeRequest.set(-1);
         staged.set(null);
         confirmReplace.set(false);
       });
@@ -172,27 +176,66 @@ export function createExchange(
       zipBusy = false;
     }
   }
-  async function saveZip() {
+  const mergeRequest = signal(-1);
+  function batches() {
+    const ids = new Map<string, number>();
+    data().books.forEach((book, i) => {
+      const key = book.archive
+        ? JSON.stringify([book.archive.source, book.archive.batch])
+        : "local";
+      if (!ids.has(key)) ids.set(key, i);
+    });
+    return [...ids.values()];
+  }
+  const confirmMerge = () => {
+    data();
+    return mergeRequest() === repo.current();
+  };
+  async function saveZip(all = false) {
     if (!ready() || zipBusy || !dataDir) return;
+    if (all && !confirmMerge()) {
+      mergeRequest.set(repo.current());
+      zipMessage.set(
+        "将合并所有在用作品和各来源资料，含私密设置。冲突时取消导出，请确认。",
+      );
+      return;
+    }
+    mergeRequest.set(-1);
     zipBusy = true;
     try {
       const copy = decode(JSON.stringify(data()));
-      const source = copy.books[copy.index].archive?.source;
-      const bytes = exportArchive(
-        copy,
-        source ? await disk.readBytes(archivePath(source)) : undefined,
-      );
+      const indices = all ? batches() : [copy.index];
+      const outputs: Uint8Array[] = [];
+      let size = 0;
+      for (const index of indices) {
+        const source = copy.books[index].archive?.source;
+        const bytes = exportArchive(
+          { ...copy, index },
+          source ? await disk.readBytes(archivePath(source)) : undefined,
+        );
+        size += bytes.length;
+        if (size > 128 * 1024 * 1024) throw Error();
+        outputs.push(bytes);
+      }
+      const bytes = all ? combineArchives(outputs) : outputs[0];
       const path = dataDir + "/inkboat-" + Date.now() + ".zip";
       await atomic(path, bytes);
       if (digest(await disk.readBytes(path)) !== digest(bytes)) throw Error();
       zipMessage.set(
-        "已导出 " + archiveScope(copy).length + " 部作品 · " + path,
+        "已导出 " +
+          (all ? copy.books.length : archiveScope(copy).length) +
+          " 部作品 · " +
+          path,
       );
       try {
         await disk.reveal(path);
       } catch {}
     } catch {
-      zipMessage.set("导出失败，请检查原包、可用空间、作品关联，或先恢复同批回收站作品");
+      zipMessage.set(
+        all
+          ? "跨批导出失败，请分别导出。检查服务记录、设置和附件冲突、同批回收站及总大小。"
+          : "导出失败，请检查原包、可用空间、作品关联，或先恢复同批回收站作品",
+      );
     } finally {
       zipBusy = false;
     }
@@ -238,6 +281,7 @@ export function createExchange(
 
   function cancelZip() {
     if (!zipBusy) {
+      mergeRequest.set(-1);
       staged.set(null);
       zipMessage.set("");
       confirmReplace.set(false);
@@ -252,6 +296,12 @@ export function createExchange(
     stageZip,
     stagePrevious,
     restoreZip,
+    batches,
+    confirmMerge,
+    cancelMerge: () => {
+      mergeRequest.set(-1);
+      zipMessage.set("");
+    },
     saveZip,
     pickLibrary,
     cancelZip,

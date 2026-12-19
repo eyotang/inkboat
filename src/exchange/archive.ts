@@ -101,7 +101,28 @@ function validate(lib: Catalog, w: Writing, fonts: Row[], settings: Row) {
     "字体异常",
   );
 }
-function open(bytes: Uint8Array) {
+function tableCount(name: string, rows: Row[]) {
+  const prefixes: Record<string, string> = {
+    "pi-resources": "resource:",
+    "book-notes": "memory:",
+    "agent-canon": "card:",
+    workflow: "run:",
+    breakdown: "project:",
+  };
+  return name === "chat"
+    ? rows.reduce(
+        (n, r) =>
+          n +
+          (String(r.key).startsWith("sessions:") && Array.isArray(r.value)
+            ? r.value.length
+            : 0),
+        0,
+      )
+    : Object.hasOwn(prefixes, name)
+      ? rows.filter((r) => String(r.key).startsWith(prefixes[name])).length
+      : rows.length;
+}
+export function unpack(bytes: Uint8Array) {
   const limit = 128 * 1024 * 1024;
   ensure(bytes.length >= 22 && bytes.length <= limit, "压缩包大小异常");
   const names = new Set<string>();
@@ -160,13 +181,6 @@ function open(bytes: Uint8Array) {
   );
   if (meta.version === 2 || meta.counts.idb != null)
     ensure(tables.length === Object.keys(declared).length, "资料表集合不符");
-  const prefixes: Record<string, string> = {
-    "pi-resources": "resource:",
-    "book-notes": "memory:",
-    "agent-canon": "card:",
-    workflow: "run:",
-    breakdown: "project:",
-  };
   for (const key of Object.keys(meta.counts.idb ?? {}))
     ensure(Object.hasOwn(files, "idb/" + key + ".json"), "资料库缺失");
   for (const key of Object.keys(files).filter(
@@ -191,19 +205,7 @@ function open(bytes: Uint8Array) {
       ) && new Set(rows.map((r) => JSON.stringify(r.key))).size === rows.length,
       "资料记录键异常",
     );
-    const total =
-      name === "chat"
-        ? rows.reduce(
-            (n, r) =>
-              n +
-              (String(r.key).startsWith("sessions:") && Array.isArray(r.value)
-                ? r.value.length
-                : 0),
-            0,
-          )
-        : Object.hasOwn(prefixes, name)
-          ? rows.filter((r) => String(r.key).startsWith(prefixes[name])).length
-          : rows.length;
+    const total = tableCount(name, rows);
     if (meta.version === 2 || meta.counts.idb != null)
       ensure(
         Object.hasOwn(declared, name) && declared[name] === total,
@@ -224,7 +226,7 @@ function open(bytes: Uint8Array) {
 }
 
 export function importArchive(bytes: Uint8Array, batch: string) {
-  const { lib, w, files } = open(bytes);
+  const { lib, w, files } = unpack(bytes);
   const source = digest(bytes);
   const sort = (a: Row, b: Row) =>
     a.sortNo - b.sortNo || Number(a.id) - Number(b.id);
@@ -310,7 +312,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
     source ? !!original && digest(original) === source : !original,
     "缺少匹配原包，取消导出",
   );
-  const base = original ? open(original) : null;
+  const base = original ? unpack(original) : null;
   const files: Files = base?.files ?? {};
   const lib: Catalog = base?.lib ?? {
     groups: [],
@@ -527,6 +529,25 @@ export function exportArchive(data: Library, original?: Uint8Array) {
       );
     }
   }
+  return pack({ files, lib, w, settings, fonts, meta: base?.meta ?? {} });
+}
+export function pack({
+  files,
+  lib,
+  w,
+  settings,
+  fonts,
+  meta,
+}: ReturnType<typeof unpack>) {
+  const iso = new Date().toISOString();
+  const idb = Object.fromEntries(
+    Object.keys(files)
+      .filter((k) => k.startsWith("idb/") && k.endsWith(".json"))
+      .map((k) => {
+        const name = k.slice(4, -5);
+        return [name, tableCount(name, parse(files, k).records)];
+      }),
+  );
   validate(lib, w, fonts, settings);
   files["library.json"] = json(lib);
   files["writing.json"] = json(w);
@@ -541,14 +562,14 @@ export function exportArchive(data: Library, original?: Uint8Array) {
     appVersion: "InkBoat",
     platform: "macos",
     includesPrompts: false,
-    ...base?.meta,
+    ...meta,
     format: "ew-full-backup",
     version: 2,
     createdAt: iso,
     checksums,
-    counts: { ...base?.meta.counts, ...counts(lib, w, fonts, settings) },
+    counts: { ...meta.counts, idb, ...counts(lib, w, fonts, settings) },
   });
   const packed = zipSync(files, { level: 1 });
-  open(packed);
+  unpack(packed);
   return packed;
 }

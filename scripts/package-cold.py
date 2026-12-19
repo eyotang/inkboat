@@ -3,6 +3,8 @@ from pathlib import Path
 import os,subprocess as sp,sys,tempfile,json,time,hashlib
 root=Path(__file__).resolve().parents[1]
 source=Path(sys.argv[1]).resolve()
+label=sys.argv[2] if len(sys.argv)>2 else "cold"
+assert label.isalnum()
 base=Path(tempfile.mkdtemp(prefix="inkboat-cold-",dir="/private/tmp"))
 target=base/"InkBoat.app"
 sp.run(["ditto",source,target],check=True)
@@ -46,7 +48,7 @@ for phase in ("repair","reopen","conflict"):
         assert p.poll() is None
         window=sp.check_output([base/"win",str(p.pid)]).decode().strip()
         assert window.isdecimal()
-        sp.run(["screencapture","-x","-o","-l",window,root/f"evidence/cold-{phase}.png"],check=True)
+        sp.run(["screencapture","-x","-o","-l",window,root/f"evidence/{label}-{phase}.png"],check=True)
         print("WINDOW",phase,window,"MAIN",sha(main.read_bytes()),"COPY",sha(copy.read_bytes()),flush=True)
         assert main.read_bytes()==b and copy.read_bytes()==(c if phase=="conflict" else b)
     finally:

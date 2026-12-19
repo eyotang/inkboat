@@ -15,12 +15,14 @@ export function Transfers(p: { app: ApplicationState }) {
     stagePrevious,
     restoreZip,
     saveZip,
+    batches,
+    confirmMerge,
+    cancelMerge,
     pickLibrary,
     cancelZip,
   } = p.app.exchange;
   return (
     <View class="gap-3">
-
       <Text class="dark:text-[#faf7ef]">
         请选择已关闭且完整的 SQLite 独立副本。原库副本会保留在本机应用目录。
       </Text>
@@ -35,6 +37,17 @@ export function Transfers(p: { app: ApplicationState }) {
           run={saveZip}
         />
       </View>
+      {batches().length > 1 ? (
+        <View class="flex-row flex-wrap gap-3">
+          <Action
+            label={confirmMerge() ? "确认跨批导出" : "合并导出全部批次 ZIP"}
+            run={() => saveZip(true)}
+          />
+          {confirmMerge() ? (
+            <Action label="取消合并" run={cancelMerge} />
+          ) : null}
+        </View>
+      ) : null}
       <Text class="dark:text-[#faf7ef]">{zipMessage()}</Text>
       {previousPath() ? (
         <Action label="读取覆盖前快照" run={stagePrevious} />
