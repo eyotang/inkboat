@@ -11,7 +11,7 @@ export function Journal(p: { app: ApplicationState }) {
     <View class="gap-2">
       <Action
         label={m.open() ? "收起拆书笔记" : "离线拆书笔记"}
-        run={() => (m.open() ? m.reset() : m.open.set(true))}
+        run={() => (m.open() ? m.reset() : m.show())}
       />
       {m.open() ? (
         <View class="gap-2">
@@ -40,13 +40,13 @@ export function Journal(p: { app: ApplicationState }) {
                 {m.index() > 0 ? (
                   <Action
                     label="上一张章节卡"
-                    run={() => m.index.set(m.index() - 1)}
+                    run={() => m.move(-1)}
                   />
                 ) : null}
                 {m.index() + 1 < count() ? (
                   <Action
                     label="下一张章节卡"
-                    run={() => m.index.set(m.index() + 1)}
+                    run={() => m.move(1)}
                   />
                 ) : null}
               </View>

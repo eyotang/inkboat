@@ -1,4 +1,5 @@
 import {Journal} from "./Journal";
+import {Breakdown} from "./Breakdown";
 import {Input} from "nsh/base";
 import {Skills} from "./Skills";
 import {Context} from "./Context";
@@ -25,6 +26,7 @@ export function Studio(p: { app: ApplicationState }) {
           <Text class="dark:text-[#faf7ef]">
             拆解工作台 · 当前作品 {p.app.session.b().name}
           </Text>
+          <Breakdown app={p.app}/>
           <Journal app={p.app}/>
           <Action label="选择 TXT 分章拆解" run={m.pick} />
           <Action label="选择 Markdown、Word DOCX 或 EPUB 提取文字" run={m.pick}/>
@@ -96,7 +98,7 @@ export function Studio(p: { app: ApplicationState }) {
               <Text class="dark:text-[#faf7ef]">
                 {r.turn?.question || r.task}
               </Text>
-              <Text class="dark:text-[#faf7ef]">{r.output}</Text>
+              <Text class="dark:text-[#faf7ef]">{m.historyText(r)}</Text>
               {!r.applied ? (
                 <Action
                   label={r.turn ? "留作灵感卡" : "保存为参考卡"}

@@ -54,7 +54,18 @@ export function journalMarkdown(book: {
   const body = sections(book.studyNotes, bookFields);
   const curve = book.chapters.flatMap((c, i) =>
     c.pace
-      ? [i + 1 + ". " + "●".repeat(c.pace) + " " + c.pace + "/5 · " + c.title]
+      ? [
+          "- 第" +
+            (i + 1) +
+            "章 · " +
+            "●".repeat(c.pace) +
+            " " +
+            c.pace +
+            "/5 · " +
+            c.volume +
+            " · " +
+            c.title,
+        ]
       : [],
   );
   if (curve.length) body.push("## 爽点强度曲线", curve.join("\n"));

@@ -74,8 +74,9 @@ export function createProvenance(disk: Disk, data: () => Library) {
         }
       } catch (error) {
         const mapping=error instanceof Error && error.message.startsWith("时间线连线目标映射不完整");
+        const missing=error instanceof Error && error.message.startsWith("时间线关联章节");
         for (const book of books)
-          reason.set(book, mapping?"本批时间线连线目标映射不完整，请对照原 ZIP 核查事件、连线文字和目标，在隔离库校正后再追加":"原 ZIP 缺失、校验失败或含异书分组");
+          reason.set(book, missing?"本批时间线关联章节缺失、已删除或归属不符，请对照原 ZIP 校正后再追加":mapping?"本批时间线连线目标映射不完整，请对照原 ZIP 核查事件、连线文字和目标，在隔离库校正后再追加":"原 ZIP 缺失、校验失败或含异书分组");
       }
     }
     epoch.set(epoch() + 1);

@@ -115,3 +115,54 @@ test("来源批次缺失、异书或异常章号不能借后批补齐，旧库�
     assert.equal(digest(bad), hash);
   }
 });
+function eventPackage(target, owner = "1") {
+  const pkg = unpack(fixture()),
+    table = JSON.parse(new TextDecoder().decode(pkg.files[file]));
+  table.records[0].value.timelineEvents = [
+    {
+      id: 21,
+      bookId: owner,
+      title: "靠岸",
+      chapterId: target,
+      timeOrder: 1,
+      relatedEventIds: [],
+    },
+  ];
+  pkg.files[file] = new TextEncoder().encode(JSON.stringify(table));
+  return pack(pkg);
+}
+test("时间线缺失章节不得在合并时指向另一批，旧导入库不得重导", () => {
+  const ok = eventPackage("2");
+  const original = importArchive(ok, "sample").data;
+  for (const target of ["3", "02", ["2"], 0, " 2"]) {
+    const bad = eventPackage(target),
+      hash = digest(bad);
+    const old = decode(JSON.stringify(original));
+    old.books[0].archive.source = hash;
+    assert.throws(() => importArchive(bad, "bad"), /时间线关联章节/);
+    assert.throws(() => combineArchives([ok, bad]), /时间线关联章节/);
+    assert.throws(() => combineArchives([bad, ok]), /时间线关联章节/);
+    assert.throws(() => exportArchive(old, bad), /时间线关联章节/);
+    assert.equal(digest(bad), hash);
+  }
+});
+test("时间线空关联允许，重号合并后每个事件指回原书", () => {
+  for (const owner of ["2", null, ""])
+    assert.throws(
+      () => importArchive(eventPackage(2, owner), "wrong"),
+      /时间线关联章节/,
+    );
+  for (const target of [null, undefined])
+    assert.doesNotThrow(() => importArchive(eventPackage(target), "empty"));
+  const raw = combineArchives([eventPackage(2), eventPackage("2")]);
+  const chapters = unpack(raw).lib.chapters;
+  for (const doc of docs(raw)) {
+    const event = doc.timelineEvents[0];
+    assert.equal(
+      String(
+        chapters.find((c) => String(c.id) === String(event.chapterId)).bookId,
+      ),
+      String(doc.bookId),
+    );
+  }
+});

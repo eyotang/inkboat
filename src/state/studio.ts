@@ -1,4 +1,6 @@
 import {createJournal} from "./journal";
+import {createBreakdown} from "./breakdown";
+import {historyText} from "../core/analysis";
 import {studyPlan,claimStudy} from "../core/report";
 import {createReport} from "./report";
 import { IncompleteReply } from "../core/writing";
@@ -54,8 +56,10 @@ export function createStudio(
   const directory = createThreads(session, busy, select, threadId);
   const context = createContext(session, () => preview.set(null));
   const journal=createJournal(session,disk);
+  const breakdown=createBreakdown(session,disk,run,model,busy);
   const report=createReport(disk,()=>plan().markdown());
   function reset() {
+    breakdown.reset();
     journal.reset();report.close();
     context.reset();
     preview.set(null);
@@ -230,14 +234,14 @@ export function createStudio(
         tag: r.turn ? tagOf(r.output) : undefined,
         kind: r.turn ? "灵感" : "参考",
         title: r.turn?.question.slice(0, 32) || r.task,
-        content: r.output,
+        content: historyText(r),
         removed: false,
       });
       r.applied = true;
     });
   }
   return {
-    journal,report,
+    journal,report,breakdown,historyText,
     context,
     directory,
     opened,

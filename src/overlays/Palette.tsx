@@ -39,6 +39,16 @@ export function Palette(p: { app: ApplicationState }) {
     } else {
       if (row.title === "竞品拆书" || row.title === "Agent 写作")
         app.studio.opened.set(true);
+      if (row.title === "竞品拆书") {
+        const workbench = app.studio.breakdown;
+        const query = m.text().trim();
+        if (!workbench.open()) workbench.show();
+        if (!workbench.running()) workbench.change(
+          /对比|节奏/.test(query) ? "节奏对比" :
+          /报告/.test(query) ? "全书报告" :
+          /交换|zip/i.test(query) ? "项目交换" : "章节卡",
+        );
+      }
       m.detail.set(row.title);
       return;
     }

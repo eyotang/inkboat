@@ -97,6 +97,9 @@ export function createExchange(
           " 个文件",
       );
     } catch(error) {
+      if(error instanceof Error&&error.message.startsWith("时间线关联章节")){
+        zipMessage.set("未恢复 · "+error.message+"。请在原批次核对时间线事件与章节归属，原库未改变。");return;
+      }
       if(error instanceof Error&&error.message.startsWith("时间线连线")){
         zipMessage.set("未恢复 · "+error.message+"。原库未改变。");return;
       }
@@ -210,7 +213,7 @@ export function createExchange(
     if (!ready() || zipBusy || !dataDir) return;
     const issues=(all?data().books:archiveScope(data())).map(book=>provenance.issue(book)).filter(Boolean);
     if(issues.length){
-      const mapping=issues.find(issue=>issue.includes("时间线连线目标映射不完整"));
+      const mapping=issues.find(issue=>/时间线连线目标映射不完整|时间线关联章节/.test(issue));
       zipMessage.set("导出已阻止 · 请先核对旧卡来源。原稿与原 ZIP 已保留。"+(mapping??""));return;
     }
     const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));

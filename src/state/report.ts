@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { effect, signal } from "nsh";
 import type { Desktop } from "../persistence/ports";
 export function createReport(
   disk: Desktop,
@@ -14,6 +14,9 @@ export function createReport(
     raw.set("");
     status.set("");
   }
+  effect(() => {
+    if (raw() && raw() !== read()) close();
+  });
   async function save() {
     close();
     const task = revision;

@@ -1,4 +1,10 @@
 import type { Run } from "./writing.ts";
+import {
+  chapterResult,
+  chapterText,
+  reportResult,
+  reportText,
+} from "./analysis.ts";
 type Source = { title: string; body: string; studyId?: number };
 type StudyBook = { name: string; chapters: Source[]; runs: Run[] };
 export function claimStudy(book: StudyBook, chapter: Source) {
@@ -33,7 +39,13 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
         ? reports.get("0:" + key)
         : undefined;
     if (!output && !left) left = { text, chapter };
-    return { title: chapter.title, number, output };
+    return {
+      title: chapter.title,
+      chapter,
+      number,
+      output,
+      analysis: chapterResult(output, chapter.body),
+    };
   });
   const done = items.filter((x) => x.output).length;
   const summary = JSON.stringify(
@@ -44,24 +56,46 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
         JSON.stringify([summary, rows.map((x) => [x.chapter.studyId, x.key])]),
       )
     : hash(summary);
+  // Structured reports cite absolute chapter numbers, including gaps.
+  const numbers = items.map((x) => x.number);
+  const structuredKey = hash(JSON.stringify([summaryKey, numbers]));
+  const findReport = (key: string) =>
+    left
+      ? undefined
+      : book.runs.find((r) => r.task === "全书报告" && r.study === key)?.output;
+  const structured = findReport(structuredKey);
+  const prose = findReport(summaryKey);
+  const full = structured ?? prose;
+  const review = reportResult(structured, numbers);
   function markdown() {
     if (!done) return "";
-    const key = summaryKey;
-    const full =
-      !left &&
-      book.runs.find((r) => r.task === "全书报告" && r.study === key)?.output;
     return (
       [
         "# " + book.name + " · 拆书报告",
         "已拆解 " + done + " / " + items.length + " 章",
-        ...(full ? ["## 全书报告", full] : []),
+        ...(full ? ["## 全书报告", review ? reportText(review) : full] : []),
+        ...(structured && prose ? ["## 文字汇总", prose] : []),
         ...items.flatMap((item) =>
           item.output
-            ? ["## " + item.number + ". " + item.title, item.output]
+            ? [
+                "## " + item.number + ". " + item.title,
+                item.analysis ? chapterText(item.analysis) : item.output,
+              ]
             : [],
         ),
       ].join("\n\n") + "\n"
     );
   }
-  return { left, done, count: items.length, summary, summaryKey, markdown };
+  return {
+    left,
+    done,
+    count: items.length,
+    summary,
+    summaryKey,
+    structuredKey,
+    items,
+    full,
+    review,
+    markdown,
+  };
 }

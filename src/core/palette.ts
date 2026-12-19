@@ -4,7 +4,7 @@ const features = [
   ["工作流建书", "workflow gongzuoliujianshu gzljs jianshu"],
   ["码字统计", "statistics mazitongji mztj tongji"],
   ["榜单风向", "rank bangdanfengxiang bdfx bangdan"],
-  ["竞品拆书", "breakdown jingpinchaishu jpcs chaishu"],
+  ["竞品拆书", "breakdown jingpinchaishu jpcs chaishu 结构化拆书 拆解工作台 章节卡 全书报告 节奏对比 项目交换 拆书 ZIP"],
   ["灵感素材", "inspiration linggansucai lgsc linggan"],
   ["模型管理", "models moxingguanli mxgl moxing"],
   ["提示词管理", "prompts tishici"],

@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { effect, signal } from "nsh";
 import {
   journalMarkdown,
   bookFields,
@@ -11,14 +11,28 @@ import { createReport } from "./report";
 export function createJournal({ b, edit, ready }: Session, disk: Desktop) {
   const open = signal(false),
     whole = signal(false),
-    index = signal(0);
+    selected = signal<ReturnType<Session["c"]> | undefined>(undefined);
   const report = createReport(
     disk,
     () => journalMarkdown(b()),
     "暂无笔记，请先填写",
     "拆书笔记",
   );
+  // Manual study must not allocate a studyId (it changes legacy report matching).
+  const index = () => (selected() ? b().chapters.indexOf(selected()!) : 0);
   const row = () => b().chapters[index()];
+  function show() {
+    selected.set(b().chapters[0]);
+    open.set(true);
+  }
+  function move(delta: number) {
+    const next = b().chapters[index() + delta];
+    if (next) selected.set(next);
+  }
+  effect(() => {
+    if (!open()) return;
+    if (index() < 0) reset();
+  });
   const owner = () => (whole() ? b() : row());
   function update(key: keyof Notes, text: string) {
     const current = owner();
@@ -40,11 +54,13 @@ export function createJournal({ b, edit, ready }: Session, disk: Desktop) {
   function reset() {
     open.set(false);
     whole.set(false);
-    index.set(0);
+    selected.set(undefined);
     report.close();
   }
   return {
     open,
+    show,
+    move,
     whole,
     index,
     owner,
