@@ -7,6 +7,7 @@ mkdir -p "$(dirname "$out")"
 mkdir "$out"
 nsh package --target macos --out "$out"
 app="$out/砚舟 InkBoat.app"
+test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$(node --input-type=module -e 'import {bundledVersion} from "./src/core/release.ts";console.log(bundledVersion)')" || { echo "应用版本与更新面板不一致"; exit 1; }
 icon="$app/Contents/Resources/AppIcon.icns"
 setdir="$out/AppIcon.iconset"
 iconutil -c iconset "$icon" -o "$setdir"

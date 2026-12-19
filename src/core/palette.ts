@@ -9,6 +9,7 @@ const features = [
   ["模型管理", "models moxingguanli mxgl moxing"],
   ["提示词管理", "prompts tishici"],
   ["问题反馈","feedback wentifankui wtfk fankui"],
+  ["检查更新","update jianchagengxin"],["微信机器人","weixin wechat bot"],
   ["Agent 写作", "agent 对话"],
 ] as const;
 export function paletteResults(

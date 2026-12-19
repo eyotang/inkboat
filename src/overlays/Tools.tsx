@@ -1,3 +1,4 @@
+import {Offline} from "../settings/Offline";
 import {Panes} from "./Panes";
 import {Listening} from "../settings/Listening";
 import {Overview} from "../settings/Overview";
@@ -70,7 +71,7 @@ export function Tools(p: { app: ApplicationState }) {
         </View>
         <Action label="参考与素材" run={()=>p.app.cards.show("大纲")}/>
         <Order app={p.app}/>
-        <Overview app={p.app}/>
+        <Overview app={p.app}/><Offline app={p.app}/>
         <Panes app={p.app}/>
         <Listening app={p.app}/>
         <Action label="切换打字音" run={p.app.toggleSound} />

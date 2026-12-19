@@ -1,3 +1,4 @@
+import {Updates,Bot} from "../settings/Offline";
 import { RescueCopy } from "./RescueCopy";
 
 import { signal, View, Text, Scroll, cleanup, keymap } from "nsh";
@@ -54,7 +55,7 @@ export function Palette(p: { app: ApplicationState }) {
       </View>
       {m.detail() ? (
         <Scroll class="flex-1">
-          {m.detail() === "问题反馈" ? (
+          {m.detail()==="检查更新"?<Updates/>:m.detail()==="微信机器人"?<Bot app={app}/>:m.detail() === "问题反馈" ? (
             <Feedback />
           ) : m.detail() === "码字统计" ? (
             <BackupSettings app={app} />
