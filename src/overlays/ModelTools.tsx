@@ -1,3 +1,4 @@
+import {Studio} from "./Studio";
 import {Queue} from "./Queue";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
@@ -41,6 +42,7 @@ export function ModelTools(p: { app: ApplicationState }) {
       <Action label={p.app.suggestion.running()?"停止续写":"生成流式续写"} run={()=>p.app.suggestion.running()?p.app.suggestion.discard():p.app.suggestion.generate()}/>
       <Text class="dark:text-[#faf7ef]">{p.app.suggestion.message()}</Text>
       {p.app.suggestion.running()?<Text class="dark:text-[#faf7ef]">{p.app.suggestion.text()}</Text>:null}
+      <Studio app={p.app}/>
       <Queue app={p.app}/>
       <Action label="生成书名和章纲" run={() => generate()} />
       {(

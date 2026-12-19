@@ -1,0 +1,84 @@
+import type { ApplicationState } from "../state/application";
+import { Input } from "nsh/base";
+import { View, Text } from "nsh";
+import { Action } from "../ui/Action";
+export function Studio(p: { app: ApplicationState }) {
+  const m = p.app.studio;
+  return (
+    <View class="gap-2">
+      <Action
+        label={m.opened() ? "收起工作台" : "拆解与写作对话"}
+        run={m.toggle}
+      />
+      {m.opened() ? (
+        <View class="gap-2">
+          <Text class="dark:text-[#faf7ef]">
+            拆解工作台 · 当前作品 {p.app.session.b().name}
+          </Text>
+          <Action label="选择 TXT 分章拆解" run={m.pick} />
+          {m.staged() ? (
+            <View class="gap-1">
+              <Text class="dark:text-[#faf7ef]">
+                {m.staged()?.name} · 共 {m.staged()?.chapters.length} 章
+              </Text>
+              <Action label="另建拆解作品" run={m.add} />
+            </View>
+          ) : null}
+          <View class="flex-row flex-wrap gap-2">
+            <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
+            <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
+          </View>
+          <Text class="dark:text-[#faf7ef]">
+            写作对话 · 预览最近六轮和新问题，确认后问题和回答存入本书
+          </Text>
+          <View class="flex-row flex-wrap gap-2">
+            <Action label="新对话" run={m.newThread} />
+            {m.threads().map((id, i) => (
+              <Action
+                label={
+                  "对话 " + (i + 1) + (m.threadId() === id ? " · 当前" : "")
+                }
+                run={() => m.select(id)}
+              />
+            ))}
+          </View>
+          <Input
+            testID="studioQuestion"
+            placeholder="本轮问题"
+            value={m.question()}
+            onChange={(e) => {
+              m.question.set(e.value);
+              m.cancel();
+            }}
+          />
+          <Action label="预览对话输入" run={() => m.prepare("写作对话")} />
+          <Text class="dark:text-[#faf7ef]">{m.message()}</Text>
+          {m.preview() && !m.busy() ? (
+            <View class="gap-1">
+              <Text class="dark:text-[#faf7ef]">
+                确认后发送以下数据、模型名和任务指令到本机 Ollama
+              </Text>
+              <Text class="dark:text-[#faf7ef]">{m.preview()?.text}</Text>
+              <Action label="确认本机生成" run={m.confirm} />
+              <Action label="取消本次生成" run={m.cancel} />
+            </View>
+          ) : null}
+          {[...m.history(), ...m.reports()].map((r) => (
+            <View class="gap-1">
+              <Text class="dark:text-[#faf7ef]">
+                {r.turn?.question || r.task}
+              </Text>
+              <Text class="dark:text-[#faf7ef]">{r.output}</Text>
+              {!r.applied ? (
+                <Action
+                  label={r.turn ? "留作灵感卡" : "保存为参考卡"}
+                  run={() => m.retain(r)}
+                />
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}

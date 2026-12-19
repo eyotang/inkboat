@@ -1,0 +1,208 @@
+import { signal, effect } from "nsh";
+import { breakdown, dialogue } from "../core/studio";
+import { digest } from "../exchange/archive";
+import type { Session } from "./session";
+import type { Desktop } from "../persistence/ports";
+import type { Services } from "./ports";
+import type { Run } from "../core/writing";
+type Book = ReturnType<Session["b"]>;
+type Mode = "拆解" | "全书报告" | "写作对话";
+const hash = (s: string) => digest(new TextEncoder().encode(s));
+export function createStudio(
+  { data, b, ready, edit, failed }: Session,
+  disk: Desktop,
+  run: Services["runLocal"],
+  model: () => string,
+) {
+  const opened = signal(false),
+    message = signal(""),
+    busy = signal(false),
+    question = signal(""),
+    thread = signal("");
+  const staged = signal<Book | null>(null);
+  const preview = signal<{
+    owner: Book;
+    task: Mode;
+    text: string;
+    thread: string;
+    question: string;
+  } | null>(null);
+  const turns = () => b().runs.filter((r) => r.turn);
+  const threadId = () => thread() || turns()[0]?.turn?.thread || "1";
+  const history = () => turns().filter((r) => r.turn?.thread === threadId());
+  const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
+  function reset() {
+    preview.set(null);
+    question.set("");
+    message.set("");
+    staged.set(null);
+    thread.set("");
+  }
+  let current: Book | undefined;
+  effect(() => {
+    if (current !== b()) {
+      current = b();
+      reset();
+      opened.set(false);
+    }
+  });
+  function toggle() {
+    reset();
+    opened.set(!opened());
+  }
+  function select(id: string) {
+    reset();
+    thread.set(id);
+  }
+  async function pick() {
+    if (busy() || !ready()) return;
+    busy.set(true);
+    reset();
+    try {
+      const file = await disk.pick();
+      if (!file?.file) return;
+      const project = breakdown(file.name, await file.file.text());
+      staged.set(project);
+    } catch {
+      message.set("请选择有效的 UTF-8 TXT 文件");
+    } finally {
+      busy.set(false);
+    }
+  }
+  function add() {
+    const value = staged();
+    if (!value || !ready() || failed()) return;
+    edit(() => {
+      data().index = data().books.push(value) - 1;
+    });
+    reset();
+    message.set("已另建拆解作品，原文件不变");
+  }
+  function plan() {
+    const reports = new Map<string, string>();
+    for (const r of b().runs)
+      if (r.study && r.task === "拆解" && !reports.has(r.study))
+        reports.set(r.study, r.output);
+    let left: { text: string } | undefined;
+    const items = b()
+      .chapters.filter((c) => c.body.trim())
+      .map((c) => {
+        const text = JSON.stringify({ 章题: c.title, 正文: c.body });
+        const output = reports.get(hash(text));
+        if (!output && !left) left = { text };
+        return { title: c.title, output };
+      });
+
+    return {
+      left,
+      count: items.length,
+      done: items.filter((x) => x.output).length,
+      summary: JSON.stringify(
+        items.map((x) => ({ 章题: x.title, 拆解: x.output })),
+      ),
+    };
+  }
+  function prepare(task: Mode) {
+    preview.set(null);
+    message.set("");
+    let text = "";
+    if (task === "写作对话") {
+      if (!question().trim()) {
+        message.set("请先输入本轮问题");
+        return;
+      }
+      text = dialogue(b().runs, threadId(), question());
+    } else {
+      const x = plan();
+      if (!x.count) {
+        message.set("暂无可拆解的正文");
+        return;
+      }
+      if (task === "全书报告" && x.left) {
+        message.set("请先完成逐章拆解");
+        return;
+      }
+      if (task === "拆解" && !x.left) {
+        message.set("逐章拆解已完成，可汇总报告");
+        return;
+      }
+      text = task === "拆解" ? x.left!.text : x.summary;
+      message.set("已拆解 " + x.done + " / " + x.count + " 章");
+    }
+    if (text.length > 60000) {
+      message.set("本次输入超过 60000 字符，请分段处理");
+      return;
+    }
+    preview.set({
+      owner: b(),
+      task,
+      text,
+      thread: threadId(),
+      question: question(),
+    });
+  }
+  async function confirm() {
+    const p = preview();
+    if (!p || p.owner !== b() || busy() || !ready() || failed()) return;
+    if (!model().trim()) {
+      message.set("请先填写本机模型名");
+      return;
+    }
+    prepare(p.task);
+    if (preview()?.text !== p.text) {
+      message.set("输入已变化，请重新核对");
+      return;
+    }
+    busy.set(true);
+    message.set("正在生成");
+    try {
+      const r = await run(model(), p.text, p.task);
+      if (!ready() || !data().books.includes(p.owner)) throw Error();
+      if (p.task === "写作对话")
+        r.turn = { thread: p.thread, question: p.question };
+      else r.study = hash(p.text);
+      edit(() => p.owner.runs.unshift(r));
+      preview.set(null);
+      if (p.owner === b() && p.question === question() && p.task === "写作对话")
+        question.set("");
+      message.set("结果已加入发起作品历史");
+    } catch {
+      message.set("未能生成，请检查模型后手动重试");
+    } finally {
+      busy.set(false);
+    }
+  }
+  function retain(r: Run) {
+    if (!b().runs.includes(r) || r.applied) return;
+    edit(() => {
+      b().cards.push({
+        kind: r.turn ? "灵感" : "参考",
+        title: r.turn?.question.slice(0, 32) || r.task,
+        content: r.output,
+        removed: false,
+      });
+      r.applied = true;
+    });
+  }
+  return {
+    opened,
+    toggle,
+    staged,
+    pick,
+    add,
+    prepare,
+    confirm,
+    busy,
+    message,
+    question,
+    threads,
+    history,
+    select,
+    threadId,
+    newThread: () => select(Date.now() + "-" + b().runs.length),
+    preview: () => (preview()?.owner === b() ? preview() : null),
+    cancel: () => preview.set(null),
+    retain,
+    reports: () => b().runs.filter((r) => r.study),
+  };
+}

@@ -1,3 +1,4 @@
+import {createStudio} from "./studio";
 import {createFonts} from "./fonts";
 import {createChallenge} from "./challenge";
 import {createCache} from "./cache";
@@ -31,6 +32,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    studio:createStudio(session,disk,services.runLocal,assistant.model),
     fonts:createFonts(disk),
     cache:createCache(disk),
     challenge:createChallenge(session,navigation),
