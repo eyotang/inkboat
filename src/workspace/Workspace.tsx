@@ -14,6 +14,10 @@ export function Workspace(p: { app: ApplicationState }) {
   const words=(text:string)=>p.app.desk.prefs().spaces?Array.from(text).length:count(text);
   const nav = p.app.navigation;
   cleanup(keymap.bind({
+    "mod+/":()=>p.app.cards.shortcut(false),
+    "alt+/":()=>p.app.cards.shortcut(false),
+    "mod+l":()=>p.app.cards.shortcut(false),
+    "mod+shift+l":()=>p.app.cards.shortcut(true),
     "mod+s": () => {
       if (!nav.shelf() && ready()) edit(() => {});
     },

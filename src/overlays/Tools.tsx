@@ -65,6 +65,7 @@ export function Tools(p: { app: ApplicationState }) {
           <Action label="章上移" run={() => p.app.manuscript.reorder(-1)} />
           <Action label="章下移" run={() => p.app.manuscript.reorder(1)} />
         </View>
+        <Action label="参考与素材" run={()=>p.app.cards.show("大纲")}/>
         <Order app={p.app}/>
         <Action label="切换打字音" run={p.app.toggleSound} />
         <Transfers app={p.app} />

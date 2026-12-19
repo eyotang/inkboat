@@ -4,6 +4,7 @@ import { writeFile } from "fs/promises";
 import { desktop } from "../src/platform/desktop";
 import { createSound } from "../src/platform/sound";
 import { qimao } from "../src/services/online";
+import { streamLocal } from "../src/services/stream";
 import { runLocal } from "../src/services/workflow";
 import { createApplication } from "../src/state/application";
 import { Workspace } from "../src/workspace/Workspace";
@@ -28,6 +29,7 @@ function App() {
   /* SETUP */
   const app = createApplication(disk, {
     runLocal,
+    streamLocal,
     qimao,
     sound: createSound(),
   });

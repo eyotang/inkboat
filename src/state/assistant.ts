@@ -1,3 +1,4 @@
+import { createSelection } from "./selection";
 import type { Services } from "./ports";
 import { signal } from "nsh";
 import { parseOutline, type Run, type Task } from "../core/writing";
@@ -6,13 +7,29 @@ import { snapshot, book, chapter, write } from "../core/library";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 export function createAssistant(
-  { ready, b, c, data, edit }: Session,
+  session: Session,
   { enter, panel }: Navigation,
   runLocal: Services["runLocal"],
 ) {
+  const { ready, b, c, data, edit } = session;
+  const selection = createSelection(session);
   const model = signal(""),
-    idea = signal(""),
+    revision = signal(0),
     workflowStatus = signal("");
+  // Prompt drafts stay in memory and are scoped to their book.
+  const drafts = new WeakMap<ReturnType<typeof b>, string>();
+  const idea = Object.assign(
+    () => {
+      revision();
+      return drafts.get(b()) ?? "";
+    },
+    {
+      set: (value: string) => {
+        drafts.set(b(), value);
+        revision.set(revision() + 1);
+      },
+    },
+  );
   const proposal = signal<{ name: string; titles: string[] } | null>(null);
   const activeRun = signal<Run | null>(null);
   let generating = false;
@@ -33,6 +50,7 @@ export function createAssistant(
     if (generating || !ready()) return;
     generating = true;
     const owner = b();
+    const target = selection.target(idea());
     review(null);
     workflowStatus.set("生成中");
     try {
@@ -43,6 +61,7 @@ export function createAssistant(
         owner.runs ??= [];
         owner.runs.unshift(result);
       });
+      selection.remember(result, target);
       if (owner === b()) review(result);
       else workflowStatus.set("已保存在发起作品的工作流历史中");
     } catch {
@@ -96,8 +115,18 @@ export function createAssistant(
   return {
     model,
     idea,
-    workflowStatus,
-    proposal,
+    workflowStatus: () =>
+      activeRun() && !b().runs.includes(activeRun()!) ? "" : workflowStatus(),
+    proposal: () =>
+      activeRun() && b().runs.includes(activeRun()!) ? proposal() : null,
+    selection,
+    applySelection: () => {
+      if (selection.replace(activeRun())) {
+        review(null);
+        panel.set(false);
+        enter();
+      }
+    },
     activeRun,
     review,
     generate,

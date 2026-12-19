@@ -1,9 +1,14 @@
+import {Suggestion} from "../overlays/Suggestion";
+import {Cards} from "../overlays/Cards";
+import {ModelTools} from "../overlays/ModelTools";
+import {Scroll} from "nsh";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
 import { Action, dark } from "../ui/Action";
 import { splitTitle } from "../core/library";
 export function Editor(p: { app: ApplicationState }) {
+  let draft: {focus():void;setSelection(start:number,end:number):void}|undefined;
   const { b, c } = p.app.session;
   const {
     version,
@@ -17,6 +22,11 @@ export function Editor(p: { app: ApplicationState }) {
   } = p.app.navigation;
   return (
     <View class="flex-1">
+      {section()==="参考"?<Cards app={p.app}/>:null}
+      {section()==="模型草稿"?<Scroll class="h-72">
+      <Action label="收起模型草稿" run={()=>section.set("")}/>
+      <ModelTools app={p.app}/>
+      </Scroll>:null}
       {section() === "设定" ? (
         <View class="gap-2 pb-4">
           <Text class="dark:text-[#faf7ef]">作品名</Text>
@@ -66,6 +76,13 @@ export function Editor(p: { app: ApplicationState }) {
               value={replacement()}
               onChange={(e) => replacement.set(e.value)}
             />
+            <Action
+              label="找下一处"
+              run={()=>{
+                const range=p.app.assistant.selection.next(query());
+                if(!range)return;
+                draft?.focus();draft?.setSelection(range.start,range.end);
+              }}/>
             <Action
               label="本章替换"
               run={p.app.manuscript.replaceChapter}
@@ -147,6 +164,7 @@ export function Editor(p: { app: ApplicationState }) {
           }
         />
       </View>
+      {p.app.suggestion.valid()&&!section()?<Suggestion app={p.app}/>:null}
       <Input
         class="flex-1"
         style={{
@@ -156,6 +174,8 @@ export function Editor(p: { app: ApplicationState }) {
         }}
         multiline
         testID="draft"
+        ref={(ref)=>{draft=ref}}
+        onSelectionChange={p.app.assistant.selection.mark}
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>

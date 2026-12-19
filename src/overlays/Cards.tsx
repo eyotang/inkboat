@@ -1,0 +1,98 @@
+import { Scroll, View, Text } from "nsh";
+import { Input } from "nsh/base";
+import { Action } from "../ui/Action";
+import type { ApplicationState } from "../state/application";
+import { kinds } from "../core/cards";
+export function Cards(p: { app: ApplicationState }) {
+  const m = p.app.cards;
+  return (
+    <Scroll class="h-72">
+      <View class="gap-2">
+        <View class="flex-row flex-wrap gap-3">
+          {kinds.map((kind) => (
+            <Action label={kind + "卡"} run={() => m.show(kind)} />
+          ))}
+          <Action
+            label="收起参考"
+            run={() => p.app.navigation.section.set("")}
+          />
+        </View>
+        <Text class="dark:text-[#faf7ef]">
+          本书 · {m.kind()} · {m.results().length} 条
+        </Text>
+        {m.editing() ? (
+          <View class="gap-1">
+            {m.removed() ? (
+              <Text class="dark:text-[#faf7ef]">
+                {m.active()?.title}　{m.active()?.content}
+              </Text>
+            ) : (
+              <View class="gap-1">
+                <Input
+                  testID="cardTitle"
+                  placeholder={
+                    m.kind() === "时间线"
+                      ? "日期与事件，按标题排序"
+                      : "卡片标题"
+                  }
+                  value={m.active()?.title ?? ""}
+                  onChange={(e) => m.update("title", e.value)}
+                />
+                <Input
+                  testID="cardContent"
+                  class="h-20"
+                  multiline
+                  placeholder="参考内容"
+                  value={m.active()?.content ?? ""}
+                  onChange={(e) => m.update("content", e.value)}
+                />
+              </View>
+            )}
+            <View class="flex-row flex-wrap gap-3">
+              <Action label="返回列表" run={() => m.selected.set(null)} />
+              {!m.removed() && m.kind() !== "时间线" ? (
+                <View class="flex-row gap-3">
+                  <Action label="卡片上移" run={() => m.move(-1)} />
+                  <Action label="卡片下移" run={() => m.move(1)} />
+                </View>
+              ) : null}
+              <Action
+                label={m.removed() ? "恢复卡片" : "移至废稿"}
+                run={m.toggle}
+              />
+              {!m.removed() && m.kind() === "提示词" ? (
+                <Action
+                  label="填入模型草稿"
+                  run={() => m.compose(m.active()?.content ?? "")}
+                />
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <View class="gap-1">
+            <View class="flex-row items-center gap-3">
+              <Input
+                class="flex-1 h-9"
+                testID="cardQuery"
+                placeholder="查标题或内容"
+                value={m.query()}
+                onChange={(e) => m.query.set(e.value)}
+              />
+              <Action label="新建卡片" run={m.add} />
+              <Action
+                label={m.removed() ? "返回在用" : "查看废稿"}
+                run={() => m.removed.set(!m.removed())}
+              />
+            </View>
+            {m.results().map((card) => (
+              <Action
+                label={card.title || "未命名卡片"}
+                run={() => m.selected.set(card)}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+    </Scroll>
+  );
+}

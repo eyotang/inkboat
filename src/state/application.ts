@@ -1,4 +1,6 @@
 import { createAppearance } from "./appearance";
+import { createSuggestion } from "./suggestion";
+import { createCards } from "./cards";
 import { createOrder } from "./order";
 import { createManuscript } from "./manuscript";
 import type { Services } from "./ports";
@@ -28,6 +30,13 @@ export function createApplication(disk: Desktop, services: Services) {
     backups,
     assistant,
     charts,
+    suggestion: createSuggestion(
+      session,
+      navigation,
+      assistant,
+      services.streamLocal,
+    ),
+    cards: createCards(session, navigation, assistant),
     appearance,
     toggleSound: appearance.toggleSound,
     desk: createDesk(session, navigation),

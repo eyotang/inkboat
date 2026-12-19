@@ -1,3 +1,4 @@
+import { type Card, validateCards } from "./cards.ts";
 export interface DocumentNode {
   type: string;
   attrs?: Record<string, unknown>;
@@ -27,6 +28,7 @@ export const book = (n: number) => ({
   name: "作品 " + n,
   notes: "",
   jot: "",
+  cards: [] as Card[],
   runs: [] as import("./writing.ts").Run[],
   volumeNames: [] as string[],
   chapters: [chapter(1)],
@@ -129,6 +131,8 @@ export function decode(raw: string | null | undefined): Library {
       (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
+    b.cards ??= [];
+    validateCards(b.cards);
     b.jot ??= "";
     if (typeof b.jot !== "string") throw Error("速记异常");
     b.runs ??= [];

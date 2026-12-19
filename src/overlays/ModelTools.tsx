@@ -21,20 +21,25 @@ export function ModelTools(p: { app: ApplicationState }) {
 
       <Text class="dark:text-[#faf7ef]">
         工作流建书及改稿 · 仅向本机 Ollama
-        发送手动填写的输入。请使用本地模型，结果及用量保存在本书历史。
+        点击生成才发送下方输入，请先核对选区或草稿。请使用本地模型，结果及用量保存在本书历史。
       </Text>
       <Input
+        testID="localModel"
         placeholder="本地模型名"
         value={model()}
         onChange={(e) => model.set(e.value)}
       />
       <Input
+        testID="modelDraft"
         placeholder="构思、章纲、待改片段或自定义指令"
         multiline
         class="h-24 dark:text-[#faf7ef]"
         value={idea()}
         onChange={(e) => idea.set(e.value)}
       />
+      <Action label={p.app.suggestion.running()?"停止续写":"生成流式续写"} run={()=>p.app.suggestion.running()?p.app.suggestion.discard():p.app.suggestion.generate()}/>
+      <Text class="dark:text-[#faf7ef]">{p.app.suggestion.message()}</Text>
+      {p.app.suggestion.running()?<Text class="dark:text-[#faf7ef]">{p.app.suggestion.text()}</Text>:null}
       <Action label="生成书名和章纲" run={() => generate()} />
       {(
         [
@@ -55,7 +60,8 @@ export function ModelTools(p: { app: ApplicationState }) {
       !activeRun()?.applied &&
       !proposal() &&
       b().runs?.includes(activeRun()!) ? (
-        <View class="flex-row gap-2">
+        <View class="flex-row flex-wrap gap-2">
+          {p.app.assistant.selection.canReplace(activeRun())?<Action label="替换原选区" run={p.app.assistant.applySelection}/>:null}
           <Action label="追加本章" run={() => acceptText(false)} />
           <Action label="追加设定" run={() => acceptText(true)} />
           <Action label="放弃采纳" run={() => review(null)} />
