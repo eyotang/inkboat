@@ -1,3 +1,4 @@
+import {generateCover} from "./src/services/cover";
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { desktop } from "./src/platform/desktop";
@@ -11,6 +12,7 @@ import { Workspace } from "./src/workspace/Workspace";
 function App() {
   const app = createApplication(desktop, {
     sound: createSound(),
+    cover:generateCover,
     qimao,
     runLocal,
     streamLocal,

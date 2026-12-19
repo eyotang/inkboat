@@ -1,3 +1,4 @@
+import {createCover} from "./cover";
 import {createClosing} from "./closing";
 import { createPanes } from "./panes";
 import { createStudio } from "./studio";
@@ -35,6 +36,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    cover:createCover(session,services.cover),
     closing,leave:()=>{if(closing.canLeave())disk.closeWindow();else closing.cancel()},
     panes: createPanes(disk, session, navigation),
     studio: createStudio(session, disk, services.runLocal, assistant.model),

@@ -5,8 +5,8 @@
     "audio": true,
     "picker": true,
     "network": {
-      "hosts": ["www.qimao.com", "127.0.0.1:11434"],
-      "http": [{ "host": "127.0.0.1", "port": 11434 }]
+      "hosts": ["www.qimao.com", "127.0.0.1:11434", "127.0.0.1:7860"],
+      "http": [{ "host": "127.0.0.1", "port": 11434 }, { "host": "127.0.0.1", "port": 7860 }]
     },
     "process": { "execute": ["/usr/bin/sqlite3", "/usr/bin/say"] },
     "windows": true,

@@ -1,3 +1,4 @@
+import {Cover} from "./Cover";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -46,6 +47,7 @@ export function Manage(p: { app: ApplicationState }) {
           <Action label="取消删除" run={() => m.target.set(null)} />
         ) : null}
       </View>
+      <Cover app={p.app}/>
       <Text class="dark:text-[#faf7ef]">{m.message()}</Text>
       {data().trash.map((x, i) => (
         <Action label={"恢复作品 · " + x.book.name} run={() => m.restore(i)} />
