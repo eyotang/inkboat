@@ -5,7 +5,7 @@ import { cardLabels, type Card } from "../core/cards";
 export const fields = ["记忆", "故事状态", "技能指令"] as const;
 type Key = (typeof fields)[number];
 export function createContext(
-  { b, edit, ready }: Session,
+  { b, edit, ready,provenance }: Session,
   invalidate: () => void,
 ) {
   const file = signal<{ name: string; content: string } | null>(null);
@@ -14,7 +14,7 @@ export function createContext(
     resources = signal<Card[]>([]);
   const cards = () =>
     b().cards.filter(
-      (x) => !x.removed && (x.content.trim() || describe(x.character)),
+      (x) => !x.removed && provenance.allowed(b(),x) && (x.content.trim() || describe(x.character)),
     );
   const query = signal("");
   const labels = computed<Map<Card, string>>(() => cardLabels(cards()));

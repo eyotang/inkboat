@@ -13,7 +13,7 @@ import type { Navigation } from "./navigation";
 import type { createAssistant } from "./assistant";
 
 export function createCards(
-  { b, data, edit, ready }: Session,
+  { b, data, edit, ready,provenance }: Session,
   nav: Navigation,
   assistant: ReturnType<typeof createAssistant>,
 ) {
@@ -145,12 +145,12 @@ export function createCards(
     world(change:Partial<import("../core/world").World>){
       const card=active();
       if(!card||card.removed||card.kind!=="设定")return;
-      edit(()=>{card.world={type:5,...card.world,...change}});
+      edit(()=>provenance.updateGroup(b(),card,()=>{card.world={type:5,...card.world,...change}}));
     },
     profile(change:Profile){
       const card=active();
       if(!card||card.removed||card.kind!=="角色")return;
-      edit(()=>{card.character={...card.character,...change}});
+      edit(()=>provenance.updateGroup(b(),card,()=>{card.character={...card.character,...change}}));
     },
     sparkOpen,
     shared,

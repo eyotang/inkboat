@@ -18,6 +18,7 @@ function record(table: Row, bookId: string) {
     return;
   }
   if (
+    !["number", "string"].includes(typeof value.bookId) ||
     String(value.bookId) !== bookId ||
     (value.characters !== undefined && !Array.isArray(value.characters))
   )
@@ -26,6 +27,7 @@ function record(table: Row, bookId: string) {
   for (const g of value.characterGroups ?? []) {
     if (
       !g ||
+      !["number", "string"].includes(typeof g.bookId) ||
       String(g.bookId) !== bookId ||
       !Number.isSafeInteger(g.id) ||
       groups.has(String(g.id)) ||
@@ -35,7 +37,13 @@ function record(table: Row, bookId: string) {
     groups.add(String(g.id));
   }
   for (const c of value.characters ?? [])
-    if (c.groupId != null && !groups.has(String(c.groupId)))
+    if (
+      !["number", "string"].includes(typeof c.bookId) ||
+      String(c.bookId) !== bookId ||
+      (c.groupId != null &&
+        (!["number", "string"].includes(typeof c.groupId) ||
+          !groups.has(String(c.groupId))))
+    )
       throw Error("角色分组不存在");
   return value;
 }

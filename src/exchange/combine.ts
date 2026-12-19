@@ -1,3 +1,4 @@
+import {validateChapterLinks} from "./chapterLinks.ts";
 import { digest, unpack, pack, importArchive } from "./archive.ts";
 import { sameJson } from "../core/library.ts";
 
@@ -413,13 +414,16 @@ export function combineArchives(batches: Uint8Array[]) {
   let budget = 128 * 1024 * 1024;
   const consume = (bytes: Uint8Array) => {
     const data = unpack(bytes);
+    validateChapterLinks(data);
     for (const entry of Object.values(data.files)) budget -= entry.length;
     guard(budget >= 0, "跨批展开总量超过 128 MiB");
     return data;
   };
   const target = consume(batches[0]);
-  for (let i = 1; i < batches.length; i++)
+  for (let i = 1; i < batches.length; i++){
     merge(target, consume(batches[i]), i);
+    validateChapterLinks(target);
+  }
   delete target.files["local-storage.json"];
   delete target.files["fonts.json"];
   const bytes = pack(target);

@@ -1,9 +1,12 @@
+import {signal} from "nsh";
+import {ReferenceReview} from "./ReferenceReview";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
 import { Action, dark } from "../ui/Action";
 export function Transfers(p: { app: ApplicationState }) {
-  const { data, b, previousPath } = p.app.session;
+  const backupPrompt=signal(false);
+  const { data, b, previousPath,provenance } = p.app.session;
   const { buffer, message } = p.app.navigation;
   const {
     append,
@@ -30,6 +33,7 @@ export function Transfers(p: { app: ApplicationState }) {
         易作 ZIP ·
         仅本机。原包会保存在应用目录，附件和设置随同批作品导出，可能包含私密密钥。导入不启用配置。时间线连线文字及设定、事件废稿状态由砚舟扩展保存，砚舟可能只保留事件关联并显示废稿。请另存全库 JSON。
       </Text>
+      <ReferenceReview app={p.app}/>
       <View class="flex-row gap-2">
         <Action label="选择易作 ZIP" run={stageZip} />
         <Action
@@ -74,9 +78,13 @@ export function Transfers(p: { app: ApplicationState }) {
       <Text class="dark:text-[#faf7ef]">{message()}</Text>
       <View class="flex-row gap-2">
         <Action
-          label="导出 JSON"
-          run={() => buffer.set(JSON.stringify(data()))}
+          label={backupPrompt()?"确认展开含待核对资料的本地备份":"导出 JSON"}
+          run={() => {
+            if(provenance.allPending()&&!backupPrompt()){backupPrompt.set(true);message.set("全库备份含未核对的原始资料，仅供本地恢复，请勿分享。");return}
+            backupPrompt.set(false);buffer.set(JSON.stringify(data()));
+          }}
         />
+        {backupPrompt()?<Action label="取消展开" run={()=>backupPrompt.set(false)}/>:null}
         <Action label="追加导入" run={append} />
       </View>
       <Input

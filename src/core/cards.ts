@@ -17,6 +17,7 @@ export type Card = {
   world?: World;
   character?: Profile;
   referenceId?: number;
+  reviewedGroup?:string;
   event?: EventFields;
   tag?: string;
   syncJot?: boolean;

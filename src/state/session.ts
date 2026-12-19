@@ -1,3 +1,4 @@
+import {createProvenance} from "./provenance";
 import {createLedger} from "../core/net";
 import {identify} from "../core/identity";
 import { signal } from "nsh";
@@ -9,6 +10,7 @@ export function createSession(disk: Disk) {
   const data = signal(initial()),
     status = signal("正在读取"),
     ready = signal(false);
+  const provenance=createProvenance(disk,data);
   const b = () => data().books[data().index];
   const emptyDrafts = new WeakMap<
     ReturnType<typeof book>,
@@ -40,6 +42,7 @@ export function createSession(disk: Disk) {
           data.set(selected),
         ),
       );
+      await provenance.audit(data());
       conflict.set(null);
       ready.set(true);
     } catch {
@@ -53,6 +56,7 @@ export function createSession(disk: Disk) {
   async function load() {
     try {
       const loaded = await repo.load();
+      await provenance.audit(loaded.data);
       data.set(loaded.data);
       previousPath.set(loaded.previousPath);
       conflict.set(loaded.conflict ?? null);
@@ -87,7 +91,7 @@ export function createSession(disk: Disk) {
     repo.save(JSON.stringify(data()));
   }
   return {
-    ledger,
+    ledger,provenance,
     loading,
     conflict,
     resolve,

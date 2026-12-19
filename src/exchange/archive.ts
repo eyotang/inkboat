@@ -1,3 +1,4 @@
+import {validateChapterLinks} from "./chapterLinks.ts";
 import {readReferences,referenceWriter} from "./references.ts";
 import { zipSync, unzipSync, sha256 } from "../../vendor/codec.mjs";
 import { compatible, readTransfer } from "./legacy.ts";
@@ -232,6 +233,7 @@ export function unpack(bytes: Uint8Array) {
 
 export function importArchive(bytes: Uint8Array, batch: string) {
   const { lib, w, files } = unpack(bytes);
+  validateChapterLinks({lib,files});
   const refs=files["idb/reference.json"]?parse(files,"idb/reference.json"):null;
   const source = digest(bytes);
   const sort = (a: Row, b: Row) =>
@@ -320,6 +322,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
     "缺少匹配原包，取消导出",
   );
   const base = original ? unpack(original) : null;
+  if(base)validateChapterLinks(base);
   const files: Files = base?.files ?? {};
   const lib: Catalog = base?.lib ?? {
     groups: [],
@@ -542,6 +545,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
     }
   }
   if(changedRefs)files[refKey]=json(refs);
+  validateChapterLinks({lib,files});
   return pack({ files, lib, w, settings, fonts, meta: base?.meta ?? {} });
 }
 export function pack({

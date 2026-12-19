@@ -96,3 +96,22 @@ test("同名设定按编号更新、分组改名与图文关联跨批保留", ()
 });
 test("拒绝跨书设定", () =>
   assert.throws(() => importArchive(fixture("2"), "bad"), /设定归属/));
+test("来源批次缺失、异书或异常章号不能借后批补齐，旧库重新导出同样拦截", () => {
+  const raw = fixture(),
+    original = importArchive(raw, "source").data;
+  for (const target of ["3", ["3"], ["0"], [null], [[2]], [" 2"], ["02"]]) {
+    const pkg = unpack(raw),
+      table = JSON.parse(new TextDecoder().decode(pkg.files[file]));
+    table.records[0].value.worldSettings[0].relatedChapterIds = target;
+    pkg.files[file] = new TextEncoder().encode(JSON.stringify(table));
+    const bad = pack(pkg),
+      hash = digest(bad);
+    const old = decode(JSON.stringify(original));
+    old.books[0].archive.source = hash;
+    assert.throws(() => importArchive(bad, "bad"), /设定关联章节/);
+    assert.throws(() => combineArchives([raw, bad]), /设定关联章节/);
+    assert.throws(() => combineArchives([bad, raw]), /设定关联章节/);
+    assert.throws(() => exportArchive(old, bad), /设定关联章节/);
+    assert.equal(digest(bad), hash);
+  }
+});

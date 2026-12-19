@@ -16,6 +16,7 @@ export function Context(p: { app: ApplicationState }) {
           <Text class="dark:text-white">
             内容保存在本书。只带入本轮选中的非空内容，生成后清除选择。
           </Text>
+          {p.app.session.provenance.pending(p.app.session.b()).length?<Text class="dark:text-white">已隔离来源不明的旧卡。请在工具中核对旧卡来源。</Text>:null}
           {fields.map((key, i) => (
             <View class="gap-1">
               <Field

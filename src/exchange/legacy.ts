@@ -261,7 +261,7 @@ export function singleBook(b: ReturnType<typeof book>) {
     ...result,
     inkboat: {
       version: 1,
-      cards: b.cards,
+      cards: b.cards.map(({referenceId,reviewedGroup,...local})=>local),
       jot: b.jot,
       versions: result.chapters.map((chapter, i) => ({
         id: chapter.id,

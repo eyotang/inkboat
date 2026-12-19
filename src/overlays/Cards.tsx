@@ -82,6 +82,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                 />
               </View>
             )}
+            {m.active()?.referenceId!==undefined&&!p.app.session.provenance.allowed(p.app.session.b(),m.active()!)?<Text class="dark:text-white">此卡来源待核对，仅保留本地资料。请在工具中查看旧卡来源。</Text>:null}
             {m.kind()==="角色"&&!m.removed()&&m.active()?.title?<Action label="高亮下一处角色名" run={()=>p.locate(m.active()?.title??"")}/>:null}
             {m.kind()==="角色"&&!m.removed()?<Character cards={m}/>:null}
             {m.kind()==="设定"&&!m.removed()?<View class="gap-2">

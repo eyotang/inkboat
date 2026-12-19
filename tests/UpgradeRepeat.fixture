@@ -1,0 +1,147 @@
+import { open, test, expect } from "nsh/test";
+import { snapshots } from "./Snapshots";
+const opts = { width: 1100, height: 990, platform: "macos" as const };
+const main = "qa/inkboat-library.json",
+  backup = "qa/inkboat-recovery.json";
+const network = {
+  "POST http://127.0.0.1:11434/api/generate": {
+    body: { done: true, response: "合成答复" },
+  },
+};
+const launch = async (storage: Record<string, string>) => {
+  const a = await open("./ZipHost.tsx", { ...opts, storage, network });
+  await a.waitFor("已保存");
+  await a.press("继续写作");
+  await a.press("工具");
+  return a;
+};
+for (const mode of [
+  "wrong",
+  "mixed",
+  "missing",
+  "foreign",
+  "id",
+  "duplicate",
+  "group",
+  "tamper",
+] as const)
+  test("两次启动隔离 " + mode, async () => {
+    const disk: Record<string, string> = {
+      ...snapshots[mode === "wrong" || mode === "mixed" ? mode : "valid"],
+    };
+    const path = Object.keys(disk).find((k) => k.startsWith("qa/source-"))!;
+    if (mode === "missing") delete disk[path];
+    if (mode === "tamper") disk[path] = "[0]";
+    const lib = JSON.parse(disk[main]),
+      book = lib.books[lib.index];
+    if (mode === "foreign") book.legacy.book.id = 2;
+    if (mode === "id") book.cards[1].referenceId = 27;
+    if (mode === "duplicate") book.cards[1].referenceId = 6;
+    if (mode === "group") book.cards[1].character.group = "异书分组";
+    disk[main] = disk[backup] = JSON.stringify(lib);
+    let storage = disk;
+    for (let n = 0; n < 2; n++) {
+      const a = await launch(storage);
+      await a.press("查看旧卡来源");
+      await a.press("核对旧卡来源");
+      await a.waitFor("仍有待核对的资料，保留原稿");
+      await a.press("导出易作单书 JSON");
+      await a.waitFor("导出已阻止 · 请先核对旧卡来源");
+      await a.press("导出同批 ZIP");
+      expect(
+        Object.keys(a.storage()).some(
+          (k) => k.startsWith("qa/inkboat-") || k.startsWith("qa/book-"),
+        ),
+      ).toBe(false);
+      await a.type("id:localModel", "mock");
+      await a.press("拆解与写作对话");
+      await a.press("记忆、故事状态与写作资源");
+      expect(a.texts().some((s) => s.startsWith("带入资源 · 同名"))).toBe(
+        false,
+      );
+      await a.type("id:studioQuestion", "普通问题");
+      await a.press("预览对话输入");
+      expect(
+        a.texts().some((s) => s.includes("普通问题") && s.includes("本轮参考")),
+      ).toBe(false);
+      expect(a.requests().length).toBe(0);
+      expect(a.storage()[main]).toBe(disk[main]);
+      expect(a.storage()[backup]).toBe(disk[backup]);
+      expect(a.storage()[path]).toBe(disk[path]);
+      console.log(mode, n, "无卡可选，无请求、导出及主副与源包变化");
+      if (n === 1) {
+        await a.press("确认本机生成");
+        await a.waitFor("合成答复");
+        const sent = a.requests()[0].body!;
+        console.log("明确确认普通问题", mode, sent);
+        expect(sent.includes("本轮参考")).toBe(false);
+        expect(sent.includes("异书分组")).toBe(false);
+        expect(sent.includes("船队")).toBe(false);
+      }
+      storage = a.storage();
+    }
+  });
+test("缺包找回后取消导入，仅核对来源，随后合法改组重开", async () => {
+  const disk: Record<string, string> = { ...snapshots.valid };
+  const path = Object.keys(disk).find((k) => k.startsWith("qa/source-"))!;
+  const bytes = new Uint8Array(JSON.parse(disk[path]));
+  delete disk[path];
+  const a = await launch(disk);
+  await a.waitFor("查看旧卡来源");
+  a.onPick(() => [{ name: "原包.zip", data: bytes }]);
+  await a.press("选择易作 ZIP");
+  await a.press("取消恢复");
+  await a.press("核对旧卡来源");
+  await a.waitFor("在用作品资料已核对");
+  expect(a.storage()[main]).toBe(disk[main]);
+  await a.press("参考与素材");
+  await a.press("角色卡");
+  await a.press("同名 · 角色 2 · 船队");
+  await a.press("角色资料");
+  await a.clear("id:profile-group");
+  await a.type("id:profile-group", "本地新组");
+  await a.waitFor("已保存");
+  const b = await launch(a.storage());
+  await b.press("拆解与写作对话");
+  await b.press("记忆、故事状态与写作资源");
+  await b.waitFor("带入资源 · 同名 · 角色 2 · 本地新组");
+  expect(b.requests().length).toBe(0);
+});
+test("异常书中本地手改和独立卡仍保留，另存备份需明确确认", async () => {
+  const disk: Record<string, string> = { ...snapshots.wrong };
+  const lib = JSON.parse(disk[main]),
+    owner = lib.books[lib.index];
+  owner.cards[1].content = "手改旧稿";
+  owner.cards.push({
+    kind: "角色",
+    title: "独立本地",
+    content: "合法卡",
+    removed: false,
+  });
+  disk[main] = disk[backup] = JSON.stringify(lib);
+  const a = await launch(disk);
+  await a.press("导出 JSON");
+  expect(a.value("id:transfer")).toBe("");
+  await a.press("确认展开含待核对资料的本地备份");
+  expect(
+    JSON.parse(a.value("id:transfer")).books[lib.index].cards[1].content,
+  ).toBe("手改旧稿");
+  await a.type("id:localModel", "mock");
+  await a.press("拆解与写作对话");
+  await a.press("记忆、故事状态与写作资源");
+  await a.press("带入资源 · 独立本地");
+  await a.type("id:studioQuestion", "独立请求");
+  await a.press("预览对话输入");
+  expect(a.requests().length).toBe(0);
+  await a.press("确认本机生成");
+  await a.waitFor("合成答复");
+  await a.waitFor("已保存");
+  const sent = a.requests()[0].body!;
+  expect(sent.includes("合法卡")).toBe(true);
+  expect(sent.includes("手改旧稿")).toBe(false);
+  expect(sent.includes("异书分组")).toBe(false);
+  expect(JSON.parse(a.storage()[main]).books[lib.index].cards[1].content).toBe(
+    "手改旧稿",
+  );
+  console.log("合法卡单独选取", sent);
+});

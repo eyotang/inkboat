@@ -16,18 +16,19 @@ import type { Desktop } from "../persistence/ports";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 export function createExchange(
-  { data, b, ready, edit, repo, previousPath }: Session,
+  { data, b, ready, edit, repo, previousPath,provenance }: Session,
   { message, buffer }: Navigation,
   disk: Desktop,
 ) {
   const { dataDir, atomic } = disk;
-  function append() {
+  async function append() {
     if (!ready()) return;
     try {
       const imported = readTransfer(buffer());
       edit(() => {
         appendLibrary(data(),imported);
       });
+      await provenance.audit(data());
       message.set("已追加作品，未覆盖原稿");
     } catch {
       message.set("格式错误，未导入");
@@ -35,6 +36,7 @@ export function createExchange(
   }
   async function exportBook(txt: boolean) {
     try {
+      if(!txt&&provenance.pending(b()).length){message.set("导出已阻止 · 请先核对旧卡来源");return}
       const payload = singleBook(b());
       const raw = txt
         ? [
@@ -94,7 +96,10 @@ export function createExchange(
           parsed.entries +
           " 个文件",
       );
-    } catch {
+    } catch(error) {
+      if(error instanceof Error&&error.message.startsWith("设定关联章节")){
+        zipMessage.set("未恢复 · "+error.message+"。请在原批次核对设定与章节归属，原库未改变。");return;
+      }
       zipMessage.set(
         "未恢复。请检查文件目录、包版本、校验清单、附件和正文冲突。",
       );
@@ -153,6 +158,8 @@ export function createExchange(
         appendLibrary(next,incoming);
         next.index=incoming.index;
       }
+      await provenance.audit(next);
+      if(id!==repo.current())throw Error();
       const raw = JSON.stringify(next);
       ready.set(false);
 
@@ -198,6 +205,9 @@ export function createExchange(
   };
   async function saveZip(all = false) {
     if (!ready() || zipBusy || !dataDir) return;
+    if((all?data().books:archiveScope(data())).some(book=>provenance.pending(book).length)){
+      zipMessage.set("导出已阻止 · 请先核对旧卡来源。原稿与原 ZIP 已保留。");return;
+    }
     const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));
     const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，请保留此包。如需兼容砚舟，请先恢复废稿角色并整理为单条连线。":"";
     if (!all && warn && !confirmRoles()){
@@ -245,7 +255,7 @@ export function createExchange(
         await disk.reveal(path);
       } catch {}
     } catch(error) {
-      if(error instanceof Error&&/时间线|角色|参考资料|设定归属/.test(error.message)){
+      if(error instanceof Error&&/时间线|角色|参考资料|设定归属|设定关联章节/.test(error.message)){
         zipMessage.set("导出已阻止 · "+error.message+"。请先保留原 ZIP 和砚舟全库 JSON，再核对编号、分组与连线。");return;
       }
       zipMessage.set(
