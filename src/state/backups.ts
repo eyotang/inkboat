@@ -1,3 +1,4 @@
+import { createFolders } from "./folders";
 import { signal, computed, cleanup } from "nsh";
 import { activity, monthGrid } from "../core/calendar";
 import { decode } from "../core/library";
@@ -5,10 +6,12 @@ import type { Desktop } from "../persistence/ports";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 export function createBackups(
-  { ready, data, edit, repo }: Session,
+  session: Session,
   { buffer, message }: Navigation,
   disk: Desktop,
 ) {
+  const { ready, data, edit, repo } = session;
+  const folders = createFolders(disk, session);
   const { dataDir, atomic } = disk;
   let archived = 0;
   const month = signal(new Date()),
@@ -20,7 +23,7 @@ export function createBackups(
     month.set(new Date(month().getFullYear(), month().getMonth() + delta, 1));
   }
   const timedPath = (slot: number) =>
-    dataDir + "/inkboat-auto-" + slot + ".json";
+    folders.path() + "/inkboat-auto-" + slot + ".json";
   const backupStatus = signal("");
   const prefs = () => data().preferences;
   const range = signal<7 | 15 | 30>(7);
@@ -91,15 +94,22 @@ export function createBackups(
     const id = repo.current();
     try {
       if (!dataDir) throw Error();
-      const cursor = Number(
-        (await disk.storage.getItem("archive.cursor")) ?? 0,
-      );
+      const folder = folders.path(),
+        raw = JSON.stringify(data()),
+        copies = prefs().copies;
+      const key = prefs().archiveDir
+        ? "archive.cursor." + prefs().archiveDir
+        : "archive.cursor";
+      await disk.ensureDirectory(folder);
+      const cursor = Number((await disk.storage.getItem(key)) ?? 0);
       const slot =
-        Number.isSafeInteger(cursor) && cursor >= 0
-          ? cursor % prefs().copies
-          : 0;
-      await atomic(timedPath(slot), JSON.stringify(data()));
-      await disk.storage.setItem("archive.cursor", String(slot + 1));
+        Number.isSafeInteger(cursor) && cursor >= 0 ? cursor % copies : 0;
+      const path = folder + "/inkboat-auto-" + slot + ".json";
+      await atomic(path, raw);
+      if ((await disk.readText(path)) !== raw) throw Error();
+      await disk.storage.setItem(key, String(slot + 1));
+      if (folder !== folders.path()) return;
+      folders.clear();
       lastBackup = Date.now();
       archived = id;
       backupStatus.set(
@@ -123,7 +133,9 @@ export function createBackups(
       buffer.set("");
       const n = Number(slotInput());
       if (!Number.isInteger(n) || n < 1 || n > 100 || !dataDir) throw Error();
-      const raw = await disk.readText(timedPath(n - 1));
+      const path = timedPath(n - 1);
+      const raw = await disk.readText(path);
+      if (path !== timedPath(n - 1)) throw Error();
       const copy = decode(raw);
       buffer.set(raw);
       message.set("已读取 " + copy.books.length + " 部作品，点击追加导入恢复");
@@ -133,6 +145,7 @@ export function createBackups(
   }
 
   return {
+    folders,
     month,
     range,
     selected,
@@ -144,7 +157,7 @@ export function createBackups(
     shift,
     backupStatus,
     prefs,
-    overview:()=>activity(data(),false,today()),
+    overview: () => activity(data(), false, today()),
     progress,
     copiesInput,
     dailyInput,

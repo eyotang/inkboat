@@ -1,3 +1,4 @@
+import {Folders} from "./Folders";
 import { Trend } from "./Trend";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
@@ -134,6 +135,7 @@ export function BackupSettings(p: { app: ApplicationState }) {
         <Action label="应用目标和份数" run={configure} />
       </View>
       <Text class="dark:text-[#faf7ef]">{backupStatus()}</Text>
+      <Folders app={p.app}/>
       <Action label="立即备份" run={() => archive(true)} />
       <Input
         value={slotInput()}

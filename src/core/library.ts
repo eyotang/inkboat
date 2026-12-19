@@ -1,3 +1,4 @@
+import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
 import { type Card, validateCards } from "./cards.ts";
@@ -47,6 +48,7 @@ export const defaults = {
   spaces: false,
   hiddenMenus: 0,
   quickPolish: false,
+  archiveDir:"",
   phoneWidth:375,shape:"灵动岛",
   challenge:0,
   voice:"Tingting",rate:180,
@@ -87,6 +89,8 @@ export function decode(raw: string | null | undefined): Library {
   prefs.spaces ??= false;
   prefs.hiddenMenus ??= 0;
   prefs.quickPolish ??= false;
+  prefs.archiveDir??="";
+  if(prefs.archiveDir!==""&&!validFolder(prefs.archiveDir))throw Error("备份目录异常")
   prefs.phoneWidth??=375;prefs.shape??="灵动岛";
   if(![320,375,390,430].includes(prefs.phoneWidth)||!["刘海屏","灵动岛","挖孔屏"].includes(prefs.shape))throw Error("预览设置异常")
   prefs.challenge??=0;

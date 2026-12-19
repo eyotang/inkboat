@@ -1,3 +1,4 @@
+import {ensureDirectory,archiveEntries} from "./archives";
 import {onClosing,closeWindow} from "./closing";
 import { pane } from "./panes";
 import { rankFiles, removeRank } from "./cache";
@@ -15,6 +16,7 @@ import {
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  ensureDirectory,archiveEntries,
   onClosing,closeWindow,
   pane,
   font: registerFont,

@@ -13,6 +13,8 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  ensureDirectory(path:string):Promise<void>;
+  archiveEntries(path:string):Promise<{slot:number,time:number,size:number}[]>;
   onClosing(request:()=>Promise<boolean>):void;
   closeWindow():void;
   pane(
