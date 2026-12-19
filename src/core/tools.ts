@@ -1,10 +1,11 @@
+import {credited} from "./net.ts";
 import { type Library, count } from "./library.ts";
 export function stats(data: Library) {
   const days = new Map<string, number>();
   for (const b of data.books)
     for (const c of b.chapters)
-      for (const [d, n] of Object.entries(c.days))
-        days.set(d, (days.get(d) ?? 0) + n);
+      for (const d of Object.keys(c.days))
+        days.set(d, (days.get(d) ?? 0) + credited(c,d));
   return (
     [...days]
       .sort()

@@ -7,9 +7,10 @@ import {
 import { cleanup } from "nsh";
 import { View } from "nsh";
 import { Action } from "../ui/Action";
-import { write, sameJson, chapter } from "../core/library";
+import { sameJson, chapter } from "../core/library";
 export function Typeset(p: {
   target: ReturnType<typeof chapter>;
+  writeManual:(target:ReturnType<typeof chapter>,value:string)=>void;
   save: (change: () => void) => void;
   close: () => void;
 }) {
@@ -38,7 +39,7 @@ export function Typeset(p: {
     )
       return;
     p.save(() => {
-      write(target, body);
+      p.writeManual(target,body);
       target.formatted = formatted;
       target.rich = formatted.doc;
     });

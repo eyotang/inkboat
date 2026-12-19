@@ -13,7 +13,7 @@ import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 
 export function createManuscript(
-  { data, b, c, edit }: Session,
+  { data, b, c, edit, ledger }: Session,
   nav: Navigation,
   play: () => void,
 ) {
@@ -59,7 +59,17 @@ export function createManuscript(
       }
     });
   }
+  function writeManual(
+    target: ReturnType<typeof c>,
+    value: string,
+    source?: "key" | "paste",
+  ) {
+    write(target, value, new Date(), false, source, (day, delta) =>
+      ledger.record(b(), target, day, delta),
+    );
+  }
   return {
+    writeManual,
     selectBook,
     newBook,
     selectChapter,
@@ -79,7 +89,7 @@ export function createManuscript(
       }),
     input: (value: string, source?: "key" | "paste") =>
       edit(() => {
-        write(c(), value, new Date(), false, source);
+        writeManual(c(), value, source);
         play();
       }),
     reorder: (direction: 1 | -1, volume = false) =>

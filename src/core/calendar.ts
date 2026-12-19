@@ -1,3 +1,4 @@
+import { credited } from "./net.ts";
 import type { Library } from "./library.ts";
 export function monthGrid(data: Library, date: Date, current: boolean) {
   const year = date.getFullYear(),
@@ -7,14 +8,16 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
   const last = new Date(year, month + 1, 0).getDate();
   const totals = Array<number>(last).fill(0);
   const models = Array<number>(last).fill(0);
-  let ai = 0,
+  let gross = 0,
+    ai = 0,
     keys = 0,
     pasted = 0;
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
       totals.forEach((_, i) => {
         const key = prefix + String(i + 1).padStart(2, "0");
-        totals[i] += c.days[key] ?? 0;
+        gross += c.days[key] ?? 0;
+        totals[i] += credited(c, key);
         models[i] += c.aiDays?.[key] ?? 0;
         ai += c.aiDays?.[key] ?? 0;
         keys += c.keyDays?.[key] ?? 0;
@@ -38,6 +41,7 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
     weeks: Array.from({ length: cells.length / 7 }, (_, i) =>
       cells.slice(i * 7, i * 7 + 7),
     ),
+    gross,
     totals,
     models,
     keys,
@@ -53,6 +57,7 @@ export function activity(
   now = new Date(),
   range: 7 | 15 | 30 = 7,
 ) {
+  const gross = new Map<string, number>();
   const aiDays = new Map<string, number>();
   const days = new Map<string, number>(),
     keys = new Map<string, number>(),
@@ -61,7 +66,8 @@ export function activity(
     for (const c of b.chapters)
       for (const [key, n] of Object.entries(c.days)) {
         aiDays.set(key, (aiDays.get(key) ?? 0) + (c.aiDays?.[key] ?? 0));
-        days.set(key, (days.get(key) ?? 0) + n);
+        gross.set(key, (gross.get(key) ?? 0) + n);
+        days.set(key, (days.get(key) ?? 0) + credited(c, key));
         keys.set(key, (keys.get(key) ?? 0) + (c.keyDays?.[key] ?? 0));
         pasted.set(key, (pasted.get(key) ?? 0) + (c.pasteDays?.[key] ?? 0));
       }
@@ -89,6 +95,7 @@ export function activity(
   const max = Math.max(1, ...series.map((x) => x.total));
   return {
     today: value(0),
+    todayGross: value(0, gross),
     todayAI: value(0, aiDays),
     todayKeys: value(0, keys),
     todayPasted: value(0, pasted),

@@ -1,9 +1,11 @@
+import {createLedger} from "../core/net";
 import {identify} from "../core/identity";
 import { signal } from "nsh";
 import { initial, chapter, book } from "../core/library";
 import { createRepository, type Conflict } from "../persistence/repository";
 import type { Disk } from "../persistence/ports";
 export function createSession(disk: Disk) {
+  const ledger=createLedger();
   const data = signal(initial()),
     status = signal("正在读取"),
     ready = signal(false);
@@ -68,6 +70,7 @@ export function createSession(disk: Disk) {
     const draft = owner.chapters.length ? null : c();
     const priorCount=data().books.length;
     change();
+    if(owner!==b())ledger.reset();
     if (
       draft &&
       !owner.chapters.length &&
@@ -84,6 +87,7 @@ export function createSession(disk: Disk) {
     repo.save(JSON.stringify(data()));
   }
   return {
+    ledger,
     loading,
     conflict,
     resolve,

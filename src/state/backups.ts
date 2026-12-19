@@ -147,6 +147,7 @@ export function createBackups(
   return {
     folders,
     month,
+    monthLabel:()=>month().getFullYear()===today().getFullYear()&&month().getMonth()===today().getMonth()?"本月":grid().title.split(" · ")[0],
     range,
     selected,
     chooseDay,

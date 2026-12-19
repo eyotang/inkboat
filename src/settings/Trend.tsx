@@ -19,7 +19,8 @@ export function Trend(p: { app: ApplicationState }) {
         模型采纳 {progress().todayAI} / {prefs().modelDaily} 字 · 占比{" "}
         {portion(progress().todayAI, progress().today)}%
       </Text>
-      <Text class="dark:text-[#faf7ef]">今日手写输入 {progress().todayKeys} · 粘贴 {progress().todayPasted} · 来源未明 {progress().today-progress().todayAI-progress().todayKeys-progress().todayPasted}</Text>
+      <Text class="dark:text-[#faf7ef]">今日累计输入 {progress().todayGross} 字 · 概览和目标按会话净增入账，删除不抵扣上次记录</Text>
+      <Text class="dark:text-[#faf7ef]">今日手写输入 {progress().todayKeys} · 粘贴 {progress().todayPasted} · 来源未明 {progress().todayGross-progress().todayAI-progress().todayKeys-progress().todayPasted}</Text>
       <View class="flex-row gap-3">
         {([7, 15, 30] as const).map((n) => (
           <Action label={n + " 天"} run={() => range.set(n)} />

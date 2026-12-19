@@ -43,11 +43,11 @@ export function BackupSettings(p: { app: ApplicationState }) {
       </View>
       <Text class="dark:text-[#faf7ef]">{grid().title}</Text>
       <Text class="dark:text-[#faf7ef]">
-        本月模型采纳 {grid().ai} 字 · 其他输入 {grid().other}
+        {p.app.backups.monthLabel()}累计输入 {grid().gross} 字 · {p.app.backups.monthLabel()}模型采纳 {grid().ai} 字 · 其他输入 {grid().other}
         字（含粘贴和旧记录）
       </Text>
       <Text class="dark:text-[#faf7ef]">
-        本月手写输入 {grid().keys} · 粘贴 {grid().pasted} · 来源未明 {grid().other-grid().keys-grid().pasted}
+        {p.app.backups.monthLabel()}手写输入 {grid().keys} · 粘贴 {grid().pasted} · 来源未明 {grid().gross-grid().ai-grid().keys-grid().pasted}
       </Text>
       <Text class="dark:text-[#faf7ef]">
         按非空白新增字数统计。手写仅计普通编辑器的按键与输入法提交，未标记的编辑及旧记录归入来源未明。

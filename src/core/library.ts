@@ -23,6 +23,7 @@ export const chapter = (n: number) => ({
   formats: [] as Format[],
   days: {} as Record<string, number>,
   aiDays: {} as Record<string, number>,
+  deductions: undefined as Record<string,number>|undefined,
   keyDays: {} as Record<string, number>,
   pasteDays: {} as Record<string, number>,
   saved: 0,
@@ -209,6 +210,7 @@ export function decode(raw: string | null | undefined): Library {
       c.volume ??= "第一卷";
       c.days ??= {};
       c.aiDays ??= {};
+      if(c.deductions!==undefined && (!c.deductions||typeof c.deductions!=="object"||Array.isArray(c.deductions)||Object.entries(c.deductions).some(([day,n])=>!Number.isSafeInteger(n)||n<0||n>(c.days[day]??0)-(c.aiDays[day]??0))))throw Error("会话统计异常");
       c.keyDays ??= {};
       c.pasteDays ??= {};
       for (const source of [c.keyDays, c.pasteDays]) {
@@ -442,6 +444,7 @@ export function write(
   now = new Date(),
   ai = false,
   source?:"key"|"paste",
+  account?:(day:string,delta:number)=>void,
 ) {
   if (c.body === text) return;
   c.listen=0;
@@ -455,7 +458,8 @@ export function write(
     String(now.getDate()).padStart(2, "0"),
   ].join("-");
   c.days ??= {};
-  const added = Math.max(0, count(text) - count(c.body));
+  const delta=count(text)-count(c.body);
+  const added = Math.max(0,delta);
   c.days[day] = (c.days[day] ?? 0) + added;
   if (ai) {
     c.aiDays ??= {};
@@ -464,6 +468,7 @@ export function write(
     const counts=source==="key"?(c.keyDays??={}):(c.pasteDays??={});
     counts[day]=(counts[day]??0)+added;
   }
+  if (!ai) account?.(day,delta);
   if (!activeFormat(c)) {
     c.body = text;
     c.rich = null;

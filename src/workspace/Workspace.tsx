@@ -84,6 +84,7 @@ function Unlocked(p: { app: ApplicationState }) {
             >
               {richVisible() ? (
                 <Typeset
+                  writeManual={p.app.manuscript.writeManual}
                   target={c()}
                   save={edit}
                   close={() => typesetting.set(null)}
