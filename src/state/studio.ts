@@ -2,7 +2,8 @@ import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
 import { signal, effect } from "nsh";
-import { breakdown, dialogue } from "../core/studio";
+import { readDocument } from "../exchange/documents";
+import { dialogue } from "../core/studio";
 import { digest } from "../exchange/archive";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
@@ -72,14 +73,21 @@ export function createStudio(
   async function pick() {
     if (busy() || !ready()) return;
     busy.set(true);
-    reset();
+    const source = b();
+    staged.set(null);
+    context.file.set(null);
+    preview.set(null);
+    message.set("");
     try {
       const file = await disk.pick();
       if (!file?.file) return;
-      const project = breakdown(file.name, await file.file.text());
-      staged.set(project);
+      const project = readDocument(
+        file.name,
+        new Uint8Array(await file.file.arrayBuffer()),
+      );
+      if (ready() && source === b()) staged.set(project);
     } catch {
-      message.set("请选择有效的 UTF-8 TXT 文件");
+      message.set("文档无法读取，请检查 UTF-8 文本、DOCX 或 EPUB");
     } finally {
       busy.set(false);
     }
@@ -219,6 +227,20 @@ export function createStudio(
     opened,
     toggle,
     staged,
+    attachFile: () => {
+      preview.set(null);
+      const project = staged();
+      if (!project || context.file()) {
+        context.file.set(null);
+        return;
+      }
+      const content = project.chapters.map((c) => c.body).join("");
+      if (content.length > 60000) {
+        message.set("文件超过 60000 字符，请先分章拆解");
+        return;
+      }
+      context.file.set({ name: project.name, content });
+    },
     pick,
     add,
     prepare,

@@ -122,7 +122,7 @@ function tableCount(name: string, rows: Row[]) {
       ? rows.filter((r) => String(r.key).startsWith(prefixes[name])).length
       : rows.length;
 }
-export function unpack(bytes: Uint8Array) {
+export function unpackFiles(bytes: Uint8Array) {
   const limit = 128 * 1024 * 1024;
   ensure(bytes.length >= 22 && bytes.length <= limit, "压缩包大小异常");
   const names = new Set<string>();
@@ -148,6 +148,10 @@ export function unpack(bytes: Uint8Array) {
       return !name.endsWith("/");
     },
   });
+  return files;
+}
+export function unpack(bytes: Uint8Array) {
+  const files = unpackFiles(bytes);
   const meta = parse(files, "manifest.json");
   ensure(
     meta.format === "ew-full-backup" && [1, 2].includes(meta.version),

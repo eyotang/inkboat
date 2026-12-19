@@ -7,6 +7,7 @@ export function createContext(
   { b, edit, ready }: Session,
   invalidate: () => void,
 ) {
+  const file = signal<{ name: string; content: string } | null>(null);
   const open = signal(false),
     selected = signal<Key[]>([]),
     resources = signal<Card[]>([]);
@@ -38,6 +39,7 @@ export function createContext(
   }
   function attach(text: string) {
     const input: Record<string, unknown> = {};
+    if (file()) input.文件 = file();
     for (const k of selected()) if (value(k).trim()) input[k] = value(k);
     const refs = cards()
       .filter((c) => resources().includes(c))
@@ -48,11 +50,13 @@ export function createContext(
       : text;
   }
   function reset() {
+    file.set(null);
     selected.set([]);
     resources.set([]);
     open.set(false);
   }
   return {
+    file,
     open,
     selected,
     resources,

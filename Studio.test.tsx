@@ -248,3 +248,62 @@ test("记忆、故事状态、技能和资源逐轮选择与重开", async () =>
   expect(next.value("id:context1")).toBe("已出发");
   expect(next.shows("带入记忆")).toBe(true);
 });
+test("文档选择失败不建书，Markdown 独立建书源文重开", async () => {
+  const a = await open("./App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.type("id:draft", "原稿");
+  await a.press("工具");
+  await a.press("拆解与写作对话");
+  const pick = "选择 Markdown、Word DOCX 或 EPUB 提取文字";
+  a.onPick(() => [{ name: "坏.docx", data: new Uint8Array([1, 2]) }]);
+  await a.press(pick);
+  await a.waitFor("文档无法读取，请检查 UTF-8 文本、DOCX 或 EPUB");
+  expect(a.shows("另建拆解作品")).toBe(false);
+  const body = "# 渡口\n**原文**";
+  a.onPick(() => [{ name: "合成.md", data: new TextEncoder().encode(body) }]);
+  await a.press(pick);
+  await a.press("另建拆解作品");
+  await a.waitFor("已保存");
+  const books = JSON.parse(a.storage()["library.v1"]).books;
+  expect(books.length).toBe(2);
+  expect(books[0].chapters[0].body).toBe("原稿");
+  expect(a.requests().length).toBe(0);
+  const cold = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await cold.waitFor("已保存");
+  await cold.press("继续写作");
+  expect(cold.value("id:draft")).toBe(body);
+});
+test("文件仅本轮带入，不清问题或自动建书", async () => {
+  const a = await open("./App.tsx", {
+    ...opts,
+    network: { [route]: { body: { response: "合成回复" } } },
+  });
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.press("工具");
+  await a.type("id:localModel", "fixture");
+  await a.press("拆解与写作对话");
+  await a.type("id:studioQuestion", "分析");
+  a.onPick(() => [
+    { name: "合成.txt", data: new TextEncoder().encode("文件标记甲") },
+  ]);
+  await a.press("选择 TXT 分章拆解");
+  await a.press("仅本轮带入文件文字");
+  expect(a.value("id:studioQuestion")).toBe("分析");
+  await a.press("预览对话输入");
+  await a.press("移除本轮文件");
+  expect(a.shows("确认本机生成")).toBe(false);
+  await a.press("仅本轮带入文件文字");
+  await a.press("预览对话输入");
+  expect(a.requests().length).toBe(0);
+  await a.press("确认本机生成");
+  await a.waitFor("合成回复");
+  expect(a.requests()[0].body!.includes("文件标记甲")).toBe(true);
+  await a.type("id:studioQuestion", "再问");
+  await a.press("预览对话输入");
+  await a.press("确认本机生成");
+  await a.waitFor("已保存");
+  expect(a.requests()[1].body!.includes("文件标记甲")).toBe(false);
+  expect(JSON.parse(a.storage()["library.v1"]).books.length).toBe(1);
+});

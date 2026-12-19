@@ -23,11 +23,14 @@ export function Studio(p: { app: ApplicationState }) {
             拆解工作台 · 当前作品 {p.app.session.b().name}
           </Text>
           <Action label="选择 TXT 分章拆解" run={m.pick} />
+          <Action label="选择 Markdown、Word DOCX 或 EPUB 提取文字" run={m.pick}/>
           {m.staged() ? (
             <View class="gap-1">
               <Text class="dark:text-[#faf7ef]">
                 {m.staged()?.name} · 共 {m.staged()?.chapters.length} 章
               </Text>
+              <Text class="dark:text-white">{m.staged()?.chapters[0].body.slice(0,120)}</Text>
+              <Action label={m.context.file()?"移除本轮文件":"仅本轮带入文件文字"} run={m.attachFile}/>
               <Action label="另建拆解作品" run={m.add} />
             </View>
           ) : null}
