@@ -45,6 +45,10 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       throw error;
     }
   }
+  async function writePrimaryRecord(raw: string) {
+    await storage.setItem(key, raw);
+    if ((await storage.getItem(key)) !== raw) throw Error("主稿回读与写入不符");
+  }
   async function readCopy() {
     return readRecord(await storage.getItem(backupKey), backupPath);
   }
@@ -97,9 +101,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
           await atomic(mainPath, copy);
           await storage.setItem(key, "@file");
         } else {
-          await storage.setItem(key, copy);
-          if ((await storage.getItem(key)) !== copy)
-            throw Error("主稿校验失败");
+          await writePrimaryRecord(copy);
         }
       } catch {
         outcome = {
@@ -193,7 +195,8 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         await pending;
         if (id !== revision) return;
         await integrity.prepare(raw);
-        if (!dataDir) return storage.setItem(key, raw);
+        if (id !== revision) return;
+        if (!dataDir) return writePrimaryRecord(raw);
         await atomic(mainPath, raw);
         await storage.setItem(key, "@file");
       })
@@ -313,7 +316,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       )
         throw Error("冲突记录已变化");
       await integrity.prepare(raw);
-      await storage.setItem(key, raw);
+      await writePrimaryRecord(raw);
       ++revision;
       publish(selected);
       try {
