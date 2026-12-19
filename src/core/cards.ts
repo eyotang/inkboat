@@ -1,5 +1,5 @@
-import {describe,validProfile,type Profile} from "./character.ts";
-import {compareEvents} from "./dates.ts";
+import { describe, validProfile, type Profile } from "./character.ts";
+import { compareEvents } from "./dates.ts";
 export const kinds = [
   "大纲",
   "角色",
@@ -31,8 +31,10 @@ export function validateCards(cards: Card[]) {
         !c ||
         (c.syncJot !== undefined &&
           (typeof c.syncJot !== "boolean" || c.kind !== "灵感")) ||
-        (c.referenceId!==undefined && (c.kind!=="角色"||!Number.isSafeInteger(c.referenceId))) ||
-        (c.character!==undefined&&(c.kind!=="角色"||!validProfile(c.character))) ||
+        (c.referenceId !== undefined &&
+          (c.kind !== "角色" || !Number.isSafeInteger(c.referenceId))) ||
+        (c.character !== undefined &&
+          (c.kind !== "角色" || !validProfile(c.character))) ||
         !kinds.includes(c.kind) ||
         typeof c.title !== "string" ||
         typeof c.content !== "string" ||
@@ -109,4 +111,22 @@ export function syncTags(cards: Card[]) {
       if (tag) c.tag = tag;
       else delete c.tag;
     }
+}
+
+// Display-only ordinal. Selection and persistence use the card itself.
+export function cardLabels(cards: Card[]) {
+  const names = new Map<string, number>();
+  const title = (c: Card) => c.title || "未命名卡片";
+  for (const c of cards) names.set(title(c), (names.get(title(c)) ?? 0) + 1);
+  return new Map(
+    cards.map((c, i) => {
+      const name = title(c);
+      if (names.get(name) === 1) return [c, name];
+      const hint = c.character?.group || c.character?.aliases?.[0];
+      return [
+        c,
+        name + " · " + c.kind + " " + (i + 1) + (hint ? " · " + hint : ""),
+      ];
+    }),
+  );
 }

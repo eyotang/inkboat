@@ -2,7 +2,7 @@ import {bookLabel} from "../core/identity";
 import type {Profile} from "../core/character";
 import { signal, computed } from "nsh";
 import {
-  tagOf,
+  cardLabels,tagOf,
   findCards,
   shiftCard,
   type Card,
@@ -65,6 +65,7 @@ export function createCards(
       query(),
       removed(),
     );
+  const labels=computed<Map<Card,string>>(()=>cardLabels((shared()?data().prompts:global()?data().books.flatMap(x=>x.cards):b().cards).filter(c=>c.kind===kind()&&c.removed===removed())));
   const results = () =>
     matches().filter((c) => !tag() || tagOf(c.content) === tag());
   const tags = () =>
@@ -135,7 +136,7 @@ export function createCards(
   }
   return {
     tag,
-    tags,
+    tags,labels,
     profile(change:Profile){
       const card=active();
       if(!card||card.removed||card.kind!=="角色")return;

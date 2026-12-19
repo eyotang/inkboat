@@ -99,8 +99,8 @@ export function Relations(p: { app: ApplicationState }) {
                   ? "断开 · " +
                     r.linked(m.active()!, t)?.label +
                     " → " +
-                    t.title
-                  : "连接 → " + t.title
+                    (m.labels().get(t)??t.title)
+                  : "连接 → " + (m.labels().get(t)??t.title)
               }
               run={() => r.link(t)}
             />

@@ -108,7 +108,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
           <View class="gap-1" style={{paddingBottom: compact() && m.results().length ? height()%40 : 0}}>
             {m.results().map((card) => (
               <Action
-                label={(m.global()&&!m.shared()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
+                label={(m.global()&&!m.shared()?m.source(card)+" · ":"")+(m.labels().get(card)??card.title)}
                 run={() => m.selected.set(card)}
               />
             ))}

@@ -30,11 +30,21 @@ export function Context(p: { app: ApplicationState }) {
               />
             </View>
           ))}
-          {m.cards().map((c) => (
+          <Field
+            testID="resourceQuery"
+            placeholder="查资源名、内容、角色别名或分组"
+            value={m.query()}
+            change={(v) => m.query.set(v)}
+          />
+          <Text class="dark:text-white">
+            已选 {m.cards().filter((c) => m.resources().includes(c)).length}{" "}
+            项，筛选时保留已选项
+          </Text>
+          {m.visible().map((c) => (
             <Action
               label={
                 (m.resources().includes(c) ? "移除资源 · " : "带入资源 · ") +
-                (c.title || c.content.slice(0, 24))
+                (m.labels().get(c) ?? c.title)
               }
               run={() => m.choose(c)}
             />
