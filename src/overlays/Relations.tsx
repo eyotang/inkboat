@@ -49,7 +49,7 @@ export function Relations(p: { app: ApplicationState }) {
                     );
                   }
                   cx.stroke();
-                  cx.fillText(label, a, b - 8, 68);
+                  cx.fillText(label, x===X ? a+38 : a, b-8, 68);
                 }
               }}
             />
@@ -62,13 +62,14 @@ export function Relations(p: { app: ApplicationState }) {
                   position: "absolute",
                   left: i % 2 ? "60%" : "8%",
                   width: "32%",
-                  top: Math.floor(i / 2) * 84 + 12,
-                  height: 32,
+                  top: Math.floor(i / 2) * 84 + (m.kind()==="时间线"?5:12),
+                  height: m.kind()==="时间线"?46:32,
+                  justifyContent:"center",
                   backgroundColor: m.active() === card ? "#206353" : "#536869",
                 }}
               >
                 <Text class="text-white p-1">
-                  {Array.from(card.title || "未命名")
+                  {m.kind()==="时间线" ? (card.title||"未命名") : Array.from(card.title || "未命名")
                     .slice(0, 7)
                     .join("")}
                 </Text>

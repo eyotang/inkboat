@@ -14,7 +14,7 @@ export function eventDate(title: string) {
   const m = title
     .trim()
     .match(
-      /^(\d{4})(?:年(\d{1,2})月(\d{1,2})日|([./-])(\d{1,2})\4(\d{1,2}))(?!\d)/u,
+      /^(\d{4})(?:年(\d{1,2})月(\d{1,2})日|([./-])(\d{1,2})\4(\d{1,2})(?!\d))/u,
     );
   if (!m) return "";
   const key = [
