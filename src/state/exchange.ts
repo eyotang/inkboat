@@ -1,3 +1,4 @@
+import { textLibrary } from "../core/desk";
 import { signal } from "nsh";
 import { decode } from "../core/library";
 import {
@@ -203,7 +204,11 @@ export function createExchange(
       if (!picked) return;
       buffer.set("");
       if (!picked.file) throw Error();
-      if (/\.json$/i.test(picked.name)) {
+      if (/\.txt$/i.test(picked.name)) {
+        buffer.set(
+          JSON.stringify(textLibrary(picked.name, await picked.file.text())),
+        );
+      } else if (/\.json$/i.test(picked.name)) {
         const raw = await picked.file.text();
         readTransfer(raw);
         buffer.set(raw);

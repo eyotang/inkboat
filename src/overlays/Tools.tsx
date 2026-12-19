@@ -1,3 +1,4 @@
+import {Writing} from "../settings/Writing";
 import type { ApplicationState } from "../state/application";
 import { View, Scroll, Text } from "nsh";
 import { Input, TextView } from "nsh/base";
@@ -75,6 +76,7 @@ export function Tools(p: { app: ApplicationState }) {
             )
           }
         />
+        <Writing app={p.app} />
         <BackupSettings app={p.app} />
         <ModelTools app={p.app} />
         <Charts app={p.app} />

@@ -365,3 +365,55 @@ test("独立空卷建章、全书替换二次确认和单章恢复", async () =>
   await app.waitFor("已保存");
   expect(app.value("id:draft")).toBe("旧稿乙");
 });
+test("TXT 预检追加、词库与速记，专注退出保留正文", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 800,
+    platform: "macos",
+  });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.press("工具");
+  const body = "甲\n海风，海风";
+  app.onPick(() => [
+    { name: "渡口.txt", data: new TextEncoder().encode(body) },
+  ]);
+  await app.press("导入 TXT（UTF-8 单章）");
+  await app.waitFor("已解析，请点追加导入确认");
+  await app.press("追加导入");
+  await app.waitFor("已追加作品，未覆盖原稿");
+  await app.type("id:terms", "海风，海风");
+  await app.type("id:jot", "甲板");
+  await app.press("检测本章");
+  await app.waitFor("海风 × 2 · 首见第 2 行");
+  await app.press("字号增大");
+  await app.press("行高增大");
+  await app.waitFor("正文字号 20 · 行高 36");
+  await app.press("专注写作");
+  expect(app.value("id:draft")).toBe(body);
+  await app.press("退出专注");
+  await app.waitFor("已保存");
+  const saved = JSON.parse(app.storage()["library.v1"]);
+  expect(saved.books[1].name).toBe("渡口");
+  expect(saved.books[1].jot).toBe("甲板");
+  expect(saved.preferences.fontSize).toBe(20);
+});
+test("聚焦正文时主修饰键查找和保存", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 920,
+    height: 760,
+  });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "合成快捷键");
+  await app.waitFor("已保存");
+  await app.keyboard.press("mod+f");
+  await app.waitFor("本章替换");
+  await app.keyboard.press("mod+s");
+  await app.waitFor("保存中");
+  await app.waitFor("已保存");
+  expect(
+    JSON.parse(app.storage()["library.v1"]).books[0].chapters[0].body,
+  ).toBe("合成快捷键");
+});

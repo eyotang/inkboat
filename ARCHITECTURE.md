@@ -36,3 +36,7 @@
 | ranks、model | 公开七猫 GET 与 CSV，模型为回环模拟响应，未调用真实推理 |
 
 本机执行 bash scripts/package-macos.sh 生成独立 ad hoc 签名包，位置见 evidence/package-2c33.log。原生回归运行开发宿主，签名包仅验证构建与签名，避免访问用户应用目录。功能差异见 evidence/matrix-123.md。
+
+## 写作工具增量
+
+12e3336 之后加入 core/desk 的 TXT 预检和本章字面检测、state/desk 的专注状态和设置用例、settings/Writing 的控件。书库解码补齐旧版缺省值，正文仍为 19 号字和 34 行高。快捷键绑定随 Workspace 释放。复测日志为 evidence/desk-*.log，desk-package.log 指向新包。查找、保存、词库与专注切换使用 NSH 无界面事件，真实物理键盘和其他平台未验收。

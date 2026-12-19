@@ -52,6 +52,7 @@ export function Editor(p: { app: ApplicationState }) {
         <View class="gap-2">
           <Input
             class="dark:text-[#faf7ef] h-9 border-b border-[#aaa397]"
+            autoFocus
             testID="find"
             placeholder="查找正文"
             value={query()}
@@ -149,8 +150,8 @@ export function Editor(p: { app: ApplicationState }) {
       <Input
         class="flex-1"
         style={{
-          fontSize: 19,
-          lineHeight: 34,
+          fontSize: p.app.desk.prefs().fontSize,
+          lineHeight: p.app.desk.prefs().lineHeight,
           color: dark() ? "#faf7ef" : "#282621",
         }}
         multiline

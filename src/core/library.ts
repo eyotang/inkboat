@@ -22,12 +22,16 @@ export const book = (n: number) => ({
   archive: null as null | { source: string; batch: string },
   name: "作品 " + n,
   notes: "",
+  jot: "",
   runs: [] as import("./writing.ts").Run[],
   volumeNames: [] as string[],
   chapters: [chapter(1)],
   index: 0,
 });
 export const defaults = {
+  fontSize: 19,
+  lineHeight: 34,
+  terms: "",
   minutes: 10,
   copies: 12,
   daily: 2000,
@@ -49,6 +53,20 @@ export function decode(raw: string | null | undefined): Library {
   )
     throw Error("作品索引异常");
   data.preferences ??= { ...defaults };
+  const prefs = data.preferences;
+  prefs.fontSize ??= defaults.fontSize;
+  prefs.lineHeight ??= defaults.lineHeight;
+  prefs.terms ??= "";
+  if (
+    !Number.isInteger(prefs.fontSize) ||
+    prefs.fontSize < 12 ||
+    prefs.fontSize > 32 ||
+    !Number.isInteger(prefs.lineHeight) ||
+    prefs.lineHeight < prefs.fontSize + 4 ||
+    prefs.lineHeight > 64 ||
+    typeof prefs.terms !== "string"
+  )
+    throw Error("正文设置异常");
   const { minutes, copies, daily, monthly } = data.preferences;
   if (
     ![10, 20, 30].includes(minutes) ||
@@ -68,6 +86,8 @@ export function decode(raw: string | null | undefined): Library {
       (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
+    b.jot ??= "";
+    if (typeof b.jot !== "string") throw Error("速记异常");
     b.runs ??= [];
     if (
       !Array.isArray(b.runs) ||

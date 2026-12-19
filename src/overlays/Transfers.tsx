@@ -51,6 +51,7 @@ export function Transfers(p: { app: ApplicationState }) {
           <Action label="取消恢复" run={cancelZip} />
         </View>
       ) : null}
+      <Action label="导入 TXT（UTF-8 单章）" run={pickLibrary} />
       <Action label="选择旧库或 JSON" run={pickLibrary} />
       <View class="flex-row gap-2">
         <Action label="导出易作单书 JSON" run={() => exportBook(false)} />

@@ -1,6 +1,7 @@
 import { createManuscript } from "./manuscript";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
+import { createDesk } from "./desk";
 import { createSession } from "./session";
 import { createNavigation } from "./navigation";
 import { createAssistant } from "./assistant";
@@ -31,6 +32,7 @@ export function createApplication(disk: Desktop, services: Services) {
     assistant,
     charts,
     toggleSound,
+    desk: createDesk(session, navigation),
     manuscript: createManuscript(session, navigation, services.sound.play),
   };
 }

@@ -1,5 +1,5 @@
 import type { ApplicationState } from "../state/application";
-import { View, Text, windowSize } from "nsh";
+import { View, Text, windowSize, cleanup, keymap } from "nsh";
 import { Action, dark } from "../ui/Action";
 import { count } from "../core/library";
 import { Toolbar } from "./Toolbar";
@@ -9,12 +9,26 @@ import { Editor } from "./Editor";
 import { Typeset } from "./Typeset";
 import { Tools } from "../overlays/Tools";
 export function Workspace(p: { app: ApplicationState }) {
+  const { focus } = p.app.desk;
+  const nav = p.app.navigation;
+  cleanup(keymap.bind({
+    "mod+s": () => {
+      if (!nav.shelf() && ready()) edit(() => {});
+    },
+    "mod+f": () => {
+      if (nav.shelf() || !ready()) return;
+      if (nav.section() !== "替换") nav.toggle("替换");
+      nav.drawer.set(false);
+      nav.panel.set(false);
+      nav.typesetting.set(null);
+    }
+  }, { when: "always", overFocused: true }));
   const { ready, failed, status, b, c, edit, hasFiles } = p.app.session;
   const { typesetting, richVisible, panel, shelf, wide, visible } =
     p.app.navigation;
   return (
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
-      <Toolbar app={p.app} />
+      {focus() ? <Action label="退出专注" run={()=>focus.set(false)} /> : <Toolbar app={p.app} />}
       {!hasFiles && failed() && ready() ? (
         <Text class="bg-[#a42f23] p-2 text-white">
           无文件目录，主库和副本共用 5 MB。请通过工具导出
@@ -33,14 +47,14 @@ export function Workspace(p: { app: ApplicationState }) {
         <Shelf app={p.app} />
       ) : (
         <View class="flex-1 flex-row">
-          <Directory app={p.app} />
-          <View class={visible() && !wide() ? "hidden" : "flex-1 items-center"}>
+          {!focus() ? <Directory app={p.app} /> : null}
+          <View class={!focus() && visible() && !wide() ? "hidden" : "flex-1 items-center"}>
             <View
               class="flex-1 py-5 gap-3"
               style={{
                 width: Math.min(
                   726,
-                  windowSize().width - (visible() ? 206 : 0) - 48,
+                  windowSize().width - (!focus() && visible() ? 206 : 0) - 48,
                 ),
               }}
             >
