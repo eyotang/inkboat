@@ -1,6 +1,9 @@
+type Format = null | {body:string,doc:import("nsh/base").RichNodeJSON};
 export const chapter = (n: number) => ({
   volume: "第一卷",
-  formatted: null as null | {body:string,doc:import("nsh/base").RichNodeJSON},
+  formatted: null as Format,
+  rich: null as import("nsh/base").RichNodeJSON|null,
+  formats: [] as Format[],
   days: {} as Record<string, number>,
   saved: 0,
   title: "第" + n + "章",
@@ -48,6 +51,7 @@ export function decode(raw: string | null | undefined): Library {
       )
         throw Error("统计或卷异常");
       if (
+        (c.formats != null && (!Array.isArray(c.formats) || c.formats.length>c.history.length)) ||
         typeof c.title !== "string" ||
         typeof c.body !== "string" ||
         !Array.isArray(c.history) ||
@@ -60,9 +64,32 @@ export function decode(raw: string | null | undefined): Library {
 }
 export const count = (text: string) =>
   Array.from(text.replace(/\s/g, "")).length;
-export function snapshot(c: ReturnType<typeof chapter>) {
-  if (c.history[0] !== c.body)
-    c.history = [c.body, ...c.history].slice(0, Math.max(10, c.history.length));
+type Chapter = ReturnType<typeof chapter>;
+export function activeFormat(c:Chapter):Format {
+  return c.formatted?.body===c.body ? c.formatted : null;
+}
+function align(c:Chapter) {
+  c.formats ??= [];
+  while(c.formats.length<c.history.length)c.formats.push(null);
+}
+export function snapshot(c: Chapter) {
+  align(c);
+  const format=activeFormat(c);
+  if(c.history[0]===c.body && JSON.stringify(c.formats[0])===JSON.stringify(format))return;
+  const limit=Math.max(10,c.history.length);
+  c.history=[c.body,...c.history].slice(0,limit);
+  c.formats=[format,...c.formats].slice(0,limit);
+}
+export function restore(c:Chapter,index:number){
+  if(!Number.isInteger(index)||index<0||index>=c.history.length)return;
+  align(c);
+  const before=activeFormat(c);
+  c.history.push(c.body);
+  c.formats.push(before);
+  c.body=c.history.splice(index,1)[0];
+  c.formatted=c.formats.splice(index,1)[0]??null;
+  c.rich=activeFormat(c)?.doc??null;
+  c.saved=0;
 }
 export function replace(
   c: ReturnType<typeof chapter>,
@@ -71,6 +98,8 @@ export function replace(
 ) {
   if (!find || !c.body.includes(find)) return;
   snapshot(c);
+  c.rich=null;
+  c.formatted=null;
   c.body = c.body.split(find).join(value);
 }
 
@@ -91,6 +120,8 @@ export function write(
   ].join("-");
   c.days ??= {};
   c.days[day] = (c.days[day] ?? 0) + Math.max(0, count(text) - count(c.body));
+  c.rich=null;
+  c.formatted=null;
   c.body = text;
 }
 export function move(b: ReturnType<typeof book>, delta: number, whole = false) {

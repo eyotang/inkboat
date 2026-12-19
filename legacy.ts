@@ -30,6 +30,8 @@ export async function legacy(query: (sql:string)=>Promise<Row[]>, source: string
       if(records[0].conflict || draft.conflict || draft.workflowPreview) throw Error("冲突稿");
       const history=versions.filter(h=>same(h.chapterId,row.id));
       const c={...chapter(1),volume:JSON.parse(v.payload).title,title:JSON.parse(row.payload).title,
+        formatted:draft.contentJson?.type==="doc" && draft.contentJson.content?.length ? {body:draft.textContent,doc:draft.contentJson}:null,
+        formats:history.map(h=>{const v=JSON.parse(h.payload);return v.contentJson?.type==="doc" && v.contentJson.content?.length?{body:v.textContent,doc:v.contentJson}:null;}),
         body:draft.textContent,rich:draft.contentJson??null,history:history.map(h=>JSON.parse(h.payload).textContent),
         legacy:{chapter:row,draft:records[0],versions:history}};
       b.chapters.push(c);

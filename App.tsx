@@ -33,6 +33,7 @@ import {
   book,
   count,
   snapshot,
+  restore,
   replace,
   write,
   move,
@@ -58,13 +59,13 @@ function Typeset(p:{target:ReturnType<typeof chapter>,save:(change:()=>void)=>vo
   const doc:RichNodeJSON={type:"doc",content:target.body.split("\n").map(text=>({
     type:"paragraph",content:text?[{type:"text",text}]:[]
   }))};
-  const session=createRichEditor({extensions:[StarterKit],doc:target.formatted?.body===target.body?target.formatted.doc:doc});
+  const session=createRichEditor({extensions:[StarterKit.configure({trailingNode:false})],doc:target.formatted?.body===target.body?target.formatted.doc:doc});
   cleanup(()=>session.dispose());
   function save(){
     const body=session.textBetween(undefined,undefined,"\n");
     const formatted={body,doc:session.getJSON()};
     if(JSON.stringify(formatted)===JSON.stringify(target.formatted))return;
-    p.save(()=>{write(target,body);target.formatted=formatted;});
+    p.save(()=>{write(target,body);target.formatted=formatted;target.rich=formatted.doc;});
   }
   return <View class="flex-1">
     <View class="flex-row gap-2">
@@ -84,6 +85,7 @@ function App() {
   const data = signal(initial()),
     status = signal("正在读取"),
     ready = signal(false);
+  const version=signal("");
   const query = signal(""),
     replacement = signal("");
   const b = () => data().books[data().index];
@@ -271,6 +273,16 @@ function App() {
         const copy = await readCopy();
         if (!copy) throw Error();
         data.set(decode(copy));
+        if(process.dataDir){
+          try{
+            await atomic(mainPath, copy);
+            await Storage.setItem(key,"@file");
+          }catch{
+            ready.set(true);
+            status.set("已恢复备份 · 主文件修复失败，请重试保存");
+            return;
+          }
+        }
         ready.set(true);
         status.set("已恢复备份");
         return;
@@ -400,6 +412,7 @@ function App() {
           </View>
         )}
       </View>
+      {!process.dataDir && failed() && ready() ? <Text class="bg-[#a42f23] p-2 text-white">无文件目录，主库和副本共用 5 MB。请通过工具导出 JSON，退出前复制到安全位置。</Text>:null}
       {failed() ? (
         <View class="flex-row"><Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>{ready()?<Action label="重试保存" run={()=>edit(()=>{})}/>:null}</View>
       ) : null}
@@ -670,6 +683,7 @@ function App() {
                     <Input
                       multiline
                       class="dark:text-[#faf7ef] h-32 bg-white dark:bg-[#20393a]"
+                      testID="transfer"
                       placeholder="粘贴 JSON 或复制备份"
                       value={buffer()}
                       onChange={(e) => buffer.set(e.value)}
@@ -800,18 +814,14 @@ function App() {
                         />
                         <Action
                           label="恢复上版"
-                          run={() =>
-                            edit(() => {
-                              if (c().history.length) {
-                                const before = c().body;
-                                c().body = c().history.shift()!;
-                                c().history.push(before);
-                                c().saved = 0;
-                              }
-                            })
-                          }
+                          run={()=>edit(()=>restore(c(),0))}
                         />
                       </View>
+                      <View class="flex-row items-center gap-2">
+                        <Input testID="versionIndex" class="flex-1 h-9 dark:text-[#faf7ef]" placeholder="版本序号，1 为最新" value={version()} onChange={e=>version.set(e.value)} />
+                        <Action label="恢复所选版本" run={()=>edit(()=>restore(c(),Number(version())-1))} />
+                      </View>
+                      <Text class="dark:text-[#faf7ef]">{c().history[Number(version())-1]?.slice(0,60)??""}</Text>
                     </View>
                   ) : null}
                   <Text class="text-xs text-[#81796d] dark:text-[#d8d6ca] mt-3 mb-3">
