@@ -1,3 +1,5 @@
+
+import {validatePlans,type Plan} from "./plans.ts";
 import {identify} from "./identity.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
@@ -37,6 +39,7 @@ export const book = (n: number) => ({
   notes: "",
   jot: "",
   cards: [] as Card[],
+  plans: [] as Plan[],
   runs: [] as import("./writing.ts").Run[],
   volumeNames: [] as string[],
   chapters: [chapter(1)],
@@ -172,6 +175,7 @@ export function decode(raw: string | null | undefined): Library {
     const synced=b.cards.filter(x=>x.syncJot)
     if(synced.length>1||synced.some(x=>x.removed||x.content!==b.jot))throw Error("速记关联异常")
     if (typeof b.jot !== "string") throw Error("速记异常");
+    b.plans ??= [];validatePlans(b.plans);
     b.runs ??= [];
     if (
       !Array.isArray(b.runs) ||

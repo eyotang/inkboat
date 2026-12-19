@@ -1,3 +1,4 @@
+import {createPlans} from "./plans";
 import {createPalette} from "./palette";
 import { createModels } from "./models";
 import { createIncremental } from "./incremental";
@@ -40,6 +41,7 @@ export function createApplication(disk: Desktop, services: Services) {
   return {
     session,
     palette:createPalette(session),
+    plans:createPlans(session,navigation,services.runLocal,assistant.model),
     models: createModels(disk, services.models, assistant),
     cover: createCover(session, services.cover),
     closing,

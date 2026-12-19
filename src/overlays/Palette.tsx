@@ -1,3 +1,4 @@
+
 import { View, Text, Scroll, cleanup, keymap } from "nsh";
 import { Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -30,6 +31,7 @@ export function Palette(p: { app: ApplicationState }) {
     } else if (row.title === "模型管理" || row.title === "工作流建书") {
       nav.typesetting.set(null);
       nav.enter();
+      app.plans.open.set(row.title==="工作流建书");
       nav.section.set("模型草稿");
     } else {
       if (row.title === "竞品拆书" || row.title === "Agent 写作")
