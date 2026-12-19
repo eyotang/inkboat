@@ -2,6 +2,9 @@
   "name": "砚舟 InkBoat",
   "capabilities": {
     "audio": true,
+    "picker": true,
+    "network": {"hosts":["www.qimao.com","127.0.0.1:11434"],"http":[{"host":"127.0.0.1","port":11434}]},
+    "process": { "execute": ["/usr/bin/sqlite3"] },
     "windows": true,
     "fs": {
       "read": ["${dataDir}"],

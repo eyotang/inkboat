@@ -93,3 +93,28 @@ test("写入中断不会发布残缺备份", async () => {
   assert.equal(existsSync(out), false);
   assert.deepEqual(decode(readFileSync(before, "utf8")), initial());
 });
+
+test("应用内 SQLite 查询保留空卷、元数据和历史",async()=>{
+  const {execFileSync}=await import("node:child_process");
+  const {legacy}=await import("./legacy.ts");
+  const src=mkdtempSync(".tools/app-sql-")+"/test.db";
+  const db=new DatabaseSync(src);
+  db.exec(`CREATE TABLE local_books(id INTEGER PRIMARY KEY,title TEXT,payload TEXT,deletedAt TEXT);
+ CREATE TABLE local_volumes(id INTEGER PRIMARY KEY,bookId TEXT,payload TEXT,sortNo INTEGER,deletedAt TEXT);
+ CREATE TABLE local_chapters(id INTEGER PRIMARY KEY,bookId TEXT,volumeId TEXT,payload TEXT,sortNo INTEGER,deletedAt TEXT);
+ CREATE TABLE chapter_contents(bookId TEXT,chapterId INTEGER,payload TEXT);
+ CREATE TABLE chapter_versions(chapterId INTEGER,createdAt INTEGER,payload TEXT);
+ INSERT INTO local_books VALUES(1,'合成','{"extra":42}',NULL);
+ INSERT INTO local_volumes VALUES(3,'1','{"title":"卷甲"}',1,NULL),(5,'1','{"title":"空卷"}',2,NULL);
+ INSERT INTO local_chapters VALUES(4,'1','3','{"title":"章甲"}',1,NULL);
+ INSERT INTO chapter_contents VALUES('1',4,'{"textContent":"合成稿"}');
+ INSERT INTO chapter_versions VALUES(4,1,'{"textContent":"初稿"}');`);
+  db.close();
+  const before=readFileSync(src);
+  const data=await legacy(async sql=>JSON.parse(execFileSync("/usr/bin/sqlite3",["-init","/dev/null","-safe","-readonly","-json",src,"PRAGMA trusted_schema=OFF;"+sql],{encoding:"utf8"}).trim()||"[]"),"copy.sqlite");
+  assert.deepEqual(before,readFileSync(src));
+  const b=decode(JSON.stringify(data)).books[0];
+  assert.equal(b.legacy.volumes.length,2);
+  assert.equal(JSON.parse(b.legacy.book.payload).extra,42);
+  assert.deepEqual(b.chapters[0].history,["初稿"]);
+});

@@ -1,1 +1,1 @@
-{ "extends": "./.nsh/tsconfig.json", "include": ["*.tsx", "*.ts"] }
+{ "compilerOptions": {"allowImportingTsExtensions": true, "noEmit": true}, "extends": "./.nsh/tsconfig.json", "include": ["*.tsx", "*.ts"] }

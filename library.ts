@@ -1,5 +1,6 @@
 export const chapter = (n: number) => ({
   volume: "第一卷",
+  formatted: null as null | {body:string,doc:import("nsh/base").RichNodeJSON},
   days: {} as Record<string, number>,
   saved: 0,
   title: "第" + n + "章",
@@ -9,6 +10,7 @@ export const chapter = (n: number) => ({
 export const book = (n: number) => ({
   name: "作品 " + n,
   notes: "",
+  volumeNames: [] as string[],
   chapters: [chapter(1)],
   index: 0,
 });
@@ -25,6 +27,7 @@ export function decode(raw: string | null | undefined): Library {
     throw Error("作品索引异常");
   for (const b of data.books) {
     if (
+      (b.volumeNames !== undefined && (!Array.isArray(b.volumeNames) || b.volumeNames.some(v=>typeof v!=="string"))) ||
       typeof b.name !== "string" ||
       typeof b.notes !== "string" ||
       !Array.isArray(b.chapters) ||

@@ -166,3 +166,37 @@ for (const width of [900, 1280]) {
     expect(app.value("id:draft")).toBe("江");
   });
 }
+test("文件选择追加和统计范围切换", async()=>{
+  const app = await open("./App.tsx",{width:1100,height:800,platform:"macos"});
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.press("工具");
+  const raw = JSON.stringify({index:0,books:[{name:"合成书",index:0,notes:"",chapters:[{title:"章",body:"合成",history:[]}]}]});
+  app.onPick(()=>[{name:"copy.json",data:new TextEncoder().encode(raw)}]);
+  await app.press("选择旧库或 JSON");
+  await app.waitFor("已解析，请点追加导入确认");
+  await app.press("追加导入");
+  await app.waitFor("已追加作品，未覆盖原稿");
+  await app.press("上月");
+  await app.press("下月");
+  await app.press("范围 · 全部");
+  await app.waitFor("范围 · 本书");
+});
+test("原生富文本标题保存与重开",async()=>{
+  const app=await open("./App.tsx",{width:1100,height:800,platform:"macos"});
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft","甲\n乙");
+  await app.press("工具");
+  await app.press("富文本排版");
+  await app.press("标题");
+  await app.press("完成排版");
+  await app.waitFor("已保存");
+  const c=JSON.parse(app.storage()["library.v1"]).books[0].chapters[0];
+  expect(c.body).toBe("甲\n乙");
+  expect(c.formatted.doc.content[0].type).toBe("heading");
+  await app.press("工具");
+  await app.press("富文本排版");
+  await app.press("完成排版");
+  await app.waitFor("已保存");
+});
