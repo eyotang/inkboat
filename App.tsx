@@ -7,7 +7,14 @@ import {
   type RichNodeJSON,
 } from "nsh/base";
 import { cleanup } from "nsh";
-import { qimao } from "./online";
+import {
+  qimao,
+  charts,
+  summarize,
+  rankCsv,
+  type Chart,
+  type RankingRow,
+} from "./online";
 import { legacy, readTransfer, compatible } from "./legacy";
 import { Picker, computed } from "nsh";
 import { monthGrid, activity } from "./calendar";
@@ -259,19 +266,73 @@ function App() {
     rankTitle = signal("七猫大热榜"),
     rankPage = signal(1),
     female = signal(false);
+  const chart = signal<Chart>(1);
+  const currentRows = signal<RankingRow[]>([]);
+  async function exportRanks() {
+    if (!process.dataDir || !currentRows().length) return;
+    const path =
+      process.dataDir +
+      "/qimao-" +
+      chart() +
+      "-" +
+      rankPage() +
+      "-" +
+      Date.now() +
+      ".csv";
+    try {
+      await atomic(path, rankCsv(currentRows()));
+      ranks.set(ranks() + "\n已导出 " + path);
+      try {
+        await revealPath(path);
+      } catch {}
+    } catch {
+      ranks.set(ranks() + "\n导出失败");
+    }
+  }
   let requestId = 0;
-  async function loadRanks(girl: boolean, page: number) {
+  async function loadRanks(girl: boolean, page: number, kind: Chart = chart()) {
     if (page < 1 || page > 5) return;
+    chart.set(kind);
+    currentRows.set([]);
     female.set(girl);
     rankPage.set(page);
     rankTitle.set(
-      "七猫大热榜 · " + (girl ? "女频" : "男频") + " · 第 " + page + " 页",
+      "七猫" +
+        charts[kind] +
+        " · " +
+        (girl ? "女频" : "男频") +
+        " · 第 " +
+        page +
+        " 页",
     );
     const id = ++requestId;
     ranks.set("正在读取");
     try {
-      const result = await qimao(girl, page);
-      if (id === requestId) ranks.set(result);
+      const result = await qimao(girl, page, kind);
+      const path =
+        process.dataDir +
+        "/rank-" +
+        kind +
+        "-" +
+        Number(girl) +
+        "-" +
+        page +
+        ".json";
+      let previous: RankingRow[] = [];
+      if (process.dataDir)
+        try {
+          const rows = JSON.parse(await readFile(path, "utf8"));
+          if (Array.isArray(rows) && rows.every((r) => r?.id)) previous = rows;
+        } catch {}
+      if (id !== requestId) return;
+      currentRows.set(result);
+      ranks.set(summarize(result, previous));
+      if (process.dataDir)
+        try {
+          await atomic(path, JSON.stringify(result));
+        } catch {
+          if (id === requestId) ranks.set(ranks() + "\n本次记录未缓存");
+        }
     } catch {
       if (id === requestId) ranks.set("七猫读取失败，请重试");
     }
@@ -379,6 +440,8 @@ function App() {
     }
     zipBusy = true;
     let safety = "";
+    let priorStatus = "";
+    zipMessage.set("正在校验并准备恢复，请勿退出");
     try {
       const before = JSON.stringify(data()),
         id = revision;
@@ -404,6 +467,10 @@ function App() {
       ready.set(false);
       await primary;
       await pending;
+      clearTimeout(completion);
+      priorStatus = status();
+      status.set("正在提交恢复");
+      zipMessage.set("正在提交恢复，请勿退出");
       // Bind the old state before publishing. The main file rename is the commit point.
       if ((await Storage.getItem(key)) !== "@file")
         await atomic(mainPath, before);
@@ -422,10 +489,10 @@ function App() {
       const applied = ++revision;
       staged.set(null);
       confirmReplace.set(false);
-      status.set("已保存");
+      status.set("已提交，正在写入副本");
       try {
         await saveCopy(raw, applied);
-        await Storage.removeItem(zipJournal);
+        status.set("已保存");
       } catch {
         status.set("已保存 · 副本写入失败");
       }
@@ -434,6 +501,8 @@ function App() {
       );
     } catch {
       confirmReplace.set(false);
+      if (priorStatus)
+        status.set(priorStatus === "保存中" ? "已保存" : priorStatus);
       zipMessage.set("恢复未提交，原作品仍保留。请检查空间后重试。");
     } finally {
       ready.set(true);
@@ -603,7 +672,16 @@ function App() {
   async function saveCopy(raw: string, id: number) {
     if (!process.dataDir) return Storage.setItem(key + ".backup", raw);
     await atomic(backupPath, raw);
-    if (id === revision) await Storage.setItem(key + ".backup", "@file");
+    if (id !== revision) return;
+    await Storage.setItem(key + ".backup", "@file");
+    // A ZIP commit waits on the same copy queue. Only the latest successful
+    // revision may clear the journal, including copies from a manual retry.
+    if (
+      id === revision &&
+      (await Storage.getItem(zipJournal)) === "1" &&
+      id === revision
+    )
+      await Storage.removeItem(zipJournal);
   }
   Storage.getItem(key)
     .then(async (raw) => {
@@ -644,7 +722,6 @@ function App() {
         if (raw != null && (await Storage.getItem(zipJournal)) === "1") {
           try {
             await saveCopy(raw, revision);
-            await Storage.removeItem(zipJournal);
           } catch {
             ready.set(true);
             status.set("已保存 · 副本写入失败");
@@ -1304,6 +1381,17 @@ function App() {
                         label="下一页"
                         run={() => loadRanks(female(), rankPage() + 1)}
                       />
+                    </View>
+                    <View class="flex-row gap-2">
+                      {([1, 2, 4] as Chart[]).map((k) => (
+                        <Action
+                          label={charts[k]}
+                          run={() => loadRanks(female(), 1, k)}
+                        />
+                      ))}
+                      {currentRows().length ? (
+                        <Action label="本页 CSV" run={exportRanks} />
+                      ) : null}
                     </View>
                     <Text class="dark:text-[#faf7ef]">{ranks()}</Text>
                     <Text class="dark:text-[#faf7ef]">本地作品字数榜</Text>
