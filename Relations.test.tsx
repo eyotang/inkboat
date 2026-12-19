@@ -70,3 +70,44 @@ test("角色卡定位下一个同名片段，预览不发送", async () => {
   expect(app.value("id:modelDraft")).toBe("阿青");
   expect(app.requests().length).toBe(0);
 });
+test("时间线日期视图保留手排，空角色模板重开", async () => {
+  const cards = ["2025-10-3 风", "2025年2月4日 雨", "2025-02-29 无效"].map(
+    (title) => ({ kind: "时间线", title, content: "", removed: false }),
+  );
+  const raw = JSON.stringify({
+    index: 0,
+    books: [{ name: "合成", index: 0, chapters: [], notes: "", cards }],
+  });
+  const a = await open("./App.tsx", {
+    ...opts,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("继续写作");
+  await a.press("工具");
+  await a.press("参考与素材");
+  await a.press("时间线卡");
+  expect(a.layout(cards[1].title)!.y < a.layout(cards[0].title)!.y).toBe(true);
+  expect(a.layout(cards[2].title)!.y > a.layout(cards[0].title)!.y).toBe(true);
+  await a.press(cards[1].title);
+  await a.waitFor("2025-02-04");
+  await a.press("时间线关系图");
+  await a.press("按日期查看关系图");
+  await a.drag("id:node-0", "id:node-1");
+  await a.press("角色卡");
+  await a.press("新建卡片");
+  await a.type("id:cardTitle", "船夫");
+  await a.press("填入角色模板");
+  expect(a.shows("填入角色模板")).toBe(false);
+  await a.waitFor("已保存");
+  const saved = JSON.parse(a.storage()["library.v1"]).books[0];
+  expect(saved.cards[0].title).toBe(cards[0].title);
+  const b = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await b.waitFor("已保存");
+  await b.press("继续写作");
+  await b.press("工具");
+  await b.press("参考与素材");
+  await b.press("角色卡");
+  await b.press("船夫");
+  expect(b.value("id:cardContent")!.includes("目标与动机")).toBe(true);
+});

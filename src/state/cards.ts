@@ -148,6 +148,14 @@ export function createCards(
     show,
     add,
     update,
+    characterTemplate: () => {
+      const card = active();
+      if (card?.kind === "角色" && !card.content && !card.removed)
+        update(
+          "content",
+          "身份与外貌\n\n性格与口吻\n\n目标与动机\n\n困境与转折\n\n人物关系\n",
+        );
+    },
     toggle,
     move,
     shortcut,

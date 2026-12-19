@@ -1,3 +1,4 @@
+import { compareEvents } from "../core/dates";
 import { signal } from "nsh";
 import { candidates, connect, linked } from "../core/relations";
 import type { Card } from "../core/cards";
@@ -17,12 +18,16 @@ export function createRelations(
         : m.kind() === "时间线"
           ? "时间线关系图"
           : "";
-  const nodes = () =>
-    b().cards.filter((x) => x.kind === m.kind() && !x.removed);
+  const byDate = signal(false);
+  const chronological = () => m.kind() === "时间线" && byDate();
+  const nodes = () => {
+    const list = b().cards.filter((x) => x.kind === m.kind() && !x.removed);
+    return chronological() ? list.sort(compareEvents) : list;
+  };
   const payload = (i: number) =>
     ["node", m.kind(), repo.current(), i].join("/");
   function swap(target: Card, token: unknown) {
-    if (typeof token !== "string") return;
+    if (chronological() || typeof token !== "string") return;
     const index = Number(token.split("/")[3]),
       from = nodes()[index];
     if (
@@ -42,6 +47,8 @@ export function createRelations(
     });
   }
   return {
+    byDate,
+    chronological,
     title,
     nodes,
     label,

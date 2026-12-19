@@ -1,3 +1,4 @@
+import {compareEvents} from "./dates.ts";
 export const kinds = [
   "大纲",
   "角色",
@@ -79,7 +80,7 @@ export function findCards(
         c.title.toLowerCase().includes(term) ||
         c.content.toLowerCase().includes(term)),
   );
-  if (kind === "时间线") results.sort((a, b) => a.title.localeCompare(b.title));
+  if (kind === "时间线") results.sort(compareEvents);
   return results;
 }
 export function shiftCard(cards: Card[], card: Card, step: -1 | 1) {

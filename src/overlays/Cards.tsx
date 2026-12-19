@@ -1,3 +1,4 @@
+import {eventDate} from "../core/dates";
 import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
@@ -61,12 +62,14 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                   testID="cardTitle"
                   placeholder={
                     m.kind() === "时间线"
-                      ? "日期与事件，按标题排序"
+                      ? "如 2025-2-8 初见"
                       : "卡片标题"
                   }
                   value={m.active()?.title ?? ""}
                   onChange={(e) => m.update("title", e.value)}
                 />
+                {m.kind()==="时间线"?<Text class="dark:text-white">{eventDate(m.active()?.title??"")||"标题以年月日开头可按日期排序，未识别的排在后面"}</Text>:null}
+                {m.kind()==="角色"&&m.active()?.content===""?<Action label="填入角色模板" run={m.characterTemplate}/>:null}
                 <Input
                   testID="cardContent"
                   class="h-20"

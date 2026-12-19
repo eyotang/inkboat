@@ -13,8 +13,9 @@ export function Relations(p: { app: ApplicationState }) {
       ) : null}
       {r.active() && !m.removed() ? (
         <View class="gap-2">
+          {m.kind()==="时间线"?<Action label={r.chronological()?"按卡片顺序查看":"按日期查看关系图"} run={()=>r.byDate.set(!r.byDate())}/>:null}
           <Text class="dark:text-[#faf7ef]">
-            由「{m.active()?.title}」出发 · 拖到另一节点交换位置及卡片顺序
+            由「{m.active()?.title}」出发 · {r.chronological()?"按日期排列，切回卡片顺序可拖动":"拖到另一节点交换位置及卡片顺序"}
           </Text>
           <View
             class="bg-[#f1eee4]"
