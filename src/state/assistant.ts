@@ -1,6 +1,6 @@
 import { createSelection } from "./selection";
 import type { Services } from "./ports";
-import { signal } from "nsh";
+import { signal, effect } from "nsh";
 import { usage, parseOutline, type Run, type Task } from "../core/writing";
 import { snapshot, book, chapter, write } from "../core/library";
 
@@ -31,11 +31,36 @@ export function createAssistant(
     },
   );
   const proposal = signal<{ name: string; titles: string[] } | null>(null);
-  const activeRun = signal<Run | null>(null);
+  const selected = signal<{
+    book: ReturnType<typeof b>;
+    id: number;
+    run: Run;
+    thread?: string;
+  } | null>(null);
+  function activeRun() {
+    const s = selected();
+    if (
+      !s ||
+      s.book !== b() ||
+      s.id !== b().localBookId ||
+      !b().runs.includes(s.run) ||
+      s.thread !== s.run.turn?.thread ||
+      s.run.turn?.removed
+    )
+      return null;
+    return s.run;
+  }
+  effect(() => {
+    if (selected() && !activeRun()) review(null);
+  });
   let generating = false;
   function review(r: Run | null) {
-    if (r && !b().runs?.includes(r)) return;
-    activeRun.set(r);
+    if (r && (!b().runs.includes(r) || r.turn?.removed)) return;
+    selected.set(
+      r
+        ? { book: b(), id: b().localBookId, run: r, thread: r.turn?.thread }
+        : null,
+    );
     workflowStatus.set(r?.output ?? "");
     try {
       proposal.set(
@@ -78,7 +103,14 @@ export function createAssistant(
   }
   function acceptText(notes: boolean) {
     const run = activeRun();
-    if (!run || run.stepId || run.applied || !b().runs?.includes(run) || !ready()) return;
+    if (
+      !run ||
+      run.stepId ||
+      run.applied ||
+      !b().runs?.includes(run) ||
+      !ready()
+    )
+      return;
     edit(() => {
       if (notes) b().notes = [b().notes, run.output].filter(Boolean).join("\n");
       else {
@@ -120,8 +152,7 @@ export function createAssistant(
     model,
     idea,
     totals: () => usage(b().runs),
-    workflowStatus: () =>
-      activeRun() && !b().runs.includes(activeRun()!) ? "" : workflowStatus(),
+    workflowStatus: () => (selected() && !activeRun() ? "" : workflowStatus()),
     proposal: () =>
       activeRun() && b().runs.includes(activeRun()!) ? proposal() : null,
     selection,

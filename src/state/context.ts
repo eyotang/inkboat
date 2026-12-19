@@ -49,6 +49,21 @@ export function createContext(
       ? JSON.stringify({ ...JSON.parse(text), 本轮参考: input })
       : text;
   }
+  function consume() {
+    const prior = {
+      keys: selected(),
+      cards: resources(),
+      file: file(),
+      open: open(),
+    };
+    reset();
+    return () => {
+      selected.set(prior.keys);
+      resources.set(prior.cards);
+      file.set(prior.file);
+      open.set(prior.open);
+    };
+  }
   function reset() {
     file.set(null);
     selected.set([]);
@@ -56,6 +71,7 @@ export function createContext(
     open.set(false);
   }
   return {
+    consume,
     file,
     open,
     selected,

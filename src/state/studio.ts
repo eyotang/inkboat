@@ -33,8 +33,10 @@ export function createStudio(
     question: string;
   } | null>(null);
   const turns = () => b().runs.filter((r) => r.turn && !r.turn.removed);
+  let inFlight: { owner: Book; id: string } | null = null;
   function unusedThread() {
     const ids = new Set(b().runs.map((r) => r.turn?.thread));
+    if (inFlight?.owner === b()) ids.add(inFlight.id);
     let id = 1;
     while (ids.has(String(id))) id++;
     return String(id);
@@ -172,9 +174,16 @@ export function createStudio(
       return;
     }
     prepare(p.task);
-    if (preview()?.text !== p.text) {
+    if (preview()?.text !== p.text || preview()?.thread !== p.thread) {
       message.set("输入已变化，请重新核对");
       return;
+    }
+    const submitted = preview();
+    let restore: (() => void) | undefined;
+    if (p.task === "写作对话") {
+      thread.set(p.thread);
+      inFlight = { owner: p.owner, id: p.thread };
+      restore = context.consume();
     }
     busy.set(true);
     message.set("正在生成");
@@ -193,23 +202,31 @@ export function createStudio(
       if (
         p.owner === b() &&
         threadId() === p.thread &&
-        preview()?.text === p.text
+        preview() === submitted
       ) {
         preview.set(null);
         if (p.task === "写作对话" && p.question === question()) {
-          context.reset();
           question.set("");
         }
       }
-      message.set("结果已加入发起作品历史");
+      if (p.owner === b() && threadId() === p.thread)
+        message.set("结果已加入发起作品历史");
     } catch {
-      message.set("未能生成，请检查模型后手动重试");
+      if (
+        p.owner === b() &&
+        threadId() === p.thread &&
+        preview() === submitted
+      ) {
+        restore?.();
+        message.set("未能生成，请检查模型后手动重试");
+      }
     } finally {
+      inFlight = null;
       busy.set(false);
     }
   }
   function retain(r: Run) {
-    if (!b().runs.includes(r) || r.applied) return;
+    if (!b().runs.includes(r) || r.applied || r.turn?.removed) return;
     edit(() => {
       b().cards.push({
         tag: r.turn ? tagOf(r.output) : undefined,
