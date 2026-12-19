@@ -25,6 +25,7 @@ export function createExchange(
       edit(() => {
         data().index = data().books.length;
         data().books.push(...imported.books);
+        data().trash.push(...imported.trash);
       });
       message.set("已追加作品，未覆盖原稿");
     } catch {
@@ -191,7 +192,7 @@ export function createExchange(
         await disk.reveal(path);
       } catch {}
     } catch {
-      zipMessage.set("导出失败，检查原包是否完整、可用空间及作品关联");
+      zipMessage.set("导出失败，请检查原包、可用空间、作品关联，或先恢复同批回收站作品");
     } finally {
       zipBusy = false;
     }

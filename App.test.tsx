@@ -417,3 +417,44 @@ test("聚焦正文时主修饰键查找和保存", async () => {
     JSON.parse(app.storage()["library.v1"]).books[0].chapters[0].body,
   ).toBe("合成快捷键");
 });
+test("书架分组、封面与回收站冷启动恢复", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 840,
+    platform: "macos",
+  });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "甲书正文");
+  await app.press("书架");
+  await app.press("新建作品");
+  await app.press("设定");
+  await app.type("id:draft", "乙书正文");
+  await app.press("书架");
+  await app.press("管理书架");
+  await app.type("id:shelfGroup", "系列甲");
+  await app.press("加入分组");
+  await app.waitFor("当前作品分组 · 系列甲");
+  app.onPick(() => [{ name: "cover.png", data: new Uint8Array([1, 2]) }]);
+  await app.press("选择封面");
+  await app.waitFor("请选择不超过 2 MB 的 PNG 或 JPEG 图片");
+  await app.press("移入回收站");
+  await app.press("确认移入回收站");
+  await app.waitFor("已移入回收站");
+  await app.waitFor("已保存");
+  const next = await open("./App.tsx", {
+    width: 1100,
+    height: 840,
+    storage: app.storage(),
+  });
+  await next.waitFor("上次写到");
+  await next.press("管理书架");
+  await next.press("恢复作品 · 作品 2");
+  await next.waitFor("当前作品分组 · 系列甲");
+  await next.press("继续写作");
+  expect(next.value("id:draft")).toBe("乙书正文");
+  await next.waitFor("已保存");
+  const data = JSON.parse(next.storage()["library.v1"]);
+  expect(data.books[0].chapters[0].body).toBe("甲书正文");
+  expect(data.trash.length).toBe(0);
+});

@@ -258,6 +258,8 @@ export function importArchive(bytes: Uint8Array, batch: string) {
       const item = readTransfer(
         JSON.stringify({ version: 1, book: b, volumes, chapters }),
       ).books[0];
+      item.originalGroup =
+        lib.groups.find((g) => String(g.id) === String(b.groupId))?.title ?? "";
       item.archive = { source, batch };
       for (const c of item.chapters) {
         const id = (c as any).legacy.chapter.id;
@@ -327,6 +329,11 @@ export function exportArchive(data: Library, original?: Uint8Array) {
   const now = Date.now(),
     iso = new Date(now).toISOString();
   const selected = archiveScope(data);
+  if (base)
+    ensure(
+      selected.length === lib.books.filter((x) => !x.deletedAt).length,
+      "同批作品不完整，请先恢复回收站作品",
+    );
   const ids = new Set<number>();
   for (const b of selected) {
     const transfer = compatible(b);
@@ -357,6 +364,22 @@ export function exportArchive(data: Library, original?: Uint8Array) {
         record.groupId = String(groupMap.get(groupKey));
       }
       lib.books.push(record);
+    }
+    if (b.coverOverride != null) record.coverUrl = b.coverOverride;
+    if (b.groupOverride != null) {
+      const title = b.groupOverride;
+      let group = lib.groups.find((g) => g.title === title && !g.deletedAt);
+      if (title && !group) {
+        group = {
+          id: allocGroup(),
+          title,
+          sortNo: lib.groups.length,
+          createTime: iso,
+          updateTime: iso,
+        };
+        lib.groups.push(group);
+      }
+      record.groupId = title ? String(group!.id) : null;
     }
     if (record.title !== b.name) record.title = b.name;
     if ((record.intro ?? "") !== b.notes) record.intro = b.notes;

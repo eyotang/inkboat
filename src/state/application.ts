@@ -2,6 +2,7 @@ import { createManuscript } from "./manuscript";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
 import { createDesk } from "./desk";
+import { createCatalog } from "./catalog";
 import { createSession } from "./session";
 import { createNavigation } from "./navigation";
 import { createAssistant } from "./assistant";
@@ -26,6 +27,7 @@ export function createApplication(disk: Desktop, services: Services) {
   }
   return {
     session,
+    catalog: createCatalog(session, disk),
     navigation,
     exchange,
     backups,

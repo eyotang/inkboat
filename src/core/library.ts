@@ -19,6 +19,10 @@ export const chapter = (n: number) => ({
   history: [] as string[],
 });
 export const book = (n: number) => ({
+  originalGroup: "",
+  groupOverride: null as null | string,
+  originalCover: "",
+  coverOverride: null as null | string,
   archive: null as null | { source: string; batch: string },
   name: "作品 " + n,
   notes: "",
@@ -39,6 +43,7 @@ export const defaults = {
 };
 export const initial = () => ({
   books: [book(1)],
+  trash: [] as { book: ReturnType<typeof book>; position: number }[],
   index: 0,
   preferences: { ...defaults },
 });
@@ -74,7 +79,27 @@ export function decode(raw: string | null | undefined): Library {
     copies > 100
   )
     throw Error("设置异常");
-  for (const b of data.books) {
+  data.trash ??= [];
+  if (
+    !Array.isArray(data.trash) ||
+    data.trash.some(
+      (x) =>
+        !x || !Number.isSafeInteger(x.position) || x.position < 0 || !x.book,
+    )
+  )
+    throw Error("回收站异常");
+  for (const b of [...data.books, ...data.trash.map((x) => x.book)]) {
+    b.originalGroup ??= "";
+    b.originalCover ??= "";
+    b.groupOverride ??= null;
+    b.coverOverride ??= null;
+    if (
+      typeof b.originalGroup !== "string" ||
+      typeof b.originalCover !== "string" ||
+      (b.groupOverride !== null && typeof b.groupOverride !== "string") ||
+      (b.coverOverride !== null && typeof b.coverOverride !== "string")
+    )
+      throw Error("书架信息异常");
     if (
       (b.volumeNames !== undefined &&
         (!Array.isArray(b.volumeNames) ||

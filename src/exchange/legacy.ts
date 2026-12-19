@@ -47,6 +47,13 @@ export async function legacy(
       const b = {
         ...book(1),
         name: r.title,
+        originalGroup:
+          JSON.parse(
+            groups.find((g) =>
+              same(g.id, r.groupId ?? JSON.parse(r.payload).groupId),
+            )?.payload ?? "{}",
+          ).title ?? "",
+        originalCover: JSON.parse(r.payload).coverUrl ?? "",
         notes:
           JSON.parse(r.payload).intro ?? JSON.parse(r.payload).summary ?? "",
         volumeNames: vols.map((v) => JSON.parse(v.payload).title),
@@ -109,6 +116,7 @@ export function readTransfer(raw: string) {
     chapters: Row[] = input.chapters;
   const b = {
     ...book(1),
+    originalCover: input.book.coverUrl ?? "",
     name: input.book.title,
     notes: input.book.intro ?? "",
     volumeNames: vols.map((v) => v.title),
@@ -221,6 +229,7 @@ export function compatible(b: ReturnType<typeof book>) {
     exportedAt: new Date().toISOString(),
     book: {
       ...meta,
+      ...(b.coverOverride != null ? { coverUrl: b.coverOverride } : {}),
       id,
       title: b.name,
       intro: b.notes,

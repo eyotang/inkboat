@@ -1,7 +1,10 @@
 import type { ApplicationState } from "../state/application";
 import { View, Scroll, Text, windowSize } from "nsh";
 import { Button } from "nsh/base";
-import { dark } from "../ui/Action";
+import { Manage } from "./Manage";
+import { previewCover } from "../core/catalog";
+import { Image } from "nsh";
+import { Action, dark } from "../ui/Action";
 export function Shelf(p: { app: ApplicationState }) {
   const { data, b, c } = p.app.session;
   const { total, enter } = p.app.navigation;
@@ -21,6 +24,9 @@ export function Shelf(p: { app: ApplicationState }) {
           </Text>
         </View>
         <View class="mt-6 flex-row items-center gap-4">
+          {previewCover(b()) ? (
+            <Image src={previewCover(b())} style={{ width: 64, height: 88 }} />
+          ) : null}
           <View class="flex-1 gap-3">
             <Text
               style={{
@@ -42,17 +48,18 @@ export function Shelf(p: { app: ApplicationState }) {
         <Text class="text-sm text-[#797366] dark:text-[#d8d6ca] mt-5">
           {b().chapters.length} 章　·　{total(b())} 字
         </Text>
+        <Action
+          label={p.app.catalog.open() ? "收起管理" : "管理书架"}
+          run={p.app.catalog.toggle}
+        />
+        {p.app.catalog.open() ? <Manage app={p.app} /> : null}
         <View class="mt-14 pb-3 border-b border-[#d8d3c8] dark:border-[#365252] flex-row items-center">
           <Text class="text-lg flex-1 dark:text-[#faf7ef]">其他作品</Text>
           <Text class="text-xs text-[#777166] dark:text-[#d8d6ca]">
-            共 {data().books.length - 1} 部
+            共 {p.app.catalog.others().length} 部
           </Text>
         </View>
-        <Each
-          of={data()
-            .books.map((item, i) => ({ item, i }))
-            .filter((x) => x.i !== data().index)}
-        >
+        <Each of={p.app.catalog.others()}>
           {(row) => (
             <Button
               class="flex-row py-5 items-center gap-4 border-b border-[#eae6dd] dark:border-[#365252]"
