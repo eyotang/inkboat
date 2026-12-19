@@ -20,6 +20,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     backupPath = dataDir + "/inkboat-recovery.json";
   let primary = Promise.resolve(),
     pending = Promise.resolve();
+  let single: string | null = null;
   let revision = 0,
     completion: number | undefined;
   let outcome: Outcome = {
@@ -50,6 +51,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
   async function saveCopy(raw: string, id: number) {
     if (!dataDir) {
       await storage.setItem(backupKey, raw);
+      if ((await readCopy()) !== raw) throw Error("副本校验失败");
       integrity.remember(raw);
       return;
     }
@@ -90,23 +92,26 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       data = decode(copy);
       integrity.remember(copy);
       outcome = { ...saved("saved"), status: "已恢复备份" };
-      if (dataDir)
-        try {
+      try {
+        if (dataDir) {
           await atomic(mainPath, copy);
           await storage.setItem(key, "@file");
-        } catch {
-          outcome = {
-            primary: "failed",
-            copy: "saved",
-            status: "已恢复备份 · 主文件修复失败，请重试保存",
-          };
+        } else {
+          await storage.setItem(key, copy);
+          if ((await storage.getItem(key)) !== copy)
+            throw Error("主稿校验失败");
         }
+      } catch {
+        outcome = {
+          primary: "failed",
+          copy: "saved",
+          status: "已恢复备份 · 主文件修复失败，请重试保存",
+        };
+      }
       return { data, previousPath, status: outcome.status };
     }
     if (raw != null) outcome = saved("unchecked");
-    // A legacy singleton has no independent replica yet. Verify existing pairs
-    // in both storage modes, using only a matching write intent as authority.
-    if (raw != null && (dataDir || copy != null)) {
+    if (raw != null) {
       report("正在核对主文件与副本");
       if (pointer === null) await storage.setItem(key, "@file");
       const state = await integrity.inspect(raw, copy);
@@ -119,13 +124,23 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         };
       }
       if (state === "repair") {
-        report("副本与主文件不一致，正在修复，请勿退出");
+        const missing = !dataDir && copy === null;
+        report(
+          missing
+            ? "仅有主稿，正在补写并校验副本，请勿退出"
+            : "副本与主文件不一致，正在修复，请勿退出",
+        );
         try {
           await saveCopy(raw, revision);
-          if ((await readCopy()) !== raw) throw Error("副本校验失败");
+          if (dataDir && (await readCopy()) !== raw)
+            throw Error("副本校验失败");
           outcome = saved("saved");
         } catch {
           outcome = saved("failed");
+          if (missing) {
+            single = raw;
+            outcome.status = "仅有主稿，副本写入失败，请重试保存";
+          }
         }
       } else {
         outcome = saved("saved");
@@ -137,7 +152,38 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     }
     return { data, previousPath, status: outcome.status };
   }
+  // Retry the exact bytes loaded, without normalizing or rewriting the only good record.
+  function retrySingle() {
+    const raw = single;
+    if (raw === null) return false;
+    const id = ++revision;
+    report("仅有主稿，正在补写并校验副本，请勿退出");
+    pending = pending.then(async () => {
+      try {
+        if (id !== revision) return;
+        if ((await storage.getItem(key)) !== raw) throw Error("主稿变化");
+        const currentCopy = await readCopy();
+        if (currentCopy !== null && currentCopy !== raw)
+          throw Error("副稿变化");
+        if (id !== revision) return;
+        if (currentCopy === null) await saveCopy(raw, id);
+        else integrity.remember(raw);
+        if (id !== revision) return;
+        single = null;
+        outcome = saved("saved");
+      } catch {
+        if (id !== revision) return;
+        outcome = {
+          ...saved("failed"),
+          status: "仅有主稿，副本写入失败，请重试保存",
+        };
+      }
+      report(outcome.status);
+    });
+    return true;
+  }
   function save(raw: string) {
+    single = null;
     const id = ++revision;
     clearTimeout(completion);
     report("保存中");
@@ -294,6 +340,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return safety;
   }
   return {
+    retrySingle,
     resolveConflict,
     load,
     save,

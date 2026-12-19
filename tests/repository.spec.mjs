@@ -269,3 +269,80 @@ test("无目录异稿合并失败不动两键，重试副写失败，重启按�
   assert.equal(cold.files.get(copy), cold.files.get(main));
   assert.equal(result.status, "已保存");
 });
+test("单键缺副本必须回读验证，异常写入不报已保存", async () => {
+  for (const mode of ["ok", "quota", "ignored"]) {
+    const files = new Map([["library.v1", old]]),
+      events = [];
+    const repo = createRepository(
+      {
+        dataDir: null,
+        fingerprint: (s) => s,
+        storage: {
+          getItem: async (k) => files.get(k) ?? null,
+          setItem: async (k, v) => {
+            assert.equal(k, "library.v1.backup");
+            if (mode === "quota") throw Error("quota");
+            if (mode === "ok") files.set(k, v);
+          },
+          removeItem: async (k) => files.delete(k),
+        },
+      },
+      (s) => events.push(s),
+    );
+    const result = await repo.load();
+    console.log(
+      mode,
+      events,
+      result.status,
+      files.get("library.v1.backup") === old,
+    );
+    assert.equal(files.get("library.v1"), old);
+    assert.ok(events.some((x) => x.includes("仅有主稿")));
+    assert.equal(
+      result.status,
+      mode === "ok" ? "已保存" : "仅有主稿，副本写入失败，请重试保存",
+    );
+  }
+});
+test("无目录副本重试中续写，迟到成功与失败都不能覆盖新稿", async () => {
+  for (const late of ["pass", "fail", "retry-only"]) {
+    let resolve, started;
+    const delay = new Promise((r) => (resolve = r)),
+      waiting = new Promise((r) => (started = r));
+    const files = new Map([["library.v1", old]]),
+      events = [];
+    let n = 0;
+    const storage = {
+      getItem: async (k) => files.get(k) ?? null,
+      setItem: async (k, v) => {
+        if (k === "library.v1.backup") {
+          if (++n === 1) throw Error("full");
+          if (n === 2) {
+            started();
+            await delay;
+            if (late === "fail") throw Error("offline");
+          }
+        }
+        files.set(k, v);
+      },
+      removeItem: async (k) => files.delete(k),
+    };
+    const disk = { dataDir: null, fingerprint: (s) => s, storage };
+    const repo = createRepository(disk, (s) => events.push(s));
+    assert.match((await repo.load()).status, /仅有主稿/);
+    assert.equal(repo.retrySingle(), true);
+    await waiting;
+    if (late !== "retry-only") repo.save(raw);
+    resolve();
+    const result = await repo.drain();
+    assert.equal(result.copy, "saved");
+    const expected = late === "retry-only" ? old : raw;
+    assert.equal(files.get("library.v1"), expected);
+    assert.equal(files.get("library.v1.backup"), expected);
+    assert.equal(
+      (await createRepository(disk, () => {}).load()).status,
+      "已保存",
+    );
+    console.log(late, events, "reopen", JSON.parse(expected).books[0].name);
+  }
+});

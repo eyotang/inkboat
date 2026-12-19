@@ -63,7 +63,7 @@ function Unlocked(p: { app: ApplicationState }) {
         <View class="flex-row">
           <Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>
           {ready() ? (
-            <Action label="重试保存" run={() => {p.app.closing.cancel();edit(() => {})}} />
+            <Action label="重试保存" run={() => {p.app.closing.cancel();if(!p.app.session.repo.retrySingle())edit(() => {})}} />
           ) : null}
         </View>
       ) : null}

@@ -135,7 +135,8 @@ test("百万字书库载入和编辑", async () => {
     platform: "macos",
     storage,
   });
-  await app.waitFor("已保存");
+  await app.waitFor("仅有主稿，副本写入失败，请重试保存");
+  expect(app.shows("已保存")).toBe(false);
   await app.press("继续写作");
   await app.press("新建章节");
   await app.type("text:开始写作", "尾");
@@ -276,7 +277,8 @@ test("无目录大稿失败提示与重试保护", async () => {
     platform: "macos",
     storage: { "library.v1": raw },
   });
-  await app.waitFor("已保存");
+  await app.waitFor("仅有主稿，副本写入失败，请重试保存");
+  expect(app.shows("已保存")).toBe(false);
   await app.press("继续写作");
   await app.press("新建章节");
   await app.type("id:draft", "尾");
