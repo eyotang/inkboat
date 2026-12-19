@@ -64,3 +64,52 @@ test("storage quota failure never reports saved without dataDir", async () => {
   assert.deepEqual(events, ["保存中", "保存失败，请复制备份"]);
   assert.equal(files.size, 0);
 });
+test("failed in-flight primary blocks ZIP publication before pointer write until retry", async () => {
+  let armed = false,
+    pointers = 0;
+  const { repo, files, events } = fixture((k) => {
+    if (armed && k === "library.v1") {
+      pointers++;
+      throw Error("pointer");
+    }
+    if (armed && k === repo.mainPath) throw Error("primary");
+  });
+  repo.save(old);
+  await repo.drain();
+  armed = true;
+  repo.save(raw);
+  const { UnsavedRevision } = await import("../src/persistence/repository.ts");
+  await assert.rejects(
+    repo.commit(raw, old, "", () => assert.fail()),
+    UnsavedRevision,
+  );
+  assert.equal(pointers, 0);
+  assert.equal((await repo.drain()).primary, "failed");
+  assert.equal(events.at(-1), "保存失败，请复制备份");
+  assert.equal(files.get(repo.mainPath), old);
+  assert.equal(await repo.readCopy(), old);
+  armed = false;
+  repo.save(raw);
+  assert.equal((await repo.drain()).copy, "saved");
+  assert.equal(files.get(repo.mainPath), raw);
+  assert.equal(await repo.readCopy(), raw);
+});
+test("copy failure remains visible when restore pointer subsequently fails", async () => {
+  let broken = false;
+  const { repo, events } = fixture((k) => {
+    if (k.endsWith("recovery.json")) {
+      broken = true;
+      throw Error("copy");
+    }
+    if (broken && k === "library.v1") throw Error("pointer");
+  });
+  repo.save(raw);
+  await assert.rejects(
+    repo.commit(raw, old, "", () => assert.fail()),
+    /pointer/,
+  );
+  const result = await repo.drain();
+  assert.equal(result.primary, "saved");
+  assert.equal(result.copy, "failed");
+  assert.equal(events.at(-1), "已保存 · 副本写入失败");
+});

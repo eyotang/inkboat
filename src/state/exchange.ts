@@ -1,3 +1,4 @@
+import { UnsavedRevision } from "../persistence/repository";
 import { textLibrary } from "../core/desk";
 import { signal } from "nsh";
 import { decode } from "../core/library";
@@ -12,7 +13,7 @@ import type { Desktop } from "../persistence/ports";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 export function createExchange(
-  { data, b, ready, edit, status, repo, previousPath }: Session,
+  { data, b, ready, edit, repo, previousPath }: Session,
   { message, buffer }: Navigation,
   disk: Desktop,
 ) {
@@ -126,7 +127,6 @@ export function createExchange(
     }
     zipBusy = true;
     let safety = "";
-    let priorStatus = "";
     zipMessage.set("正在校验并准备恢复，请勿退出");
     try {
       const before = JSON.stringify(data()),
@@ -149,7 +149,6 @@ export function createExchange(
       const raw = JSON.stringify(next);
       ready.set(false);
 
-      priorStatus = status();
       zipMessage.set("正在提交恢复，请勿退出");
       await repo.commit(before, raw, safety, () => {
         data.set(next);
@@ -160,11 +159,13 @@ export function createExchange(
       zipMessage.set(
         "作品已恢复" + (safety ? "，原库快照 " + safety : "，原有作品已保留"),
       );
-    } catch {
+    } catch (error) {
       confirmReplace.set(false);
-      if (priorStatus)
-        status.set(priorStatus === "保存中" ? "已保存" : priorStatus);
-      zipMessage.set("恢复未提交，原作品仍保留。请检查空间后重试。");
+      zipMessage.set(
+        error instanceof UnsavedRevision
+          ? "恢复未提交，恢复前写入失败。请确认保存成功后重新恢复。"
+          : "恢复未提交，原作品仍保留。请检查空间后重试。",
+      );
     } finally {
       ready.set(true);
       zipBusy = false;
