@@ -10,6 +10,8 @@ export const kinds = [
 ] as const;
 export type Kind = (typeof kinds)[number];
 export type Card = {
+  node?:number;
+  links?:{to:number,label:string}[];
   kind: Kind;
   title: string;
   content: string;
@@ -28,6 +30,22 @@ export function validateCards(cards: Card[]) {
     )
   )
     throw Error("参考卡异常");
+  const nodes=new Map<number,Kind>()
+  for(const c of cards){
+    if(c.node!==undefined){
+      if(!Number.isSafeInteger(c.node)||c.node<=0||c.node>Number.MAX_SAFE_INTEGER-2||nodes.has(c.node))throw Error("节点异常")
+      nodes.set(c.node,c.kind)
+    }
+  }
+  for(const c of cards){
+    if(c.links===undefined)continue
+    const seen=new Set<number>()
+    if(!c.node||!Array.isArray(c.links))throw Error("关系异常")
+    for(const l of c.links){
+      if(!l||l.to===c.node||nodes.get(l.to)!==c.kind||seen.has(l.to)||typeof l.label!=="string")throw Error("关系异常")
+      seen.add(l.to)
+    }
+  }
 }
 export function findCards(
   cards: Card[],

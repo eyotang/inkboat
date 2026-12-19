@@ -1,0 +1,100 @@
+import { Canvas, View, Text } from "nsh";
+import { Input } from "nsh/base";
+import type { ApplicationState } from "../state/application";
+import { Action } from "../ui/Action";
+import { diagram } from "../core/relations";
+export function Relations(p: { app: ApplicationState }) {
+  const r = p.app.relations,
+    m = p.app.cards;
+  return (
+    <View class="gap-2">
+      {r.title() && !m.removed() ? (
+        <Action label={r.active() ? "收起关系图" : r.title()} run={r.toggle} />
+      ) : null}
+      {r.active() && !m.removed() ? (
+        <View class="gap-2">
+          <Text class="dark:text-[#faf7ef]">
+            由「{m.active()?.title}」出发 · 拖到另一节点交换位置及卡片顺序
+          </Text>
+          <View
+            class="bg-[#f1eee4]"
+            style={{ height: diagram(r.nodes()).height }}
+          >
+            <Canvas
+              testID="relations"
+              class="absolute inset-0"
+              draw={(cx, size) => {
+                cx.strokeStyle = "#577d73";
+                cx.lineWidth = 1.5;
+                cx.fillStyle = "#244e43";
+                cx.font = "12px sans-serif";
+                cx.textAlign = "center";
+                for (const { from, to, label } of diagram(r.nodes()).edges) {
+                  const x = from.x * size.width,
+                    y = from.y,
+                    X = to.x * size.width,
+                    Y = to.y;
+                  const angle = Math.atan2(Y - y, X - x),
+                    a = (x + X) / 2,
+                    b = (y + Y) / 2;
+                  cx.beginPath();
+                  cx.moveTo(x, y);
+                  cx.lineTo(X, Y);
+                  for (const t of [-0.55, 0.55]) {
+                    cx.moveTo(a, b);
+                    cx.lineTo(
+                      a - 9 * Math.cos(angle + t),
+                      b - 9 * Math.sin(angle + t),
+                    );
+                  }
+                  cx.stroke();
+                  cx.fillText(label, a, b - 8, 68);
+                }
+              }}
+            />
+            {r.nodes().map((card, i) => (
+              <View
+                testID={"node-" + i}
+                dragValue={r.payload(i)}
+                onDrop={(e) => r.swap(card, e.value)}
+                style={{
+                  position: "absolute",
+                  left: i % 2 ? "60%" : "8%",
+                  width: "32%",
+                  top: Math.floor(i / 2) * 84 + 12,
+                  height: 32,
+                  backgroundColor: m.active() === card ? "#206353" : "#536869",
+                }}
+              >
+                <Text class="text-white p-1">
+                  {Array.from(card.title || "未命名")
+                    .slice(0, 7)
+                    .join("")}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Input
+            testID="relationLabel"
+            placeholder="关系或转折"
+            value={r.label()}
+            onChange={(e) => r.label.set(e.value)}
+          />
+          {r.targets().map((t) => (
+            <Action
+              label={
+                r.linked(m.active()!, t)
+                  ? "断开 · " +
+                    r.linked(m.active()!, t)?.label +
+                    " → " +
+                    t.title
+                  : "连接 → " + t.title
+              }
+              run={() => r.link(t)}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}

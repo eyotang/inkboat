@@ -1,9 +1,10 @@
+import {Relations} from "./Relations";
 import { Scroll, View, Text } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
 import { kinds } from "../core/cards";
-export function Cards(p: { app: ApplicationState }) {
+export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) {
   const m = p.app.cards;
   return (
     <Scroll class="h-72">
@@ -48,6 +49,8 @@ export function Cards(p: { app: ApplicationState }) {
                 />
               </View>
             )}
+            {m.kind()==="角色"&&!m.removed()&&m.active()?.title?<Action label="高亮下一处角色名" run={()=>p.locate(m.active()?.title??"")}/>:null}
+            <Relations app={p.app}/>
             <View class="flex-row flex-wrap gap-3">
               <Action label="返回列表" run={() => m.selected.set(null)} />
               {!m.removed() && m.kind() !== "时间线" ? (

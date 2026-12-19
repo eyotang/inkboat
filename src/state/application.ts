@@ -1,3 +1,4 @@
+import {createRelations} from "./relations";
 import {createPaper} from "./paper";
 import {createQueue} from "./queue";
 import { createAppearance } from "./appearance";
@@ -21,6 +22,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const exchange = createExchange(session, navigation, disk);
   const backups = createBackups(session, navigation, disk);
   const assistant = createAssistant(session, navigation, services.runLocal);
+  const cards=createCards(session,navigation,assistant);
   const charts = createCharts(disk, services.qimao);
   const appearance = createAppearance(session, disk, services.sound);
   return {
@@ -40,7 +42,7 @@ export function createApplication(disk: Desktop, services: Services) {
       assistant,
       services.streamLocal,
     ),
-    cards: createCards(session, navigation, assistant),
+    cards,relations:createRelations(session,cards),
     appearance,
     toggleSound: appearance.toggleSound,
     desk: createDesk(session, navigation),

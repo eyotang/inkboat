@@ -23,7 +23,7 @@ export function Editor(p: { app: ApplicationState }) {
   } = p.app.navigation;
   return (
     <View class="flex-1">
-      {section()==="参考"?<Cards app={p.app}/>:null}
+      {section()==="参考"?<Cards app={p.app} locate={(word)=>{const range=p.app.assistant.selection.next(word);if(!range)return;draft?.focus();draft?.setSelection(range.start,range.end)}}/>:null}
       {section()==="模型草稿"?<Scroll class="h-72">
       <Action label="收起模型草稿" run={()=>section.set("")}/>
       <ModelTools app={p.app}/>
