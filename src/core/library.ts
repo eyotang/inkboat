@@ -1,3 +1,4 @@
+import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
 import { type Card, validateCards } from "./cards.ts";
 export interface DocumentNode {
@@ -9,6 +10,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
+  listen:0,
   bookmark:-1,
   step:null as Step|null,
   volume: "第一卷",
@@ -45,6 +47,8 @@ export const defaults = {
   spaces: false,
   hiddenMenus: 0,
   quickPolish: false,
+  challenge:0,
+  voice:"Tingting",rate:180,
   scale:0,grid:false,pulse:false,paper:"",
   terms: "",
   minutes: 10,
@@ -82,6 +86,10 @@ export function decode(raw: string | null | undefined): Library {
   prefs.spaces ??= false;
   prefs.hiddenMenus ??= 0;
   prefs.quickPolish ??= false;
+  prefs.challenge??=0;
+  if(![0,10,20,60,300].includes(prefs.challenge))throw Error("挑战设置异常")
+  prefs.voice??="Tingting";prefs.rate??=180;
+  if(!voices.includes(prefs.voice)||!rates.includes(prefs.rate))throw Error("朗读设置异常");
   prefs.scale??=0
   prefs.grid??=false
   prefs.pulse??=false
@@ -164,6 +172,8 @@ export function decode(raw: string | null | undefined): Library {
       throw Error("工作流记录异常");
     validateSteps(b);
     for (const c of b.chapters) {
+      c.listen??=0;
+      if(!Number.isSafeInteger(c.listen)||c.listen<0)throw Error("听书断点异常");
       c.bookmark??=-1;
       if(!Number.isSafeInteger(c.bookmark)||c.bookmark< -1)throw Error("位置异常")
       c.volume ??= "第一卷";
@@ -251,6 +261,7 @@ export function restore(c: Chapter, index: number) {
     c.history.push(c.body);
     c.formats.push(before);
   }
+  c.listen=0;
   c.body = c.history.splice(index, 1)[0];
   c.formatted = c.formats.splice(index, 1)[0] ?? null;
   c.rich = activeFormat(c)?.doc ?? null;
@@ -359,6 +370,7 @@ export function replace(
   value: string,
 ) {
   if (!find || !c.body.includes(find)) return;
+  c.listen=0;
   snapshot(c);
   if (!activeFormat(c)) {
     c.body = c.body.split(find).join(value);
@@ -391,6 +403,7 @@ export function write(
   ai = false,
 ) {
   if (c.body === text) return;
+  c.listen=0;
   if (c.body && (!c.saved || now.getTime() - c.saved >= 60000)) {
     snapshot(c);
     c.saved = now.getTime();

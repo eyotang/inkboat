@@ -44,3 +44,5 @@
 ### 跨批归档
 
 `state/exchange.ts` 管理确认与修订检查，从同一份快照逐批取得原归档并核对摘要。`exchange/combine.ts` 仅接收字节数组，在内存解析、重排关联编号、重建清单并回读验证。失败时不触碰磁盘。成功后由用例通过持久化端口另存并回读。配置与服务均不激活。三批同号、冲突、统计和位置映射见 `tests/combine.spec.mjs`，双包追加、覆盖重开与文件校验见 `scripts/native-combine.py`。
+
+听书分段在 core/reading，状态与取消在 state/reading。平台端口 platform/speech 仅执行固定的系统 say，语音和语速由状态及解码层限定，正文走标准输入。platform/cache 仅允许清理符合榜单命名范围的普通文件，在清理时复核大小和修改时间。state/fonts 只持久化设备字体标识，启动时核对本地文件摘要，库内无可自动激活的字体地址。

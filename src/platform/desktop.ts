@@ -1,10 +1,15 @@
+import {rankFiles,removeRank} from "./cache";
+import {speak} from "./speech";
 import { createHash } from "crypto";
 import process from "process";
 import { readFile, writeFile, rename, mkdir } from "fs/promises";
-import { Picker, Storage, setFontScale, setColorScheme } from "nsh";
+import { Picker, registerFont, Storage, setFontScale, setColorScheme } from "nsh";
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  font:registerFont,
+  rankFiles,removeRank,
+  speak,
   fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,
   storage: Storage,

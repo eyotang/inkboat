@@ -1,3 +1,4 @@
+import {Listening} from "../settings/Listening";
 import {Overview} from "../settings/Overview";
 import {Appearance} from "../settings/Appearance";
 import {Order} from "./Order";
@@ -24,7 +25,6 @@ export function Tools(p: { app: ApplicationState }) {
   return (
     <Scroll class="flex-1">
       <View class="gap-3">
-        <Overview app={p.app}/>
         <Text class="dark:text-[#faf7ef]">当前章所属卷 · 同名归组</Text>
         <Action
           label="富文本排版"
@@ -69,6 +69,8 @@ export function Tools(p: { app: ApplicationState }) {
         </View>
         <Action label="参考与素材" run={()=>p.app.cards.show("大纲")}/>
         <Order app={p.app}/>
+        <Overview app={p.app}/>
+        <Listening app={p.app}/>
         <Action label="切换打字音" run={p.app.toggleSound} />
         <Transfers app={p.app} />
         <Action

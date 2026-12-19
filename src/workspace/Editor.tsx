@@ -167,12 +167,14 @@ export function Editor(p: { app: ApplicationState }) {
       </View>
       {p.app.desk.prefs().quickPolish && p.app.assistant.selection.selected() && section()!=="模型草稿"?<Action label="润色选区 · 先预览" run={()=>{if(p.app.assistant.selection.selected())p.app.cards.shortcut(false)}}/>:null}
       {p.app.suggestion.valid()&&!section()?<Suggestion app={p.app}/>:null}
+      {p.app.challenge.remaining()>=0?<Text class="bg-[#923d24] text-white p-2">{p.app.challenge.remaining()?"停笔警告 · "+p.app.challenge.remaining():"本轮挑战结束 · 继续输入重新开始"}</Text>:null}
       {c().bookmark>=0?<Action label="回到本章标记" run={()=>{const at=Math.min(c().bookmark,c().body.length);draft?.focus();draft?.setSelection(at,at)}}/>:null}
       <View class="flex-1 overflow-hidden">
       <Paper app={p.app}/>
       <Input
         class="flex-1"
         style={{
+          fontFamily:p.app.fonts.family()||undefined,
           fontSize: p.app.desk.prefs().fontSize,
           lineHeight: p.app.desk.prefs().lineHeight,
           color: dark() ? "#faf7ef" : "#282621",
@@ -185,7 +187,7 @@ export function Editor(p: { app: ApplicationState }) {
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>
-          p.app.manuscript.input(e.value)
+          {p.app.manuscript.input(e.value);p.app.challenge.input()}
         }
       />
       <Pulse app={p.app}/>

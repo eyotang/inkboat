@@ -1,3 +1,7 @@
+import {createFonts} from "./fonts";
+import {createChallenge} from "./challenge";
+import {createCache} from "./cache";
+import {createReading} from "./reading";
 import {createRelations} from "./relations";
 import {createPaper} from "./paper";
 import {createQueue} from "./queue";
@@ -27,6 +31,10 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    fonts:createFonts(disk),
+    cache:createCache(disk),
+    challenge:createChallenge(session,navigation),
+    reading:createReading(session,disk,navigation),
     paper:createPaper(session,disk),
     order: createOrder(session),
     catalog: createCatalog(session, disk),

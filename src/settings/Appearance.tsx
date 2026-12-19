@@ -15,6 +15,12 @@ export function Appearance(p: { app: ApplicationState }) {
         <Action label="深色" run={() => a.theme("dark")} />
         <Action label="浅色" run={() => a.theme("light")} />
       </View>
+      <Text class="dark:text-[#faf7ef]">本机正文字体 · {p.app.fonts.family()||"系统"}</Text>
+      <View class="flex-row flex-wrap gap-2">
+      <Action label="导入本机字体" run={p.app.fonts.choose}/>
+      <Action label="恢复系统字体" run={p.app.fonts.reset}/>
+      </View>
+      <Text class="dark:text-[#faf7ef]">{p.app.fonts.message()}</Text>
       <Text class="dark:text-[#faf7ef]">界面字号 · {prefs().scale?Math.round(prefs().scale*100)+"%":"系统"}</Text>
       <View class="flex-row flex-wrap gap-2">
         {[0,0.9,1,1.1].map(v=><Action label={v?"界面 "+Math.round(v*100)+"%":"系统字号"} run={()=>paper.scale(v)}/>)}
