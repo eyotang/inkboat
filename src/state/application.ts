@@ -1,6 +1,7 @@
-import {createIncremental} from "./incremental";
-import {createCover} from "./cover";
-import {createClosing} from "./closing";
+import { createModels } from "./models";
+import { createIncremental } from "./incremental";
+import { createCover } from "./cover";
+import { createClosing } from "./closing";
 import { createPanes } from "./panes";
 import { createStudio } from "./studio";
 import { createFonts } from "./fonts";
@@ -27,7 +28,7 @@ import { createExchange } from "./exchange";
 import { createBackups } from "./backups";
 export function createApplication(disk: Desktop, services: Services) {
   const session = createSession(disk);
-  const closing=createClosing(session);
+  const closing = createClosing(session);
   const navigation = createNavigation(session);
   const exchange = createExchange(session, navigation, disk);
   const backups = createBackups(session, navigation, disk);
@@ -37,8 +38,13 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
-    cover:createCover(session,services.cover),
-    closing,leave:()=>{if(closing.canLeave())disk.closeWindow();else closing.cancel()},
+    models: createModels(disk, services.models, assistant),
+    cover: createCover(session, services.cover),
+    closing,
+    leave: () => {
+      if (closing.canLeave()) disk.closeWindow();
+      else closing.cancel();
+    },
     panes: createPanes(disk, session, navigation),
     studio: createStudio(session, disk, services.runLocal, assistant.model),
     fonts: createFonts(disk),
@@ -51,7 +57,12 @@ export function createApplication(disk: Desktop, services: Services) {
     navigation,
     exchange,
     backups,
-    incremental:createIncremental(disk,session,navigation,backups.folders.path),
+    incremental: createIncremental(
+      disk,
+      session,
+      navigation,
+      backups.folders.path,
+    ),
     assistant,
     queue: createQueue(session, services.runLocal, assistant.model),
     charts,

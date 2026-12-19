@@ -10,6 +10,11 @@ export function Studio(p: { app: ApplicationState }) {
         label={m.opened() ? "收起工作台" : "拆解与写作对话"}
         run={m.toggle}
       />
+      {p.app.assistant.idea()&&!m.question()?<Action label="带入模型草稿预览对话" run={()=>{
+        if(!m.opened())m.toggle()
+        m.question.set(p.app.assistant.idea())
+        m.prepare("写作对话")
+      }}/>:null}
       {m.opened() ? (
         <View class="gap-2">
           <Text class="dark:text-[#faf7ef]">

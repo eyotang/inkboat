@@ -1,3 +1,4 @@
+import {Models} from "../settings/Models";
 import {Studio} from "./Studio";
 import {Queue} from "./Queue";
 import type { ApplicationState } from "../state/application";
@@ -31,6 +32,7 @@ export function ModelTools(p: { app: ApplicationState }) {
         value={model()}
         onChange={(e) => model.set(e.value)}
       />
+      <Models app={p.app}/>
       <Input
         testID="modelDraft"
         placeholder="构思、章纲、待改片段或自定义指令"
