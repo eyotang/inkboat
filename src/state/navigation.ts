@@ -1,7 +1,7 @@
 import { signal, computed, windowSize } from "nsh";
 import { chapter, book, count, replace, createVolume } from "../core/library";
 import type { Session } from "./session";
-export function createNavigation({ b, c, data, edit, repo }: Session) {
+export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
   const version = signal("");
   const query = signal(""),
     replacement = signal("");
@@ -82,6 +82,7 @@ export function createNavigation({ b, c, data, edit, repo }: Session) {
     buffer,
     message,
     shelf,
+    leave: () => { ledger.reset(); shelf.set(true); },
     wide,
     section,
     visible,

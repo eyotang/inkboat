@@ -1,7 +1,7 @@
 import { View, Text, computed } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
-import { steps } from "../core/plans";
+import { extras, steps } from "../core/plans";
 import type { ApplicationState } from "../state/application";
 const fields = [
   [
@@ -15,7 +15,10 @@ const fields = [
     ["model", "本次本机模型"],
   ],
   [["outline", "首行书名，其后每行一个章题"]],
-  [["settings", "人物、背景与故事设定"],["details","章节细纲（可选，建书后保存在大纲卡）"]],
+  [
+    ["settings", "人物、背景与故事设定"],
+    ["details", "章节细纲（可选，建书后保存在大纲卡）"],
+  ],
 ] as const;
 export function Plans(p: { app: ApplicationState }) {
   const m = p.app.plans;
@@ -55,19 +58,59 @@ export function Plans(p: { app: ApplicationState }) {
                       ? "h-28 dark:text-white"
                       : "h-9 dark:text-white"
                   }
-                  multiline={["outline", "settings", "details", "idea"].includes(key)}
+                  multiline={[
+                    "outline",
+                    "settings",
+                    "details",
+                    "idea",
+                  ].includes(key)}
                   testID={"plan-" + key}
                   placeholder={title}
                   value={m.active()?.[key] ?? ""}
                   onChange={(e) => m.update(key, e.value)}
                 />
               ))}
+              {step() === 1 ? (
+                <View class="gap-2">
+                  <View class="flex-row flex-wrap gap-2">
+                    {(
+                      [
+                        ["platform", "番茄小说"],
+                        ["platform", "起点中文网"],
+                        ["reader", "男频"],
+                        ["reader", "女频"],
+                        ["genre", "玄幻"],
+                        ["genre", "悬疑"],
+                        ["genre", "言情"],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <Action label={label} run={() => m.update(k, label)} />
+                    ))}
+                  </View>
+                  {(Object.keys(extras) as (keyof typeof extras)[]).map((k) => (
+                    <View>
+                      <Text class="dark:text-white">{extras[k]}（可选）</Text>
+                      <Input
+                        testID={"plan-" + k}
+                        class="h-9 dark:text-white"
+                        value={m.active()?.[k] ?? ""}
+                        onChange={(e) => m.update(k, e.value)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {(m.active()?.step ?? 0) >= 2 ? (
                 <Action label="预览本步生成输入" run={m.prepare} />
               ) : null}
-              {step()===3 ? <Action label="预览后台细纲输入" run={m.previewDetails}/> : null}
+              {step() === 3 ? (
+                <Action label="预览后台细纲输入" run={m.previewDetails} />
+              ) : null}
               {m.preview() ? (
                 <View>
+                  <Text class="dark:text-white">
+                    本次模型 · {m.active()?.model}
+                  </Text>
                   <Text class="dark:text-white">{m.preview()}</Text>
                   <Action label="确认发送到本机模型" run={m.confirm} />
                 </View>

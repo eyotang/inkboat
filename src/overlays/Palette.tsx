@@ -24,7 +24,7 @@ export function Palette(p: { app: ApplicationState }) {
       app.manuscript.selectBook(index);
     } else if (row.title === "首页" || row.title === "我的作品") {
       app.desk.focus.set(false);
-      nav.shelf.set(true);
+      nav.leave();
       app.catalog.open.set(row.title === "我的作品");
     } else if (row.title === "灵感素材" || row.title === "提示词管理") {
       nav.typesetting.set(null);

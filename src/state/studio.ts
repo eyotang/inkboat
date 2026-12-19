@@ -17,7 +17,7 @@ export function createStudio(
   session: Session,
   disk: Desktop,
   run: Services["runLocal"],
-  model: () => string,
+  model: (task:Mode) => string,
 ) {
   const { data, b, ready, edit, failed } = session;
   const opened = signal(false),
@@ -28,6 +28,7 @@ export function createStudio(
   const staged = signal<Book | null>(null);
   const preview = signal<{
     owner: Book;
+    model:string;
     task: Mode;
     text: string;
     thread: string;
@@ -161,6 +162,7 @@ export function createStudio(
     }
     preview.set({
       owner: b(),
+      model:model(task),
       task,
       text,
       thread: threadId(),
@@ -170,12 +172,12 @@ export function createStudio(
   async function confirm() {
     const p = preview();
     if (!p || p.owner !== b() || busy() || !ready() || failed()) return;
-    if (!model().trim()) {
+    if (!model(p.task).trim()) {
       message.set("请先填写本机模型名");
       return;
     }
     prepare(p.task);
-    if (preview()?.text !== p.text || preview()?.thread !== p.thread) {
+    if (preview()?.model !== p.model || preview()?.text !== p.text || preview()?.thread !== p.thread) {
       message.set("输入已变化，请重新核对");
       return;
     }
@@ -189,7 +191,7 @@ export function createStudio(
     busy.set(true);
     message.set("正在生成");
     try {
-      const r = await run(model(), p.text, p.task);
+      const r = await run(p.model, p.text, p.task);
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话")
         r.turn = {

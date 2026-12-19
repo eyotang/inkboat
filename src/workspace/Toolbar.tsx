@@ -29,7 +29,7 @@ export function Toolbar(p: { app: ApplicationState }) {
         <View class="flex-row gap-1 items-center">
           <Button
             class="flex-row items-center gap-1 py-2"
-            onPress={() => shelf.set(true)}
+            onPress={p.app.navigation.leave}
           >
             <Image
               src={dark() ? smallDark : small}

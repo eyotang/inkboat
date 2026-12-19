@@ -17,13 +17,27 @@ export const plan = () => ({
   settings: "",
   created: false,
 });
-export type Plan = ReturnType<typeof plan> & { details?: string };
+export const extras = {
+  title: "预定书名",
+  tags: "作品标签",
+  targetWords: "目标字数",
+  chapterTargetWords: "每章字数",
+  protagonist: "主角",
+  storyPerspective: "故事视角",
+  sellingPoint: "核心卖点",
+};
+export type Plan = ReturnType<typeof plan> &
+  Partial<Record<keyof typeof extras, string>> & { details?: string };
 export function validatePlans(rows: Plan[]) {
   if (
     !Array.isArray(rows) ||
     rows.some(
       (row) =>
         !row ||
+        Object.keys(extras).some((k) => {
+          const v = row[k as keyof typeof extras];
+          return v !== undefined && typeof v !== "string";
+        }) ||
         (row.details !== undefined && typeof row.details !== "string") ||
         !Number.isInteger(row.step) ||
         !steps[row.step] ||
@@ -54,6 +68,10 @@ export function planInput(p: Plan) {
     "平台 " + p.platform,
     "读者 " + p.reader,
     "类型 " + p.genre,
+    ...Object.entries(extras).flatMap(([key, label]) => {
+      const v = p[key as keyof typeof extras]?.trim();
+      return v ? [label + " " + v] : [];
+    }),
     ...(p.step === 3 ? ["大纲 " + p.outline] : []),
   ].join("\n");
 }

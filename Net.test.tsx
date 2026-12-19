@@ -64,21 +64,54 @@ for (const [mode, net, total] of [
     }
   });
 }
-test("跨书分别统计净增和累计",async()=>{
- const a=await open("./App.tsx",opts);
- await a.waitFor("尚未写入");await a.press("继续写作");await a.type("id:draft","甲乙丙");await a.keyboard.press("backspace");await a.waitFor("已保存");
- const lib=JSON.parse(a.storage()["library.v1"]);
- const other=JSON.parse(JSON.stringify(lib.books[0]));
- other.localBookId=++lib.lastBookId;
- delete other.chapters[0].deductions;
- lib.books.push(other);
- const raw=JSON.stringify(lib);
- const b=await open("./App.tsx",{...opts,storage:{"library.v1":raw,"library.v1.backup":raw}});
- await b.waitFor("已保存");await b.press("继续写作");await b.press("工具");
- for(const [net,gross] of [[5,6],[2,3]]){
- const rows=b.texts().filter(t=>/^(今日概览|今日累计|今日 \d|本月累计)/.test(t));console.log(rows);
- expect(b.shows("今日概览 · 共 "+net+" 字")).toBe(true);
- expect(rows.some(t=>t.startsWith("本月累计输入 "+gross+" 字"))).toBe(true);
- if(net===5)await b.press("范围 · 全部");
- }
+test("跨书分别统计净增和累计", async () => {
+  const a = await open("./App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.type("id:draft", "甲乙丙");
+  await a.keyboard.press("backspace");
+  await a.waitFor("已保存");
+  const lib = JSON.parse(a.storage()["library.v1"]);
+  const other = JSON.parse(JSON.stringify(lib.books[0]));
+  other.localBookId = ++lib.lastBookId;
+  delete other.chapters[0].deductions;
+  lib.books.push(other);
+  const raw = JSON.stringify(lib);
+  const b = await open("./App.tsx", {
+    ...opts,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await b.waitFor("已保存");
+  await b.press("继续写作");
+  await b.press("工具");
+  for (const [net, gross] of [
+    [5, 6],
+    [2, 3],
+  ]) {
+    const rows = b
+      .texts()
+      .filter((t) => /^(今日概览|今日累计|今日 \d|本月累计)/.test(t));
+    console.log(rows);
+    expect(b.shows("今日概览 · 共 " + net + " 字")).toBe(true);
+    expect(
+      rows.some((t) => t.startsWith("本月累计输入 " + gross + " 字")),
+    ).toBe(true);
+    if (net === 5) await b.press("范围 · 全部");
+  }
+});
+test("工具切换不结算，七日趋势和来源分别展示", async () => {
+  const a = await open("./App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.type("id:draft", "甲乙丙");
+  await a.waitFor("已保存");
+  await a.press("工具");
+  await a.press("工具");
+  await a.type("id:draft", "丁");
+  await a.keyboard.press("backspace");
+  await a.keyboard.press("backspace");
+  await a.waitFor("已保存");
+  await a.press("工具");
+  await a.waitFor("近 7 天 · 其他输入 2 · 模型采纳 0");
+  await a.waitFor("今日手写输入 4 · 粘贴 0 · 来源未明 0");
 });

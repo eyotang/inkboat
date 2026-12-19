@@ -37,6 +37,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const exchange = createExchange(session, navigation, disk);
   const backups = createBackups(session, navigation, disk);
   const assistant = createAssistant(session, navigation, services.runLocal);
+  const models=createModels(disk,services.models,assistant);
   const cards = createCards(session, navigation, assistant);
   const charts = createCharts(disk, services.qimao);
   const appearance = createAppearance(session, disk, services.sound);
@@ -44,8 +45,8 @@ export function createApplication(disk: Desktop, services: Services) {
     session,
     palette:createPalette(session),
     sparks:createSparks(session,services.runLocal,assistant.model),
-    plans:createPlans(session,navigation,services.runLocal,assistant.model),
-    models: createModels(disk, services.models, assistant),
+    plans:createPlans(session,navigation,services.runLocal,models.scenes.plan.resolve),
+    models,
     cover: createCover(session, services.cover),
     closing,
     leave: () => {
@@ -53,7 +54,7 @@ export function createApplication(disk: Desktop, services: Services) {
       else closing.cancel();
     },
     panes: createPanes(disk, session, navigation),
-    studio: createStudio(session, disk, services.runLocal, assistant.model),
+    studio: createStudio(session, disk, services.runLocal, task=>task==="写作对话"?models.scenes.chat.resolve():models.scenes.analysis.resolve()),
     fonts: createFonts(disk),
     cache: createCache(disk),
     challenge: createChallenge(session, navigation),

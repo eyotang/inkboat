@@ -1,3 +1,4 @@
+import {sceneModels} from "./sceneModels";
 import { signal } from "nsh";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
@@ -55,5 +56,5 @@ export function createModels(
       if (name && valid(name) && !assistant.model()) assistant.model.set(name);
     })
     .catch(() => message.set("无法读取默认模型"));
-  return { rows, refresh, remember, message };
+  return { scenes:sceneModels(disk,assistant.model,valid),rows, refresh, remember, message };
 }
