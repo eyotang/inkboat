@@ -78,7 +78,7 @@ export function createAssistant(
   }
   function acceptText(notes: boolean) {
     const run = activeRun();
-    if (!run || run.applied || !b().runs?.includes(run) || !ready()) return;
+    if (!run || run.stepId || run.applied || !b().runs?.includes(run) || !ready()) return;
     edit(() => {
       if (notes) b().notes = [b().notes, run.output].filter(Boolean).join("\n");
       else {

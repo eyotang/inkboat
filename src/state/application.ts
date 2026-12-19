@@ -1,3 +1,4 @@
+import {createQueue} from "./queue";
 import { createAppearance } from "./appearance";
 import { createSuggestion } from "./suggestion";
 import { createCards } from "./cards";
@@ -29,6 +30,7 @@ export function createApplication(disk: Desktop, services: Services) {
     exchange,
     backups,
     assistant,
+    queue:createQueue(session,services.runLocal,assistant.model),
     charts,
     suggestion: createSuggestion(
       session,

@@ -15,6 +15,7 @@ export const tasks = {
 };
 export type Task = keyof typeof tasks;
 export type Run = {
+  stepId?:string;
   task: Task;
   model: string;
   output: string;

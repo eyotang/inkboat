@@ -1,3 +1,4 @@
+import {type Step,validateSteps} from "./queue.ts";
 import { type Card, validateCards } from "./cards.ts";
 export interface DocumentNode {
   type: string;
@@ -8,6 +9,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
+  step:null as Step|null,
   volume: "第一卷",
   formatted: null as Format,
   rich: null as DocumentNode | null,
@@ -153,6 +155,7 @@ export function decode(raw: string | null | undefined): Library {
       )
     )
       throw Error("工作流记录异常");
+    validateSteps(b);
     for (const c of b.chapters) {
       c.volume ??= "第一卷";
       c.days ??= {};

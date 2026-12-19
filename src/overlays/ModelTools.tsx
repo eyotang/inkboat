@@ -1,3 +1,4 @@
+import {Queue} from "./Queue";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -40,6 +41,7 @@ export function ModelTools(p: { app: ApplicationState }) {
       <Action label={p.app.suggestion.running()?"停止续写":"生成流式续写"} run={()=>p.app.suggestion.running()?p.app.suggestion.discard():p.app.suggestion.generate()}/>
       <Text class="dark:text-[#faf7ef]">{p.app.suggestion.message()}</Text>
       {p.app.suggestion.running()?<Text class="dark:text-[#faf7ef]">{p.app.suggestion.text()}</Text>:null}
+      <Queue app={p.app}/>
       <Action label="生成书名和章纲" run={() => generate()} />
       {(
         [
@@ -57,6 +59,7 @@ export function ModelTools(p: { app: ApplicationState }) {
       <Text class="dark:text-[#faf7ef]">{workflowStatus()}</Text>
       {proposal() ? <Action label="按章纲新建作品" run={adopt} /> : null}
       {activeRun() &&
+      !activeRun()?.stepId &&
       !activeRun()?.applied &&
       !proposal() &&
       b().runs?.includes(activeRun()!) ? (
