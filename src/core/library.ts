@@ -23,7 +23,7 @@ export const chapter = (n: number) => ({
   formats: [] as Format[],
   days: {} as Record<string, number>,
   aiDays: {} as Record<string, number>,
-  deductions: undefined as Record<string,number>|undefined,
+  ...({} as { deductions?: Record<string, number> }),
   keyDays: {} as Record<string, number>,
   pasteDays: {} as Record<string, number>,
   saved: 0,
