@@ -25,6 +25,21 @@ function decode(value: string) {
       ),
   );
 }
+function markup(bytes: Uint8Array) {
+  const clean = text(bytes).replace(/<!--[\s\S]*?-->/g, "");
+  if (clean.includes("<!--") || clean.includes("<!ENTITY"))
+    throw Error("不支持的文档声明");
+  return clean;
+}
+function relativePath(href: string) {
+  const path = decodeURIComponent(href.split("#")[0]);
+  const segments = path.split("/");
+  if (segments.some((p) => !p || p === ".." || /[\\:\x00-\x1f]/.test(p)))
+    throw Error("非法文档路径");
+  const normalized = segments.filter((p) => p !== ".").join("/");
+  if (!normalized) throw Error("空文档路径");
+  return normalized;
+}
 function attr(tag: string, key: string) {
   const match = tag.match(new RegExp("\\s" + key + "\\s*=\\s*([\"'])(.*?)\\1"));
   if (!match) throw Error("缺少文件引用");
@@ -33,6 +48,7 @@ function attr(tag: string, key: string) {
 function word(xml: string) {
   if (!xml.includes("</w:body>")) throw Error("Word 正文缺失");
   const paragraphs = [];
+  xml = xml.replace(/<w:p(?:\s[^>]*?)?\s*\/>/g, "<w:p></w:p>");
   for (const [p] of xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)) {
     let line = "";
     for (const [tag, content] of p.matchAll(
@@ -51,10 +67,11 @@ function word(xml: string) {
 }
 function epub(files: Record<string, Uint8Array>) {
   const root = attr(
-    text(files["META-INF/container.xml"]).match(/<rootfile\b[^>]*>/)?.[0] ?? "",
+    markup(files["META-INF/container.xml"]).match(/<rootfile\b[^>]*>/)?.[0] ??
+      "",
     "full-path",
   );
-  const opf = text(files[root]),
+  const opf = markup(files[root]),
     dir = root.slice(0, root.lastIndexOf("/") + 1);
   const manifest = new Map<string, string>();
   for (const [tag] of opf.matchAll(/<item\b[^>]*>/g)) {
@@ -62,16 +79,18 @@ function epub(files: Record<string, Uint8Array>) {
     if (manifest.has(id)) throw Error("重复文档");
     manifest.set(id, attr(tag, "href"));
   }
+  const spine = opf.match(/<spine\b[^>]*>([\s\S]*?)<\/spine>/)?.[1];
+  if (!spine) throw Error("缺少书脊");
   const sections = [],
     seen = new Set<string>();
-  for (const [tag] of opf.matchAll(/<itemref\b[^>]*>/g)) {
-    if (/\slinear=["']no["']/.test(tag)) continue;
+  for (const [tag] of spine.matchAll(/<itemref\b[^>]*>/g)) {
+    if (/\slinear\s*=\s*(["'])no\1/.test(tag)) continue;
     const href = manifest.get(attr(tag, "idref"));
     if (!href) throw Error("缺少章节");
-    const path = dir + decodeURIComponent(href.split("#")[0]);
+    const path = dir + relativePath(href);
     if (seen.has(path)) throw Error("重复章节");
     seen.add(path);
-    const body = text(files[path]).match(
+    const body = markup(files[path]).match(
       /<body\b[^>]*>([\s\S]*?)<\/body>/i,
     )?.[1];
     if (body === undefined) throw Error("章节无正文");
@@ -95,7 +114,7 @@ export function readDocument(name: string, bytes: Uint8Array) {
   if (ext === "docx" || ext === "epub") {
     const files = unpackFiles(bytes);
     body =
-      ext === "docx" ? word(text(files["word/document.xml"])) : epub(files);
+      ext === "docx" ? word(markup(files["word/document.xml"])) : epub(files);
   } else body = text(bytes);
   return breakdown(name.slice(0, -ext.length) + "txt", body);
 }

@@ -42,3 +42,23 @@ test("Markdown 保留源文，拒绝损坏附件和错误编码", () => {
   for (const ext of ["doc", "docx", "epub", "txt"])
     assert.throws(() => readDocument("损坏." + ext, Uint8Array.of(255)));
 });
+test("EPUB 路径仅接受包内安全引用，拒绝路径穿越、绝对路径、外链与编码分隔符形成的越界", () => {
+  for (const path of [
+    "../a",
+    "%2e%2e/a",
+    "%2Ffoo",
+    "https://example.invalid/a",
+    "a%5Cb",
+    "a%00b",
+  ]) {
+    const files = {
+      "META-INF/container.xml": '<rootfile full-path="OPS/book.opf"/>',
+      "OPS/book.opf":
+        '<manifest><item id="a" href="' +
+        path +
+        '"/></manifest><spine><itemref idref="a"/></spine>',
+      "OPS/a": "<body>甲</body>",
+    };
+    assert.throws(() => readDocument("合成.epub", zip(files)), /非法文档路径/);
+  }
+});
