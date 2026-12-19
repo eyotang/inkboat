@@ -143,6 +143,103 @@ export function restore(c: Chapter, index: number) {
   c.rich = activeFormat(c)?.doc ?? null;
   c.saved = 0;
 }
+type NodeJSON = import("nsh/base").RichNodeJSON;
+// Plain Input reports the full string. Copy unedited runs and block attributes
+// without mutating the objects held by older snapshots.
+function patchDocument(
+  format: NonNullable<Format>,
+  start: number,
+  end: number,
+  insert: string,
+): NodeJSON | null {
+  const { doc, body } = format;
+  const blocks = doc.content;
+  if (
+    !blocks?.length ||
+    blocks.some(
+      (b) =>
+        !["paragraph", "heading"].includes(b.type) ||
+        b.content?.some(
+          (t) =>
+            t.type !== "text" ||
+            typeof t.text !== "string" ||
+            t.text.includes("\n"),
+        ),
+    )
+  )
+    return null;
+  const lines = blocks.map((b) => b.content?.map((t) => t.text).join("") ?? "");
+  if (lines.join("\n") !== body) return null;
+  function point(offset: number) {
+    let i = 0;
+    while (i < lines.length - 1 && offset > lines[i].length) {
+      offset -= lines[i].length + 1;
+      i++;
+    }
+    return { i, offset };
+  }
+  const a = point(start),
+    z = point(end);
+  function runs(block: NodeJSON, from: number, to: number) {
+    let pos = 0;
+    const out: NodeJSON[] = [];
+    for (const node of block.content ?? []) {
+      const text = node.text!.slice(
+        Math.max(0, from - pos),
+        Math.max(0, to - pos),
+      );
+      if (text) out.push({ ...node, text });
+      pos += node.text!.length;
+    }
+    return out;
+  }
+  const left = runs(blocks[a.i], 0, a.offset);
+  const right = runs(blocks[z.i], z.offset, lines[z.i].length);
+  const style = (start !== end
+    ? runs(blocks[a.i], a.offset, a.offset + 1)[0]
+    : undefined) ??
+    left.at(-1) ??
+    right[0] ?? { type: "text" };
+  const parts = insert.split("\n");
+  const middle = parts.map((text, i) => {
+    const block =
+      i === 0
+        ? blocks[a.i]
+        : i === parts.length - 1 && z.i !== a.i
+          ? blocks[z.i]
+          : { type: "paragraph" };
+    const content: NodeJSON[] = [];
+    for (const node of [
+      ...(i ? [] : left),
+      ...(text ? [{ ...style, text }] : []),
+      ...(i === parts.length - 1 ? right : []),
+    ]) {
+      const last = content.at(-1);
+      if (last && sameJson({ ...last, text: "" }, { ...node, text: "" }))
+        last.text += node.text!;
+      else content.push(node);
+    }
+    return { ...block, content };
+  });
+  return {
+    ...doc,
+    content: [...blocks.slice(0, a.i), ...middle, ...blocks.slice(z.i + 1)],
+  };
+}
+function plainChange(
+  c: Chapter,
+  text: string,
+  start: number,
+  end: number,
+  insert: string,
+) {
+  const format = activeFormat(c);
+  const doc = format ? patchDocument(format, start, end, insert) : null;
+  if (format && !doc) snapshot(c);
+  c.formatted = doc ? { body: text, doc } : null;
+  c.rich = doc;
+  c.body = text;
+}
 export function replace(
   c: ReturnType<typeof chapter>,
   find: string,
@@ -150,9 +247,28 @@ export function replace(
 ) {
   if (!find || !c.body.includes(find)) return;
   snapshot(c);
-  c.rich = null;
-  c.formatted = null;
-  c.body = c.body.split(find).join(value);
+  if (!activeFormat(c)) {
+    c.body = c.body.split(find).join(value);
+    c.rich = null;
+    c.formatted = null;
+    return;
+  }
+  const indices: number[] = [];
+  for (
+    let i = c.body.indexOf(find);
+    i >= 0;
+    i = c.body.indexOf(find, i + find.length)
+  )
+    indices.push(i);
+  for (const i of indices.reverse()) {
+    plainChange(
+      c,
+      c.body.slice(0, i) + value + c.body.slice(i + find.length),
+      i,
+      i + find.length,
+      value,
+    );
+  }
 }
 
 export function write(
@@ -172,9 +288,21 @@ export function write(
   ].join("-");
   c.days ??= {};
   c.days[day] = (c.days[day] ?? 0) + Math.max(0, count(text) - count(c.body));
-  c.rich = null;
-  c.formatted = null;
-  c.body = text;
+  if (!activeFormat(c)) {
+    c.body = text;
+    c.rich = null;
+    c.formatted = null;
+    return;
+  }
+  let start = 0,
+    end = c.body.length,
+    to = text.length;
+  while (start < end && start < to && c.body[start] === text[start]) start++;
+  while (end > start && to > start && c.body[end - 1] === text[to - 1]) {
+    end--;
+    to--;
+  }
+  plainChange(c, text, start, end, text.slice(start, to));
 }
 export function move(b: ReturnType<typeof book>, delta: number, whole = false) {
   const current = b.chapters[b.index];

@@ -150,6 +150,23 @@ function open(bytes: Uint8Array) {
     ensure(meta.counts?.[key] === value, "数量异常");
   for (const f of fonts)
     ensure(Object.hasOwn(files, "fonts/" + f.id), "字体缺失");
+  const declared = meta.counts.idb ?? {};
+  ensure(
+    typeof declared === "object" && !Array.isArray(declared),
+    "资料清单异常",
+  );
+  const tables = Object.keys(files).filter(
+    (k) => k.startsWith("idb/") && k.endsWith(".json"),
+  );
+  if (meta.version === 2 || meta.counts.idb != null)
+    ensure(tables.length === Object.keys(declared).length, "资料表集合不符");
+  const prefixes: Record<string, string> = {
+    "pi-resources": "resource:",
+    "book-notes": "memory:",
+    "agent-canon": "card:",
+    workflow: "run:",
+    breakdown: "project:",
+  };
   for (const key of Object.keys(meta.counts.idb ?? {}))
     ensure(Object.hasOwn(files, "idb/" + key + ".json"), "资料库缺失");
   for (const key of Object.keys(files).filter(
@@ -162,6 +179,36 @@ function open(bytes: Uint8Array) {
         typeof table.store === "string",
       "资料记录异常",
     );
+    const name = key.slice(4, -5);
+    const rows: Row[] = table.records;
+    ensure(
+      rows.every(
+        (r) =>
+          r &&
+          typeof r === "object" &&
+          ["number", "string"].includes(typeof r.key) &&
+          "value" in r,
+      ) && new Set(rows.map((r) => JSON.stringify(r.key))).size === rows.length,
+      "资料记录键异常",
+    );
+    const total =
+      name === "chat"
+        ? rows.reduce(
+            (n, r) =>
+              n +
+              (String(r.key).startsWith("sessions:") && Array.isArray(r.value)
+                ? r.value.length
+                : 0),
+            0,
+          )
+        : Object.hasOwn(prefixes, name)
+          ? rows.filter((r) => String(r.key).startsWith(prefixes[name])).length
+          : rows.length;
+    if (meta.version === 2 || meta.counts.idb != null)
+      ensure(
+        Object.hasOwn(declared, name) && declared[name] === total,
+        "资料数量不符",
+      );
     JSON.stringify(table.records, (_, item) => {
       if (item?.__ewBlob === true)
         ensure(

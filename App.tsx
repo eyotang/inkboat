@@ -78,10 +78,13 @@ function Typeset(p: {
     extensions: [StarterKit.configure({ trailingNode: false })],
     doc: target.formatted?.body === target.body ? target.formatted.doc : doc,
   });
+  let previous = session.getJSON();
   cleanup(() => session.dispose());
   function save() {
     const body = session.textBetween(undefined, undefined, "\n");
     const formatted = { body, doc: session.getJSON() };
+    if (sameJson(previous, formatted.doc)) return;
+    previous = formatted.doc;
     if (
       sameJson(formatted, target.formatted) ||
       (!body && !target.body && !target.formatted)
@@ -346,6 +349,27 @@ function App() {
       zipBusy = false;
     }
   }
+  const previousPath = signal("");
+  const zipJournal = "zip.restore.pending";
+  async function stagePrevious() {
+    if (!ready() || zipBusy || !previousPath()) return;
+    zipBusy = true;
+    staged.set(null);
+    confirmReplace.set(false);
+    try {
+      const previous = decode(await readFile(previousPath(), "utf8"));
+      staged.set({ data: previous, source: "", entries: 0 });
+      zipMessage.set(
+        "已读取覆盖前快照 · " +
+          previous.books.length +
+          " 部作品。选择覆盖恢复或追加。",
+      );
+    } catch {
+      zipMessage.set("原库快照不可读，未更改作品");
+    } finally {
+      zipBusy = false;
+    }
+  }
   async function restoreZip(replaceAll: boolean) {
     const pick = staged();
     if (!pick || !ready() || zipBusy || !process.dataDir) return;
@@ -358,16 +382,21 @@ function App() {
     try {
       const before = JSON.stringify(data()),
         id = revision;
-      const archive = await readFile(archivePath(pick.source));
-      if (digest(archive) !== pick.source) throw Error();
+      if (pick.source) {
+        const archive = await readFile(archivePath(pick.source));
+        if (digest(archive) !== pick.source) throw Error();
+      }
       if (replaceAll) {
         safety = process.dataDir + "/before-restore-" + Date.now() + ".json";
         await atomic(safety, before);
         if ((await readFile(safety, "utf8")) !== before) throw Error();
       }
       if (id !== revision) throw Error();
-      const next = decode(before);
-      next.index = replaceAll ? 0 : next.books.length;
+      const next =
+        replaceAll && !pick.source
+          ? decode(JSON.stringify(pick.data))
+          : decode(before);
+      next.index = replaceAll ? pick.data.index : next.books.length;
       next.books = replaceAll
         ? pick.data.books
         : next.books.concat(pick.data.books);
@@ -375,8 +404,20 @@ function App() {
       ready.set(false);
       await primary;
       await pending;
-      await atomic(mainPath, raw);
+      // Bind the old state before publishing. The main file rename is the commit point.
+      if ((await Storage.getItem(key)) !== "@file")
+        await atomic(mainPath, before);
       await Storage.setItem(key, "@file");
+      if (safety) {
+        await Storage.setItem("zip.previous", safety);
+        previousPath.set(safety);
+      }
+      await Storage.setItem(zipJournal, "1");
+      try {
+        await atomic(mainPath, raw);
+      } catch (error) {
+        if ((await readFile(mainPath, "utf8")) !== raw) throw error;
+      }
       data.set(next);
       const applied = ++revision;
       staged.set(null);
@@ -384,6 +425,7 @@ function App() {
       status.set("已保存");
       try {
         await saveCopy(raw, applied);
+        await Storage.removeItem(zipJournal);
       } catch {
         status.set("已保存 · 副本写入失败");
       }
@@ -391,7 +433,8 @@ function App() {
         "作品已恢复" + (safety ? "，原库快照 " + safety : "，原有作品已保留"),
       );
     } catch {
-      zipMessage.set("恢复未完成，请检查文件及可用空间后重试");
+      confirmReplace.set(false);
+      zipMessage.set("恢复未提交，原作品仍保留。请检查空间后重试。");
     } finally {
       ready.set(true);
       zipBusy = false;
@@ -588,6 +631,26 @@ function App() {
         ready.set(true);
         status.set("已恢复备份");
         return;
+      }
+      if (process.dataDir) {
+        const previous = await Storage.getItem("zip.previous");
+        if (
+          previous?.startsWith(process.dataDir + "/before-restore-") &&
+          /^before-restore-\d+\.json$/.test(
+            previous.slice(process.dataDir.length + 1),
+          )
+        )
+          previousPath.set(previous);
+        if (raw != null && (await Storage.getItem(zipJournal)) === "1") {
+          try {
+            await saveCopy(raw, revision);
+            await Storage.removeItem(zipJournal);
+          } catch {
+            ready.set(true);
+            status.set("已保存 · 副本写入失败");
+            return;
+          }
+        }
       }
       ready.set(true);
       status.set(raw == null ? "尚未写入" : "已保存");
@@ -963,7 +1026,7 @@ function App() {
                       }}
                     />
                     <Text class="dark:text-[#faf7ef]">
-                      排版模式保存段落和标记。普通正文修改后重新排版会从纯文本开始。
+                      普通编辑保留标题、段落和行内标记。复杂节点请在排版模式修改，转纯文本前自动留版。
                     </Text>
                     {emptyVolumes().map((v) => (
                       <Action
@@ -1039,6 +1102,9 @@ function App() {
                       />
                     </View>
                     <Text class="dark:text-[#faf7ef]">{zipMessage()}</Text>
+                    {previousPath() ? (
+                      <Action label="读取覆盖前快照" run={stagePrevious} />
+                    ) : null}
                     {staged() ? (
                       <View class="gap-1">
                         <Action
