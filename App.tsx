@@ -1,7 +1,13 @@
+import horizontal from "./assets/brand/inkboat-horizontal.svg";
+import horizontalDark from "./assets/brand/inkboat-horizontal-reverse.svg";
+import small from "./assets/brand/inkboat-mark-small.svg";
+import smallDark from "./assets/brand/inkboat-mark-small-reverse.svg";
 import process from "process";
 import { readFile, writeFile, rename, mkdir } from "fs/promises";
 import { stats, ranking, clickWave } from "./tools";
 import {
+  Image,
+  colorScheme,
   mount,
   signal,
   Sound,
@@ -25,10 +31,11 @@ import {
   move,
 } from "./library";
 
+const dark = () => colorScheme() === "dark";
 function Action(p: { label: string; run: () => void }) {
   return (
     <Button class="py-2 px-1" onPress={() => p.run()}>
-      <Text class="text-sm text-[#504c44]">{p.label}</Text>
+      <Text class="text-sm text-[#504c44] dark:text-[#d8d6ca]">{p.label}</Text>
     </Button>
   );
 }
@@ -168,17 +175,41 @@ function App() {
       );
 
   return (
-    <View class="flex-1 bg-[#fcfbf7]">
-      <View class="flex-row items-center px-3 h-14 border-b border-[#e8e5dc] gap-1">
+    <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
+      <View class="flex-row items-center px-3 h-14 border-b border-[#e8e5dc] dark:border-[#365252] gap-1">
         {shelf() ? (
-          <Text
-            style={{ fontFamily: "Songti SC", fontSize: 21, color: "#27231c" }}
-          >
-            砚舟 InkBoat
-          </Text>
+          <Image
+            accessibilityLabel="砚舟"
+            src={dark() ? horizontalDark : horizontal}
+            style={{ width: (40 * 3330) / 1254, height: 40 }}
+          />
         ) : (
           <View class="flex-row gap-1 items-center">
-            <Action label="书架" run={() => shelf.set(true)} />
+            <Button
+              class="flex-row items-center gap-1 py-2"
+              onPress={() => shelf.set(true)}
+            >
+              <Image
+                src={dark() ? smallDark : small}
+                style={{
+                  width:
+                    windowSize().width < 640
+                      ? 16
+                      : windowSize().width < 1100
+                        ? 20
+                        : 24,
+                  height:
+                    windowSize().width < 640
+                      ? 16
+                      : windowSize().width < 1100
+                        ? 20
+                        : 24,
+                }}
+              />
+              <Text class="text-sm text-[#504c44] dark:text-[#d8d6ca]">
+                书架
+              </Text>
+            </Button>
             <Action
               label="目录"
               run={() => {
@@ -233,7 +264,9 @@ function App() {
           >
             <View class="flex-row items-center gap-3">
               <View class="w-5 h-[2px] bg-[#ac3929]" />
-              <Text class="text-[#a33323] text-sm">上次写到</Text>
+              <Text class="text-[#a33323] dark:text-[#d8d6ca] text-sm">
+                上次写到
+              </Text>
             </View>
             <View class="mt-6 flex-row items-center gap-4">
               <View class="flex-1 gap-3">
@@ -241,12 +274,12 @@ function App() {
                   style={{
                     fontFamily: "Songti SC",
                     fontSize: 38,
-                    color: "#221f19",
+                    color: dark() ? "#faf7ef" : "#221f19",
                   }}
                 >
                   {b().name || "未命名作品"}
                 </Text>
-                <Text class="text-base text-[#4f4a40]">
+                <Text class="text-base text-[#4f4a40] dark:text-[#d8d6ca]">
                   {c().title || "未命名章节"}
                 </Text>
               </View>
@@ -254,12 +287,12 @@ function App() {
                 <Text class="text-white text-base">继续写作</Text>
               </Button>
             </View>
-            <Text class="text-sm text-[#797366] mt-5">
+            <Text class="text-sm text-[#797366] dark:text-[#d8d6ca] mt-5">
               {b().chapters.length} 章　·　{total(b())} 字
             </Text>
-            <View class="mt-14 pb-3 border-b border-[#d8d3c8] flex-row items-center">
-              <Text class="text-lg flex-1">其他作品</Text>
-              <Text class="text-xs text-[#777166]">
+            <View class="mt-14 pb-3 border-b border-[#d8d3c8] dark:border-[#365252] flex-row items-center">
+              <Text class="text-lg flex-1 dark:text-[#faf7ef]">其他作品</Text>
+              <Text class="text-xs text-[#777166] dark:text-[#d8d6ca]">
                 共 {data().books.length - 1} 部
               </Text>
             </View>
@@ -270,7 +303,7 @@ function App() {
             >
               {(row) => (
                 <Button
-                  class="flex-row py-5 items-center gap-4 border-b border-[#eae6dd]"
+                  class="flex-row py-5 items-center gap-4 border-b border-[#eae6dd] dark:border-[#365252]"
                   onPress={() => {
                     edit(() => {
                       data().index = row().i;
@@ -279,14 +312,19 @@ function App() {
                   }}
                 >
                   <Text
-                    style={{ fontFamily: "Songti SC", fontSize: 21, flex: 1 }}
+                    style={{
+                      fontFamily: "Songti SC",
+                      fontSize: 21,
+                      color: dark() ? "#faf7ef" : "#221f19",
+                      flex: 1,
+                    }}
                   >
                     {row().item.name || "未命名作品"}
                   </Text>
-                  <Text class="flex-1 text-sm text-[#716b61]">
+                  <Text class="flex-1 text-sm text-[#716b61] dark:text-[#d8d6ca]">
                     {row().item.chapters[row().item.index].title}
                   </Text>
-                  <Text class="text-sm text-[#716b61]">
+                  <Text class="text-sm text-[#716b61] dark:text-[#d8d6ca]">
                     {total(row().item)} 字
                   </Text>
                 </Button>
@@ -300,12 +338,15 @@ function App() {
             class={
               visible()
                 ? wide()
-                  ? "w-[206px] bg-[#f5f3ec] px-5 py-6 gap-4"
+                  ? "w-[206px] bg-[#f5f3ec] dark:bg-[#193031] px-5 py-6 gap-4"
                   : "flex-1 px-6 py-5 gap-4"
                 : "hidden"
             }
           >
-            <Text style={{ fontFamily: "Songti SC", fontSize: 22 }}>
+            <Text
+              class="dark:text-[#faf7ef]"
+              style={{ fontFamily: "Songti SC", fontSize: 22 }}
+            >
               {b().name}
             </Text>
             <Input
@@ -320,14 +361,16 @@ function App() {
                     {row().i === 0 ||
                     b().chapters[row().i - 1]?.volume !== row().item.volume ||
                     query() ? (
-                      <Text class="text-xs text-[#797368] mt-2">
+                      <Text class="text-xs text-[#797368] dark:text-[#d8d6ca] mt-2">
                         {row().item.volume}
                       </Text>
                     ) : null}
                     <Button
                       tooltip={
                         <Tooltip>
-                          <Text>{row().item.title}</Text>
+                          <Text class="dark:text-[#faf7ef]">
+                            {row().item.title}
+                          </Text>
                         </Tooltip>
                       }
                       class="py-3"
@@ -347,7 +390,13 @@ function App() {
                               fontSize: 14,
                               lineHeight: 23,
                               color:
-                                row().i === b().index ? "#ae3624" : "#514d44",
+                                row().i === b().index
+                                  ? dark()
+                                    ? "#ff7353"
+                                    : "#ae3624"
+                                  : dark()
+                                    ? "#faf7ef"
+                                    : "#514d44",
                             }}
                           >
                             {splitTitle(row().item.title).number}
@@ -359,7 +408,13 @@ function App() {
                             fontSize: 14,
                             lineHeight: 23,
                             color:
-                              row().i === b().index ? "#ae3624" : "#514d44",
+                              row().i === b().index
+                                ? dark()
+                                  ? "#ff7353"
+                                  : "#ae3624"
+                                : dark()
+                                  ? "#faf7ef"
+                                  : "#514d44",
                           }}
                         >
                           {splitTitle(row().item.title).name}
@@ -407,7 +462,9 @@ function App() {
               {panel() ? (
                 <Scroll class="flex-1">
                   <View class="gap-3">
-                    <Text>当前章所属卷 · 同名归组</Text>
+                    <Text class="dark:text-[#faf7ef]">
+                      当前章所属卷 · 同名归组
+                    </Text>
                     <Input
                       value={c().volume}
                       onChange={(e) =>
@@ -449,7 +506,7 @@ function App() {
                         }
                       }}
                     />
-                    <Text>{message()}</Text>
+                    <Text class="dark:text-[#faf7ef]">{message()}</Text>
                     <View class="flex-row gap-2">
                       <Action
                         label="导出 JSON"
@@ -459,7 +516,7 @@ function App() {
                     </View>
                     <Input
                       multiline
-                      class="h-32 bg-white"
+                      class="dark:text-[#faf7ef] h-32 bg-white dark:bg-[#20393a]"
                       placeholder="粘贴 JSON 或复制备份"
                       value={buffer()}
                       onChange={(e) => buffer.set(e.value)}
@@ -475,11 +532,11 @@ function App() {
                         )
                       }
                     />
-                    <Text>写作日历 · 每日新增</Text>
-                    <Text>{stats(data())}</Text>
-                    <Text>本地作品字数榜</Text>
-                    <Text>{ranking(data())}</Text>
-                    <Text>Markdown 预览</Text>
+                    <Text class="dark:text-[#faf7ef]">写作日历 · 每日新增</Text>
+                    <Text class="dark:text-[#faf7ef]">{stats(data())}</Text>
+                    <Text class="dark:text-[#faf7ef]">本地作品字数榜</Text>
+                    <Text class="dark:text-[#faf7ef]">{ranking(data())}</Text>
+                    <Text class="dark:text-[#faf7ef]">Markdown 预览</Text>
                     <TextView markdown={c().body} />
                   </View>
                 </Scroll>
@@ -487,7 +544,7 @@ function App() {
                 <View class="flex-1">
                   {section() === "设定" ? (
                     <View class="gap-2 pb-4">
-                      <Text>作品名</Text>
+                      <Text class="dark:text-[#faf7ef]">作品名</Text>
                       <Input
                         class="h-9"
                         placeholder="作品名"
@@ -498,7 +555,7 @@ function App() {
                           })
                         }
                       />
-                      <Text>完整章题</Text>
+                      <Text class="dark:text-[#faf7ef]">完整章题</Text>
                       <Input
                         placeholder="含章号的章题"
                         value={c().title}
@@ -508,9 +565,9 @@ function App() {
                           })
                         }
                       />
-                      <Text>作品设定</Text>
+                      <Text class="dark:text-[#faf7ef]">作品设定</Text>
                       <Input
-                        class="h-24 bg-white p-2"
+                        class="dark:text-[#faf7ef] h-24 bg-white dark:bg-[#20393a] p-2"
                         multiline
                         placeholder="人物与大纲"
                         value={b().notes}
@@ -525,7 +582,7 @@ function App() {
                   {section() === "替换" ? (
                     <View class="gap-2">
                       <Input
-                        class="h-9 border-b border-[#aaa397]"
+                        class="dark:text-[#faf7ef] h-9 border-b border-[#aaa397]"
                         testID="find"
                         placeholder="查找正文"
                         value={query()}
@@ -533,7 +590,7 @@ function App() {
                       />
                       <View class="flex-row gap-2 items-center flex-wrap">
                         <Input
-                          class="flex-1 h-9 border-b border-[#aaa397]"
+                          class="dark:text-[#faf7ef] flex-1 h-9 border-b border-[#aaa397]"
                           testID="replacement"
                           placeholder="替换为"
                           value={replacement()}
@@ -551,7 +608,9 @@ function App() {
                   {section() === "历史" ? (
                     <View>
                       <View class="flex-row gap-4 items-center">
-                        <Text>已留存 {c().history.length} 版</Text>
+                        <Text class="dark:text-[#faf7ef]">
+                          已留存 {c().history.length} 版
+                        </Text>
                         <Action
                           label="留存版本"
                           run={() => edit(() => snapshot(c()))}
@@ -572,7 +631,7 @@ function App() {
                       </View>
                     </View>
                   ) : null}
-                  <Text class="text-xs text-[#81796d] mt-3 mb-3">
+                  <Text class="text-xs text-[#81796d] dark:text-[#d8d6ca] mt-3 mb-3">
                     {b().name}　 /　 {c().volume}
                   </Text>
                   <View class="flex-row gap-4">
@@ -582,7 +641,7 @@ function App() {
                           fontFamily: "Songti SC",
                           fontSize: wide() ? 26 : 21,
                           lineHeight: 33,
-                          color: "#211e19",
+                          color: dark() ? "#faf7ef" : "#211e19",
                         }}
                       >
                         {splitTitle(c().title).number}
@@ -593,7 +652,7 @@ function App() {
                         flex: 1,
                         fontFamily: "Songti SC",
                         fontSize: wide() ? 26 : 21,
-                        color: "#211e19",
+                        color: dark() ? "#faf7ef" : "#211e19",
                         height: 68,
                         lineHeight: 33,
                       }}
@@ -613,7 +672,11 @@ function App() {
                   </View>
                   <Input
                     class="flex-1"
-                    style={{ fontSize: 19, lineHeight: 34, color: "#282621" }}
+                    style={{
+                      fontSize: 19,
+                      lineHeight: 34,
+                      color: dark() ? "#faf7ef" : "#282621",
+                    }}
                     multiline
                     testID="draft"
                     placeholder="开始写作"
@@ -628,7 +691,7 @@ function App() {
                 </View>
               )}
               <View class="flex-row items-center">
-                <Text class="text-xs text-[#827c70]">
+                <Text class="text-xs text-[#827c70] dark:text-[#d8d6ca]">
                   本章 {count(c().body)} 字 · 全书{" "}
                   {b().chapters.reduce((n, x) => n + count(x.body), 0)} 字
                 </Text>
@@ -639,7 +702,7 @@ function App() {
         </View>
       )}
       {!failed() ? (
-        <Text class="absolute bottom-5 right-4 text-xs text-[#777166]">
+        <Text class="absolute bottom-5 right-4 text-xs text-[#777166] dark:text-[#d8d6ca]">
           {status()}
         </Text>
       ) : null}

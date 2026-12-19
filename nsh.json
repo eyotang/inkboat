@@ -3,7 +3,13 @@
   "capabilities": {
     "audio": true,
     "windows": true,
-    "fs": { "read": ["${dataDir}"], "write": ["${dataDir}"] }
+    "fs": {
+      "read": ["${dataDir}"],
+      "write": ["${dataDir}"]
+    }
   },
-  "id": "local.easywriting.nsh"
+  "id": "local.easywriting.nsh",
+  "icon": {
+    "macos": "assets/brand/inkboat-mark.svg"
+  }
 }
