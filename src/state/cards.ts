@@ -1,3 +1,5 @@
+import {bookLabel} from "../core/identity";
+import type {Profile} from "../core/character";
 import { signal, computed } from "nsh";
 import {
   tagOf,
@@ -46,8 +48,10 @@ export function createCards(
       });
     });
   }
-  const source = (card: Card) =>
-    data().books.find((x) => x.cards.includes(card))?.name;
+  const source = (card: Card) =>{
+    const item=data().books.find((x)=>x.cards.includes(card));
+    return item && bookLabel(data(),item);
+  };
   const tag = signal(""),
     sparkOpen = signal(false);
   const matches = () =>
@@ -132,6 +136,11 @@ export function createCards(
   return {
     tag,
     tags,
+    profile(change:Profile){
+      const card=active();
+      if(!card||card.removed||card.kind!=="角色")return;
+      edit(()=>{card.character={...card.character,...change}});
+    },
     sparkOpen,
     shared,
     global,

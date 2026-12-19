@@ -1,3 +1,4 @@
+import {bookLabel} from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { View, Scroll, Text } from "nsh";
 import { Button, Input } from "nsh/base";
@@ -27,7 +28,7 @@ export function Directory(p: { app: ApplicationState }) {
         class="dark:text-[#faf7ef]"
         style={{ fontFamily: "Songti SC", fontSize: 22 }}
       >
-        {b().name}
+        {bookLabel(p.app.session.data(),b())}
       </Text>
       <Input
         class="h-9 text-[#282621] dark:text-[#faf7ef] bg-white dark:bg-[#20393a] px-2"

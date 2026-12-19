@@ -56,3 +56,10 @@ export function appendLibrary(target: Library, source: Library) {
   ];
   identify(target);
 }
+
+type Named = Owner & {name:string};
+export function bookLabel(library:{books:Named[];trash:{book:Named}[]},book:Named){
+ const label=(x:Named)=>x.name.trim()||"未命名作品";
+ const same=(x:Named)=>x.localBookId!==book.localBookId&&label(x)===label(book);
+ return label(book)+(library.books.some(same)||library.trash.some(x=>same(x.book))?" #"+book.localBookId:"");
+}

@@ -1,4 +1,5 @@
 import {Cover} from "./Cover";
+import {bookLabel} from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -52,7 +53,7 @@ export function Manage(p: { app: ApplicationState }) {
       <Cover app={p.app}/>
       <Text class="dark:text-[#faf7ef]">{m.message()}</Text>
       {data().trash.map((x, i) => (
-        <Action label={"恢复作品 · " + x.book.name} run={() => m.restore(i)} />
+        <Action label={"恢复作品 · " + bookLabel(data(),x.book)} run={() => m.restore(i)} />
       ))}
     </View>
   );

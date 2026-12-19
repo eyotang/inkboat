@@ -1,3 +1,4 @@
+import {bookLabel} from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { View, Scroll, Text, windowSize } from "nsh";
 import { Button } from "nsh/base";
@@ -35,7 +36,7 @@ export function Shelf(p: { app: ApplicationState }) {
                 color: dark() ? "#faf7ef" : "#221f19",
               }}
             >
-              {b().name || "未命名作品"}
+              {bookLabel(data(),b())}
             </Text>
             <Text class="text-base text-[#4f4a40] dark:text-[#d8d6ca]">
               {c().title || "未命名章节"}
@@ -73,7 +74,7 @@ export function Shelf(p: { app: ApplicationState }) {
                   flex: 1,
                 }}
               >
-                {row().item.name || "未命名作品"}
+                {bookLabel(data(),row().item)}
               </Text>
               <Text class="flex-1 text-sm text-[#716b61] dark:text-[#d8d6ca]">
                 {row().item.chapters[row().item.index]?.title ?? "暂无章节"}

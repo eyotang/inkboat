@@ -1,3 +1,4 @@
+import {Character} from "./Character";
 import {eventDate} from "../core/dates";
 import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
@@ -60,7 +61,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
               <View class="gap-1">
                 <Input
                   testID="cardTitle"
-                  placeholder={
+                  placeholder={m.kind()==="角色"?"角色姓名":
                     m.kind() === "时间线"
                       ? "如 2025-2-8 初见"
                       : "卡片标题"
@@ -81,6 +82,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
               </View>
             )}
             {m.kind()==="角色"&&!m.removed()&&m.active()?.title?<Action label="高亮下一处角色名" run={()=>p.locate(m.active()?.title??"")}/>:null}
+            {m.kind()==="角色"&&!m.removed()?<Character cards={m}/>:null}
             <Relations app={p.app}/>
             <View class="flex-row flex-wrap gap-3">
               <Action label="返回列表" run={() => m.selected.set(null)} />

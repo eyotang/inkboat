@@ -75,3 +75,10 @@ for (const suffix of ["9时出航", " 9时出航", "出航"])
     ])
       expect(eventDate(bad)).toBe("");
   });
+test("同前缀超长事件的完整索引和双向排序",async()=>{
+ const titles=events.map(t=>t.slice(0,11)+"沿岸".repeat(55)+t.slice(-2));
+ const a=await openCards(titles);
+ await a.press(titles[0]);await a.press("时间线关系图");await a.type("id:relationLabel","因果");await a.press("连接 → "+titles[2]);await a.waitFor("已保存");
+ await a.waitFor("事件 1 → 事件 3 · 因果");await a.waitFor("事件 1 · "+titles[0]);
+ await a.press("按日期查看关系图");await a.waitFor("事件 3 → 事件 2 · 因果");await a.waitFor("事件 2 · "+titles[2]);
+});

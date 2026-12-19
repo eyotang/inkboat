@@ -3,6 +3,7 @@ import {Suggestion} from "../overlays/Suggestion";
 import {Cards} from "../overlays/Cards";
 import {ModelTools} from "../overlays/ModelTools";
 import {Scroll,cleanup} from "nsh";
+import {bookLabel} from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -140,7 +141,7 @@ export function Editor(p: { app: ApplicationState }) {
         </View>
       ) : null}
       <Text class="text-xs text-[#81796d] dark:text-[#d8d6ca] mt-3 mb-3">
-        {b().name}　 /　 {c().volume}
+        {bookLabel(p.app.session.data(),b())}　 /　 {c().volume}
       </Text>
       <View class="flex-row gap-4">
         {splitTitle(c().title).number ? (

@@ -6,6 +6,7 @@ import { diagram } from "../core/relations";
 export function Relations(p: { app: ApplicationState }) {
   const r = p.app.relations,
     m = p.app.cards;
+  const indexed=()=>m.kind()==="时间线" && r.nodes().some(c=>Array.from(c.title).length>14 || /[\r\n]/.test(c.title));
   return (
     <View class="gap-2">
       {r.title() && !m.removed() ? (
@@ -69,13 +70,22 @@ export function Relations(p: { app: ApplicationState }) {
                 }}
               >
                 <Text class="text-white p-1">
-                  {m.kind()==="时间线" ? (card.title||"未命名") : Array.from(card.title || "未命名")
+                  {indexed()? "事件 "+(i+1)+" · "+Array.from(card.title.trim()).slice(-4).join("") : m.kind()==="时间线" ? (card.title||"未命名") : Array.from(card.title || "未命名")
                     .slice(0, 7)
                     .join("")}
                 </Text>
               </View>
             ))}
           </View>
+          {indexed()?<View class="gap-2">
+            {r.nodes().map((card,i)=><View>
+              <Text class="dark:text-white">事件 {i+1} · {card.title||"未命名"}</Text>
+              {(card.links??[]).map(link=>{
+                const end=r.nodes().findIndex(other=>other.node===link.to);
+                return end<0?null:<Text class="dark:text-white">事件 {i+1} → 事件 {end+1} · {link.label}</Text>;
+              })}
+            </View>)}
+          </View>:null}
           <Input
             testID="relationLabel"
             placeholder="关系或转折"

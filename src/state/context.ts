@@ -1,5 +1,6 @@
 import { signal } from "nsh";
 import type { Session } from "./session";
+import {describe} from "../core/character";
 import type { Card } from "../core/cards";
 export const fields = ["记忆", "故事状态", "技能指令"] as const;
 type Key = (typeof fields)[number];
@@ -11,7 +12,7 @@ export function createContext(
   const open = signal(false),
     selected = signal<Key[]>([]),
     resources = signal<Card[]>([]);
-  const cards = () => b().cards.filter((x) => !x.removed && x.content.trim());
+  const cards = () => b().cards.filter((x) => !x.removed && (x.content.trim()||describe(x.character)));
   const value = (k: Key) => b().agentContext[k];
   function update(k: Key, v: string) {
     if (!ready()) return;
@@ -43,7 +44,7 @@ export function createContext(
     for (const k of selected()) if (value(k).trim()) input[k] = value(k);
     const refs = cards()
       .filter((c) => resources().includes(c))
-      .map((c) => ({ 类别: c.kind, 标题: c.title, 内容: c.content }));
+      .map((c) => ({ 类别: c.kind, 标题: c.title, 内容: [c.content,describe(c.character)].filter(Boolean).join("\n") }));
     if (refs.length) input.写作资源 = refs;
     return Object.keys(input).length
       ? JSON.stringify({ ...JSON.parse(text), 本轮参考: input })

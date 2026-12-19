@@ -17,6 +17,9 @@ for width in [756]:
     setTimeout(()=>{console.log("手排",r.nodes().map(x=>x.title));r.byDate.set(true)},2300);
     setTimeout(()=>{console.log("日期",r.nodes().map(x=>x.title));Application.quit()},4250);
     '''.replace("THEME",theme))
+    if sys.argv[1]=="long":
+        for suffix in ("靠岸","出航","遇雾"):
+            code=code.replace(" "+suffix," "+"同名船队穿过遥远的海峡"*3+suffix)
     (d/"App.tsx").write_text(code)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
