@@ -187,3 +187,64 @@ test("全回收后新对话避开历史标识", async () => {
   expect(runs[0].turn.thread !== runs[1].turn.thread).toBe(true);
   expect(a.requests()[1].body!.includes("旧会话")).toBe(false);
 });
+test("记忆、故事状态、技能和资源逐轮选择与重开", async () => {
+  const raw = JSON.stringify({
+    index: 0,
+    books: [
+      {
+        name: "渡口",
+        index: 0,
+        notes: "",
+        chapters: [{ title: "序", body: "保密正文", history: [] }],
+        cards: [
+          { kind: "角色", title: "船夫", content: "黄衣", removed: false },
+          { kind: "角色", title: "废弃", content: "废弃秘密", removed: true },
+        ],
+      },
+    ],
+  });
+  const a = await open("./App.tsx", {
+    ...opts,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: { [route]: { body: { response: "答复" } } },
+  });
+  await a.waitFor("已保存");
+  await a.press("继续写作");
+  await a.press("工具");
+  await a.type("id:localModel", "fixture");
+  await a.press("拆解与写作对话");
+  await a.press("记忆、故事状态与写作资源");
+  await a.type("id:context0", "临海");
+  await a.type("id:context1", "已出发");
+  await a.type("id:context2", "仅写对话");
+  await a.type("id:studioQuestion", "问路");
+  await a.press("预览对话输入");
+  await a.press("带入记忆");
+  expect(a.shows("确认本机生成")).toBe(false);
+  await a.press("带入故事状态");
+  await a.press("带入技能指令");
+  await a.press("带入资源 · 船夫");
+  await a.press("预览对话输入");
+  expect(a.requests().length).toBe(0);
+  await a.press("确认本机生成");
+  await a.waitFor("答复");
+  const text = a.requests()[0].body!;
+  for (const s of ["临海", "已出发", "仅写对话", "黄衣"])
+    expect(text.includes(s)).toBe(true);
+  for (const s of ["废弃秘密", "保密正文"])
+    expect(text.includes(s)).toBe(false);
+  await a.type("id:studioQuestion", "返程");
+  await a.press("预览对话输入");
+  await a.press("确认本机生成");
+  await a.waitFor("已保存");
+  for (const s of ["临海", "已出发", "仅写对话", "黄衣"])
+    expect(a.requests()[1].body!.includes(s)).toBe(false);
+  const next = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await next.waitFor("已保存");
+  await next.press("继续写作");
+  await next.press("工具");
+  await next.press("拆解与写作对话");
+  await next.press("记忆、故事状态与写作资源");
+  expect(next.value("id:context1")).toBe("已出发");
+  expect(next.shows("带入记忆")).toBe(true);
+});

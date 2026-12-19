@@ -1,3 +1,4 @@
+import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
 import { signal, effect } from "nsh";
@@ -41,7 +42,9 @@ export function createStudio(
   const history = () => turns().filter((r) => r.turn?.thread === threadId());
   const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
   const directory = createThreads(session, busy, select, threadId);
+  const context = createContext(session, () => preview.set(null));
   function reset() {
+    context.reset();
     preview.set(null);
     question.set("");
     message.set("");
@@ -123,7 +126,7 @@ export function createStudio(
         message.set("请先输入本轮问题");
         return;
       }
-      text = dialogue(b().runs, threadId(), question());
+      text = context.attach(dialogue(b().runs, threadId(), question()));
     } else {
       const x = plan();
       if (!x.count) {
@@ -179,9 +182,17 @@ export function createStudio(
         };
       else r.study = hash(p.text);
       edit(() => p.owner.runs.unshift(r));
-      preview.set(null);
-      if (p.owner === b() && p.question === question() && p.task === "写作对话")
-        question.set("");
+      if (
+        p.owner === b() &&
+        threadId() === p.thread &&
+        preview()?.text === p.text
+      ) {
+        preview.set(null);
+        if (p.task === "写作对话" && p.question === question()) {
+          context.reset();
+          question.set("");
+        }
+      }
       message.set("结果已加入发起作品历史");
     } catch {
       message.set("未能生成，请检查模型后手动重试");
@@ -203,6 +214,7 @@ export function createStudio(
     });
   }
   return {
+    context,
     directory,
     opened,
     toggle,

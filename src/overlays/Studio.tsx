@@ -1,3 +1,4 @@
+import {Context} from "./Context";
 import { Threads } from "./Threads";
 import type { ApplicationState } from "../state/application";
 import {Field} from "../ui/Field";
@@ -49,6 +50,7 @@ export function Studio(p: { app: ApplicationState }) {
             ))}
           </View>
           <Threads app={p.app}/>
+          <Context app={p.app}/>
           <Field
             testID="studioQuestion"
             placeholder="本轮问题"

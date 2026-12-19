@@ -38,6 +38,7 @@ export const book = (n: number) => ({
   name: "作品 " + n,
   notes: "",
   jot: "",
+  agentContext: {记忆:"",故事状态:"",技能指令:""},
   cards: [] as Card[],
   plans: [] as Plan[],
   runs: [] as import("./writing.ts").Run[],
@@ -169,6 +170,8 @@ export function decode(raw: string | null | undefined): Library {
       (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
+    b.agentContext ??= {记忆:"",故事状态:"",技能指令:""};
+    if([b.agentContext.记忆,b.agentContext.故事状态,b.agentContext.技能指令].some(v=>typeof v!=="string"))throw Error("对话参考异常");
     b.cards ??= [];
     validateCards(b.cards);syncTags(b.cards);
     b.jot ??= "";

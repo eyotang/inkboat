@@ -1,0 +1,67 @@
+import { signal } from "nsh";
+import type { Session } from "./session";
+import type { Card } from "../core/cards";
+export const fields = ["记忆", "故事状态", "技能指令"] as const;
+type Key = (typeof fields)[number];
+export function createContext(
+  { b, edit, ready }: Session,
+  invalidate: () => void,
+) {
+  const open = signal(false),
+    selected = signal<Key[]>([]),
+    resources = signal<Card[]>([]);
+  const cards = () => b().cards.filter((x) => !x.removed && x.content.trim());
+  const value = (k: Key) => b().agentContext[k];
+  function update(k: Key, v: string) {
+    if (!ready()) return;
+    edit(() => {
+      b().agentContext[k] = v;
+    });
+    invalidate();
+  }
+  function toggle(k: Key) {
+    selected.set(
+      selected().includes(k)
+        ? selected().filter((x) => x !== k)
+        : [...selected(), k],
+    );
+    invalidate();
+  }
+  function choose(c: Card) {
+    if (!cards().includes(c)) return;
+    resources.set(
+      resources().includes(c)
+        ? resources().filter((x) => x !== c)
+        : [...resources(), c],
+    );
+    invalidate();
+  }
+  function attach(text: string) {
+    const input: Record<string, unknown> = {};
+    for (const k of selected()) if (value(k).trim()) input[k] = value(k);
+    const refs = cards()
+      .filter((c) => resources().includes(c))
+      .map((c) => ({ 类别: c.kind, 标题: c.title, 内容: c.content }));
+    if (refs.length) input.写作资源 = refs;
+    return Object.keys(input).length
+      ? JSON.stringify({ ...JSON.parse(text), 本轮参考: input })
+      : text;
+  }
+  function reset() {
+    selected.set([]);
+    resources.set([]);
+    open.set(false);
+  }
+  return {
+    open,
+    selected,
+    resources,
+    cards,
+    value,
+    update,
+    toggle,
+    choose,
+    attach,
+    reset,
+  };
+}
