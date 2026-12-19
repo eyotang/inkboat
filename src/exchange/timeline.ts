@@ -10,6 +10,9 @@ export function timelineCards(
 ): Card[] {
   const events: Row[] = (doc.timelineEvents ?? []).slice().sort(order);
   const nodes = new Map<number, number>();
+  const byKey = new Map<string, number>();
+  const changed = () =>
+    Error("时间线连线端点已变化，请保留原 ZIP 并在原版核对关联后重试");
   events.forEach((e, i) => {
     if (
       !Number.isSafeInteger(e.id) ||
@@ -21,6 +24,11 @@ export function timelineCards(
       (e.inkboatRemoved !== undefined && typeof e.inkboatRemoved !== "boolean")
     )
       throw Error("时间线编号或归属异常");
+    const key = e.inkboatEventKey;
+    if (key !== undefined) {
+      if (typeof key !== "string" || !key || byKey.has(key)) throw changed();
+      byKey.set(key, e.id);
+    }
     nodes.set(e.id, offset + i + 1);
   });
   return events.map((e) => {
@@ -33,6 +41,21 @@ export function timelineCards(
         labels.some((s: unknown) => typeof s !== "string"))
     )
       throw Error("时间线连线标签异常");
+    const targets = e.inkboatLinkTargets;
+    const indexes = new Map<number, number>();
+    if (targets !== undefined) {
+      if (
+        !labels ||
+        !Array.isArray(targets) ||
+        targets.length !== related.length
+      )
+        throw changed();
+      targets.forEach((key: unknown, i: number) => {
+        const id = typeof key === "string" ? byKey.get(key) : undefined;
+        if (id === undefined || indexes.has(id)) throw changed();
+        indexes.set(id, i);
+      });
+    }
     return {
       kind: "时间线",
       title: e.title,
@@ -49,7 +72,10 @@ export function timelineCards(
         const to = nodes.get(Number(id));
         if (!to || String(Number(id)) !== String(id))
           throw Error("时间线连线缺少端点");
-        return { to, label: labels?.[i] ?? "关联" };
+        const position = targets === undefined ? i : indexes.get(Number(id));
+        if (position === undefined) throw changed();
+        indexes.delete(Number(id));
+        return { to, label: labels?.[position] ?? "关联" };
       }),
     };
   });
@@ -102,6 +128,8 @@ export function saveEvents(
   }
   if (used.size !== prior.length)
     throw Error("无法定位原时间线，请保留原 ZIP 后重新导入");
+  const byTarget = new Map(rows.map((r) => [String(r.id), r]));
+  const keys = new Set(rows.map((r) => r.inkboatEventKey));
   events.forEach((c, i) => {
     const edges = c.links ?? [],
       row = rows[i];
@@ -112,9 +140,22 @@ export function saveEvents(
     });
     if (ids.length || row.relatedEventIds !== undefined)
       row.relatedEventIds = ids;
-    if (edges.some((l) => l.label !== "关联"))
+    if (edges.some((l) => l.label !== "关联")) {
       row.inkboatLinkLabels = edges.map((l) => l.label);
-    else delete row.inkboatLinkLabels;
+      row.inkboatLinkTargets = ids.map((id) => {
+        const target = byTarget.get(id)!;
+        if (!target.inkboatEventKey) {
+          let key = "event-" + id;
+          while (keys.has(key)) key += "-";
+          keys.add(key);
+          target.inkboatEventKey = key;
+        }
+        return target.inkboatEventKey;
+      });
+    } else {
+      delete row.inkboatLinkLabels;
+      delete row.inkboatLinkTargets;
+    }
   });
   if (
     rows

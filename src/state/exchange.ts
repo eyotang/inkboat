@@ -97,6 +97,9 @@ export function createExchange(
           " 个文件",
       );
     } catch(error) {
+      if(error instanceof Error&&error.message.startsWith("时间线连线")){
+        zipMessage.set("未恢复 · "+error.message+"。原库未改变。");return;
+      }
       if(error instanceof Error&&error.message.startsWith("设定关联章节")){
         zipMessage.set("未恢复 · "+error.message+"。请在原批次核对设定与章节归属，原库未改变。");return;
       }
@@ -209,7 +212,7 @@ export function createExchange(
       zipMessage.set("导出已阻止 · 请先核对旧卡来源。原稿与原 ZIP 已保留。");return;
     }
     const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));
-    const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，请保留此包。如需兼容砚舟，请先恢复废稿角色并整理为单条连线。":"";
+    const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，删除角色会清除关联，重建关系会丢失反向文字，请保留此包。如需兼容砚舟，请先恢复废稿角色并整理为单条连线。":"";
     if (!all && warn && !confirmRoles()){
       mergeRequest.set(-1);
       roleRequest.set(roleKey());
