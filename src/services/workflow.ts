@@ -1,3 +1,4 @@
+import { nativeReply } from "./nativeReply.ts";
 import { generation, completion } from "./compatible.ts";
 import { tasks, type Run, type Task } from "../core/writing.ts";
 export async function runLocal(
@@ -25,11 +26,7 @@ export async function runLocal(
   const data = await response.json();
   const result = call.compatible
     ? completion(data as Parameters<typeof completion>[0])
-    : (data as {
-        response: string;
-        prompt_eval_count?: number;
-        eval_count?: number;
-      });
+    : nativeReply(data);
   if (typeof result.response !== "string" || !result.response.trim())
     throw Error("模型没有返回结果");
   return {

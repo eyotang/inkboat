@@ -4,7 +4,7 @@ const opts = { width: 1100, height: 900, platform: "macos" as const };
 test("TXT 拆解重启后只发送剩余章节，完整汇总仅含报告", async () => {
   const app = await open("./App.tsx", {
     ...opts,
-    network: { [route]: { body: { response: "报告甲" } } },
+    network: { [route]: { body: { done:true,response: "报告甲" } } },
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
@@ -41,7 +41,7 @@ test("TXT 拆解重启后只发送剩余章节，完整汇总仅含报告", asyn
     storage: app.storage(),
     network: {
       [route]: () => ({
-        body: { response: ++i === 1 ? "报告乙" : "全书小结" },
+        body: { done:true,response: ++i === 1 ? "报告乙" : "全书小结" },
       }),
     },
   });
@@ -70,7 +70,7 @@ test("多轮对话主动确认、失败重试、新线程隔离和灵感留存",
     ...opts,
     network: {
       [route]: () =>
-        ++i === 1 ? { error: "offline" } : { body: { response: "答复" + i } },
+        ++i === 1 ? { error: "offline" } : { body: { done:true,response: "答复" + i } },
     },
   });
   await app.waitFor("尚未写入");
@@ -165,7 +165,7 @@ test("对话分组、按回答检索、整组回收、重开恢复与历史隔�
 test("全回收后新对话避开历史标识", async () => {
   const a = await open("./App.tsx", {
     ...opts,
-    network: { [route]: { body: { response: "合成回复" } } },
+    network: { [route]: { body: { done:true,response: "合成回复" } } },
   });
   await a.waitFor("尚未写入");
   await a.press("继续写作");
@@ -206,7 +206,7 @@ test("记忆、故事状态、技能和资源逐轮选择与重开", async () =>
   const a = await open("./App.tsx", {
     ...opts,
     storage: { "library.v1": raw, "library.v1.backup": raw },
-    network: { [route]: { body: { response: "答复" } } },
+    network: { [route]: { body: { done:true,response: "答复" } } },
   });
   await a.waitFor("已保存");
   await a.press("继续写作");
@@ -277,7 +277,7 @@ test("文档选择失败不建书，Markdown 独立建书源文重开", async ()
 test("文件仅本轮带入，不清问题或自动建书", async () => {
   const a = await open("./App.tsx", {
     ...opts,
-    network: { [route]: { body: { response: "合成回复" } } },
+    network: { [route]: { body: { done:true,response: "合成回复" } } },
   });
   await a.waitFor("尚未写入");
   await a.press("继续写作");

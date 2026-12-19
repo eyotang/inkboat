@@ -85,8 +85,8 @@ for (const mode of ["新段", "改写", "重选", "顺序"])
       network: {
         [route]: () =>
           ++n === 1
-            ? { body: '{"response":', parts: [{ body: '"首答"}', delay: 950 }] }
-            : { body: { response: "次答" } },
+            ? { body: '{"done":true,"response":', parts: [{ body: '"首答"}', delay: 950 }] }
+            : { body: { done:true,response: "次答" } },
       },
     });
     await a.waitFor("已保存");
@@ -155,8 +155,8 @@ test("同号跨书等待不改乙书草稿", async () => {
     network: {
       [route]: () =>
         ++n === 1
-          ? { body: '{"response":', parts: [{ body: '"甲迟答"}', delay: 950 }] }
-          : { body: { response: "乙答" } },
+          ? { body: '{"done":true,"response":', parts: [{ body: '"甲迟答"}', delay: 950 }] }
+          : { body: { done:true,response: "乙答" } },
     },
   });
   await a.waitFor("已保存");

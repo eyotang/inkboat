@@ -22,7 +22,7 @@ for (const scenario of ["废稿", "编辑", "切书", "原样"])
       storage: { "library.v1": raw, "library.v1.backup": raw },
       network: {
         "POST http://127.0.0.1:11434/api/generate": {
-          body: { response: "#灯塔 潮声" },
+          body: { done:true,response: "#灯塔 潮声" },
         },
       },
     });

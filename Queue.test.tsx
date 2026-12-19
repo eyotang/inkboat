@@ -5,7 +5,7 @@ const start = "建立逐章队列 · 仅空白纯文本章";
 test("逐章断点重开不重发，逐章采纳，正文变化保护", async () => {
   const app = await open("./App.tsx", {
     ...opts,
-    network: { [route]: { body: { response: "合成结果一" } } },
+    network: { [route]: { body: { done:true,response: "合成结果一" } } },
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
@@ -23,7 +23,7 @@ test("逐章断点重开不重发，逐章采纳，正文变化保护", async ()
   const next = await open("./App.tsx", {
     ...opts,
     storage: app.storage(),
-    network: { [route]: { body: { response: "合成结果二" } } },
+    network: { [route]: { body: { done:true,response: "合成结果二" } } },
   });
   await next.waitFor("已保存");
   await next.press("继续写作");
@@ -63,7 +63,7 @@ test("断流后保留待办，重开手动重试", async () => {
   const next = await open("./App.tsx", {
     ...opts,
     storage: app.storage(),
-    network: { [route]: { body: { response: "重试结果" } } },
+    network: { [route]: { body: { done:true,response: "重试结果" } } },
   });
   await next.waitFor("已保存");
   await next.press("继续写作");

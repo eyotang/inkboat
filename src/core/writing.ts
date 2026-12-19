@@ -48,3 +48,7 @@ export function usage(runs: Run[]) {
     { input: 0, output: 0 },
   );
 }
+
+export class IncompleteReply extends Error {
+  constructor(){super("模型回答未完成或已截断，未加入历史，请重试")}
+}

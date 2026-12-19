@@ -1,3 +1,4 @@
+import { nativeReply } from "./nativeReply.ts";
 import { generation, eventReader } from "./compatible.ts";
 import type { Run } from "../core/writing.ts";
 
@@ -33,9 +34,11 @@ export async function streamLocal(
   const event = eventReader();
   function row(line: string) {
     if (!line.trim()) return;
-    const msg = call.compatible ? event(line) : JSON.parse(line);
+    const msg = call.compatible
+      ? event(line)
+      : nativeReply(JSON.parse(line), true);
     if (msg === undefined) return;
-    if (finished || msg.error || typeof msg.response !== "string")
+    if (finished || typeof msg.response !== "string")
       throw Error("续写数据异常");
     output += msg.response;
     if (output.length > 1000000) throw Error("续写过长");
@@ -43,9 +46,9 @@ export async function streamLocal(
     if (msg.done === true) {
       finished = true;
       inputTokens = Number.isSafeInteger(msg.prompt_eval_count)
-        ? msg.prompt_eval_count
+        ? msg.prompt_eval_count ?? 0
         : 0;
-      outputTokens = Number.isSafeInteger(msg.eval_count) ? msg.eval_count : 0;
+      outputTokens = Number.isSafeInteger(msg.eval_count) ? msg.eval_count ?? 0 : 0;
     }
   }
   try {

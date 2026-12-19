@@ -19,7 +19,7 @@ class Fixture(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 if not done:time.sleep(0.45)
             return
-        self.wfile.write(json.dumps({"response":"合成书\n序幕\n终章" if len(seen)==1 else "结果甲", "eval_count":3,"prompt_eval_count":9}).encode())
+        self.wfile.write(json.dumps({"done":True,"response":"合成书\n序幕\n终章" if len(seen)==1 else "结果甲", "eval_count":3,"prompt_eval_count":9}).encode())
 with HTTPServer(("127.0.0.1",11434),Fixture) as http:
     threading.Thread(target=http.serve_forever,daemon=True).start()
     for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts","archive.ts"):

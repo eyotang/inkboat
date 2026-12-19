@@ -22,7 +22,7 @@ test("榜单解读仅发送确认的公开数据，换页作废，重启保留�
       },
       "POST http://127.0.0.1:11434/api/generate": {
         body: JSON.stringify({
-          response: "样本有限",
+          done:true,response: "样本有限",
           prompt_eval_count: 18,
           eval_count: 5,
         }),

@@ -126,7 +126,7 @@ test("润色只替换第二处，保留版本，可还原原文", async () => {
     platform: "macos",
     network: {
       "POST http://127.0.0.1:11434/api/generate": {
-        body: { response: "暮色" },
+        body: { done:true,response: "暮色" },
       },
     },
   });
@@ -156,7 +156,7 @@ test("流式中断或取消后原文不变、无半条历史", async () => {
     platform: "macos",
     network: {
       "POST http://127.0.0.1:11434/api/generate": {
-        body: '{"response":"残片"}\n',
+        body: '{"response":"残片","done":false}\n',
         open: true,
       },
     },

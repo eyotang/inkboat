@@ -1,3 +1,4 @@
+import { IncompleteReply } from "../core/writing";
 import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
@@ -211,14 +212,18 @@ export function createStudio(
       }
       if (p.owner === b() && threadId() === p.thread)
         message.set("结果已加入发起作品历史");
-    } catch {
+    } catch (error) {
       if (
         p.owner === b() &&
         threadId() === p.thread &&
         preview() === submitted
       ) {
         restore?.();
-        message.set("未能生成，请检查模型后手动重试");
+        message.set(
+          error instanceof IncompleteReply
+            ? error.message
+            : "未能生成，请检查模型后手动重试",
+        );
       }
     } finally {
       inFlight = null;

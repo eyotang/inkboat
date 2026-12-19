@@ -29,7 +29,7 @@ test("四步暂存、重开生成确认、建书、续写重开", async () => {
     storage: a.storage(),
     network: {
       "POST http://127.0.0.1:11434/api/generate": {
-        body: { response: "潮汐\n渡口\n归来" },
+        body: { done:true,response: "潮汐\n渡口\n归来" },
       },
     },
   });
@@ -126,7 +126,7 @@ for (const change of [true, false])
       storage: { "library.v1": raw, "library.v1.backup": raw },
       network: {
         "POST http://127.0.0.1:11434/api/generate": {
-          body: '{"response":',
+          body: '{"done":true,"response":',
           parts: [{ body: '"远方来信"}', delay: 450 }],
         },
       },

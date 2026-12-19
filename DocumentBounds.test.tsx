@@ -45,7 +45,7 @@ for (const mode of ["空格", "注释", "点路径", "普通", "DOCX短", "DOCX�
       ...opts,
       network: {
         "POST http://127.0.0.1:11434/api/generate": {
-          body: { response: "摘录" },
+          body: { done:true,response: "摘录" },
         },
       },
     });
