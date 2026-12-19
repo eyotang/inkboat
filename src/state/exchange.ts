@@ -1,3 +1,4 @@
+import {appendLibrary} from "../core/identity";
 import { combineArchives } from "../exchange/combine";
 import { UnsavedRevision } from "../persistence/repository";
 import { textLibrary } from "../core/desk";
@@ -9,7 +10,7 @@ import {
   archiveScope,
   digest,
 } from "../exchange/archive";
-import { readTransfer, compatible, legacy } from "../exchange/legacy";
+import { readTransfer, singleBook, legacy } from "../exchange/legacy";
 import type { Desktop } from "../persistence/ports";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
@@ -24,12 +25,7 @@ export function createExchange(
     try {
       const imported = readTransfer(buffer());
       edit(() => {
-        data().index = data().books.length;
-        data().books.push(...imported.books);
-        data().trash.push(...imported.trash);
-        data().groupNames = [
-          ...new Set([...data().groupNames, ...(imported.groupNames ?? [])]),
-        ];
+        appendLibrary(data(),imported);
       });
       message.set("已追加作品，未覆盖原稿");
     } catch {
@@ -38,7 +34,7 @@ export function createExchange(
   }
   async function exportBook(txt: boolean) {
     try {
-      const payload = compatible(b());
+      const payload = singleBook(b());
       const raw = txt
         ? [
             payload.book.title,
@@ -149,10 +145,13 @@ export function createExchange(
         replaceAll && !pick.source
           ? decode(JSON.stringify(pick.data))
           : decode(before);
-      next.index = replaceAll ? pick.data.index : next.books.length;
-      next.books = replaceAll
-        ? pick.data.books
-        : next.books.concat(pick.data.books);
+      const incoming=decode(JSON.stringify(pick.data));
+      if (!replaceAll) appendLibrary(next,incoming);
+      else if(pick.source){
+        next.books=[];
+        appendLibrary(next,incoming);
+        next.index=incoming.index;
+      }
       const raw = JSON.stringify(next);
       ready.set(false);
 

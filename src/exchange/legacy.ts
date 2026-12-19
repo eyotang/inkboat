@@ -127,6 +127,11 @@ export function readTransfer(raw: string) {
     },
   };
   b.chapters = [];
+  const extra = input.inkboat;
+  if (extra?.version === 1) {
+    b.cards = extra.cards;
+    b.jot = extra.jot;
+  }
   for (const v of vols)
     for (const item of chapters.filter(
       (x) => String(x.volumeId) === String(v.id),
@@ -155,6 +160,14 @@ export function readTransfer(raw: string) {
         String(input.book.lastChapterId) === String(item.id)
       )
         b.index = b.chapters.length;
+      if (extra?.version === 1) {
+        const records = extra.versions.filter(
+          (r: Row) => String(r.id) === String(item.id),
+        );
+        if (records.length !== 1) throw Error("历史关联异常");
+        c.history = records[0].history;
+        c.formats = records[0].formats;
+      }
       b.chapters.push(c);
     }
   if (b.chapters.length !== chapters.length) throw Error("缺卷");
@@ -238,5 +251,23 @@ export function compatible(b: ReturnType<typeof book>) {
     volumes,
     chapters,
     reference: source?.reference,
+  };
+}
+
+// Keep v1 IDs scoped to the transfer. Extra local metadata follows exported chapter IDs.
+export function singleBook(b: ReturnType<typeof book>) {
+  const result = compatible(b);
+  return {
+    ...result,
+    inkboat: {
+      version: 1,
+      cards: b.cards,
+      jot: b.jot,
+      versions: result.chapters.map((chapter, i) => ({
+        id: chapter.id,
+        history: b.chapters[i].history,
+        formats: b.chapters[i].formats,
+      })),
+    },
   };
 }

@@ -1,3 +1,4 @@
+import {identify} from "./src/core/identity.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -12,6 +13,7 @@ import {
 test("独立作品、章节和设定可回读", () => {
   const data = initial();
   data.books.push(book(2));
+  identify(data);
   data.books[1].chapters.push(chapter(2));
   data.books[1].notes = "人物";
   data.books[1].chapters[1].body = "独立";
@@ -79,6 +81,7 @@ test("跨闰日月历、连续写作与作品筛选", async () => {
   const { initial, book } = await import("./library.ts");
   const data = initial();
   data.books.push(book(2));
+  identify(data);
   data.books[0].chapters[0].days = { "2024-02-29": 4, "2024-03-01": 6 };
   data.books[1].chapters[0].days = { "2024-02-29": 7 };
   const feb = monthGrid(data, new Date(2024, 1, 10), false);

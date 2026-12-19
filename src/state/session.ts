@@ -1,3 +1,4 @@
+import {identify} from "../core/identity";
 import { signal } from "nsh";
 import { initial, chapter, book } from "../core/library";
 import { createRepository, type Conflict } from "../persistence/repository";
@@ -65,6 +66,7 @@ export function createSession(disk: Disk) {
     if (!ready()) return;
     const owner = b();
     const draft = owner.chapters.length ? null : c();
+    const priorCount=data().books.length;
     change();
     if (
       draft &&
@@ -76,6 +78,7 @@ export function createSession(disk: Disk) {
       owner.chapters.push(draft);
       emptyDrafts.delete(owner);
     }
+    if(data().books.length!==priorCount)identify(data());
     data.set({ ...data() });
 
     repo.save(JSON.stringify(data()));

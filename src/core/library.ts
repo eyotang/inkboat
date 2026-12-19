@@ -1,3 +1,4 @@
+import {identify} from "./identity.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
@@ -26,6 +27,7 @@ export const chapter = (n: number) => ({
   history: [] as string[],
 });
 export const book = (n: number) => ({
+  localBookId: 0,
   originalGroup: "",
   groupOverride: null as null | string,
   originalCover: "",
@@ -62,7 +64,8 @@ export const defaults = {
   monthly: 60000,
 };
 export const initial = () => ({
-  books: [book(1)],
+  lastBookId:1,
+  books: [{...book(1),localBookId:1}],
   groupNames:[] as string[],
   trash: [] as { book: ReturnType<typeof book>; position: number }[],
   index: 0,
@@ -219,6 +222,7 @@ export function decode(raw: string | null | undefined): Library {
         throw Error("正文异常");
     }
   }
+  identify(data);
   return data;
 }
 export const count = (text: string) =>
