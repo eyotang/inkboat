@@ -36,7 +36,7 @@ export function Charts(p: { app: ApplicationState }) {
           <Action label={charts[k]} run={() => loadRanks(female(), 1, k)} />
         ))}
         {currentRows().length ? (
-          <Action label={combined()?"汇总 CSV":"本页 CSV"} run={exportRanks} />
+          p.app.charts.canExport?<Action label={combined()?"汇总 CSV":"本页 CSV"} run={exportRanks} />:<Text class="dark:text-white">无文件目录，CSV 导出不可用</Text>
         ) : null}
       </View>
       <Action label="读取当前榜前五页并对比历史" run={collect}/>
@@ -44,7 +44,7 @@ export function Charts(p: { app: ApplicationState }) {
       {preview()?<View class="gap-2">
         <Text class="dark:text-[#faf7ef]">确认后仅向上方填写的本机模型发送以下榜单数据和分析指令，结果存入本书工作流历史。</Text>
         <Text class="dark:text-[#faf7ef]">{preview()}</Text>
-        <Action label="确认本机解读" run={()=>{const brief=preview();if(!brief)return;preview.set("");p.app.assistant.generate("榜单解读",brief)}}/>
+        <Action label="确认本机解读" run={()=>{const brief=p.app.charts.consume();if(!brief)return;p.app.assistant.generate("榜单解读",brief)}}/>
         <Action label="取消解读" run={()=>preview.set("")}/>
       </View>:null}
       <Text class="dark:text-[#faf7ef]">{ranks()}</Text>

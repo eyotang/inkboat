@@ -39,13 +39,19 @@ export async function qimao(
     rows.some(
       (r) =>
         !r.book_id ||
+        !["string", "number"].includes(typeof r.book_id) ||
+        !String(r.book_id).trim() ||
+        [r.category2_name, r.category1_name, r.unit].some(
+          (v) => v != null && typeof v !== "string",
+        ) ||
+        (r.number != null && !["number", "string"].includes(typeof r.number)) ||
         typeof r.title !== "string" ||
         typeof r.author !== "string",
     )
   )
     throw Error();
   return rows.map((r) => ({
-    id: String(r.book_id),
+    id: String(r.book_id).trim(),
     title: r.title,
     author: r.author,
     category: r.category2_name || r.category1_name || "未分类",

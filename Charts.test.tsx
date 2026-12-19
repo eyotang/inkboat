@@ -22,7 +22,8 @@ test("榜单解读仅发送确认的公开数据，换页作废，重启保留�
       },
       "POST http://127.0.0.1:11434/api/generate": {
         body: JSON.stringify({
-          done:true,response: "样本有限",
+          done: true,
+          response: "样本有限",
           prompt_eval_count: 18,
           eval_count: 5,
         }),
@@ -104,6 +105,9 @@ for (const fail of [false, true])
         width: 1100,
         height: 900,
         network: {
+          "POST http://127.0.0.1:11434/api/generate": {
+            body: { done: true, response: "仅限样本" },
+          },
           "GET https://www.qimao.com/*": () => {
             i++;
             if (fail && i === 3) return { error: "offline" };
@@ -128,6 +132,8 @@ for (const fail of [false, true])
       await app.waitFor("尚未写入");
       await app.press("继续写作");
       await app.press("工具");
+      await app.type("id:localModel", "fixture");
+      await app.type("id:modelDraft", "私密草稿");
       await app.press("读取当前榜前五页并对比历史");
       if (fail) {
         await app.waitFor(
@@ -137,9 +143,19 @@ for (const fail of [false, true])
         expect(app.requests().length).toBe(3);
       } else {
         await app.waitFor("预览汇总解读数据");
+        await app.waitFor("无文件目录，CSV 导出不可用");
         await app.press("预览汇总解读数据");
         expect(app.requests().length).toBe(5);
         expect(app.shows("确认本机解读")).toBe(true);
+        await app.press("确认本机解读");
+        await app.waitFor("仅限样本");
+        const prompt = JSON.parse(app.requests()[5].body!).prompt;
+        console.log("确认请求", prompt);
+        expect(prompt.includes("仅根据本次样本")).toBe(true);
+        expect(prompt.includes("私密草稿") || prompt.includes("甲")).toBe(
+          false,
+        );
+        await app.press("预览汇总解读数据");
         await app.press("读取女频");
         expect(app.shows("确认本机解读")).toBe(false);
       }

@@ -1,5 +1,6 @@
 import {
-  readHistory,
+  recoverHistory,
+  validateRows,
   combine,
   record,
   dayKey,
@@ -27,7 +28,16 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
   const preview = signal("");
   const currentRows = signal<RankingRow[]>([]);
   async function exportRanks() {
-    if (!dataDir || !currentRows().length) return;
+    if (!dataDir) {
+      ranks.set("当前环境无文件目录，CSV 导出不可用");
+      return;
+    }
+    try {
+      validateRows(currentRows());
+    } catch {
+      rejectSample();
+      return;
+    }
     const path =
       dataDir +
       "/qimao-" +
@@ -46,6 +56,25 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     } catch {
       ranks.set(ranks() + "\n导出失败");
     }
+  }
+  function rejectSample() {
+    preview.set("");
+    currentRows.set([]);
+    ranks.set("榜单数据异常，请重新读取");
+  }
+  function brief() {
+    try {
+      validateRows(currentRows());
+      return rankBrief(rankTitle(), currentRows(), combined());
+    } catch {
+      rejectSample();
+      return "";
+    }
+  }
+  function consume() {
+    const pending = preview();
+    preview.set("");
+    return pending && pending === brief() ? pending : "";
   }
   let requestId = 0;
   async function collect() {
@@ -70,23 +99,31 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
       if (day !== dayKey(new Date())) throw Error();
       const rows = combine(pages);
       let history: Sample[] = [];
+      let skipped = 0;
       if (dataDir) {
         const existing = (await disk.rankFiles()).some(
           (file) => dataDir + "/" + file.name === path,
         );
-        if (existing) history = readHistory(await disk.readText(path));
+        if (existing) {
+          const recovered = recoverHistory(await disk.readText(path));
+          skipped = recovered.skipped;
+          history = recovered.rows;
+        }
       }
       if (id !== requestId) return;
       const result = record(history, { day, rows });
+      validateRows(rows);
       currentRows.set(rows);
       ranks.set(
-        result.summary +
+        (skipped ? "已跳过 " + skipped + " 份无效旧样本\n" : "") +
+          result.summary +
           "\n" +
           summarize(rows, result.prior?.rows ?? [], true) +
           (dataDir ? "" : "\n当前环境不保存跨日样本"),
       );
       if (dataDir)
         try {
+          validateRows(rows);
           await atomic(path, JSON.stringify(result.samples));
         } catch {
           if (id === requestId) ranks.set(ranks() + "\n本次汇总未缓存");
@@ -123,9 +160,11 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
       if (dataDir)
         try {
           const rows = JSON.parse(await disk.readText(path));
-          if (Array.isArray(rows) && rows.every((r) => r?.id)) previous = rows;
+          validateRows(rows);
+          previous = rows;
         } catch {}
       if (id !== requestId) return;
+      validateRows(result);
       currentRows.set(result);
       ranks.set(summarize(result, previous));
       if (dataDir)
@@ -149,12 +188,9 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     chart,
     currentRows,
     preview,
-    prepare: () =>
-      preview.set(
-        currentRows().length
-          ? rankBrief(rankTitle(), currentRows(), combined())
-          : "",
-      ),
+    canExport: !!dataDir,
+    consume,
+    prepare: () => preview.set(brief()),
     exportRanks,
     loadRanks,
   };

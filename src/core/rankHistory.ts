@@ -7,6 +7,38 @@ export function dayKey(d: Date) {
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 }
+export function validateRows(rows: RankingRow[]) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 500)
+    throw Error("榜单行数异常");
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (
+      !row ||
+      [row.id, row.title, row.author, row.category, row.value].some(
+        (v) => typeof v !== "string",
+      ) ||
+      !row.id.trim() ||
+      row.id !== row.id.trim() ||
+      !row.title.trim() ||
+      !row.category.trim() ||
+      ids.has(row.id)
+    )
+      throw Error("榜单行异常");
+    ids.add(row.id);
+  }
+}
+export function recoverHistory(raw: string) {
+  const entries = JSON.parse(raw);
+  if (!Array.isArray(entries)) throw Error();
+  const rows: Sample[] = [];
+  for (const item of entries) {
+    try {
+      const sample = readHistory(JSON.stringify([item]))[0];
+      if (!rows.some((x) => x.day === sample.day)) rows.push(sample);
+    } catch {}
+  }
+  return { rows, skipped: entries.length - rows.length };
+}
 export function readHistory(raw: string): Sample[] {
   const value = JSON.parse(raw);
   if (!Array.isArray(value) || value.length > 14) throw Error();
@@ -22,19 +54,7 @@ export function readHistory(raw: string): Sample[] {
     )
       throw Error();
     days.add(sample.day);
-    const ids = new Set<string>();
-    for (const row of sample.rows) {
-      if (
-        !row ||
-        !row.id ||
-        ids.has(row.id) ||
-        [row.id, row.title, row.author, row.category, row.value].some(
-          (v) => typeof v !== "string",
-        )
-      )
-        throw Error();
-      ids.add(row.id);
-    }
+    validateRows(sample.rows);
   }
   return value;
 }
@@ -46,6 +66,7 @@ export function combine(pages: RankingRow[][]) {
     pages.some((page) => !page.length || page.length > 100)
   )
     throw Error();
+  for (const page of pages) validateRows(page);
   for (const page of pages)
     for (const row of page)
       if (!ids.has(row.id)) {
@@ -55,6 +76,7 @@ export function combine(pages: RankingRow[][]) {
   return rows;
 }
 export function record(history: Sample[], today: Sample) {
+  validateRows(today.rows);
   const samples = [today, ...history.filter((x) => x.day !== today.day)]
     .sort((a, b) => b.day.localeCompare(a.day))
     .slice(0, 14);
