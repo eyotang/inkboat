@@ -1,27 +1,107 @@
-export const chapter = (n:number) => ({title:'第'+n+'章',body:'',history:[] as string[]})
-export const book = (n:number) => ({name:'作品 '+n,notes:'',chapters:[chapter(1)],index:0})
-export const initial = () => ({books:[book(1)],index:0})
-export type Library = ReturnType<typeof initial>
-export function decode(raw:string|null|undefined): Library {
-  if (raw == null) return initial()
-  const data: Library = JSON.parse(raw)
-  if (!Array.isArray(data.books) || !data.books[data.index]) throw Error('作品索引异常')
+export const chapter = (n: number) => ({
+  volume: "第一卷",
+  days: {} as Record<string, number>,
+  saved: 0,
+  title: "第" + n + "章",
+  body: "",
+  history: [] as string[],
+});
+export const book = (n: number) => ({
+  name: "作品 " + n,
+  notes: "",
+  chapters: [chapter(1)],
+  index: 0,
+});
+export const initial = () => ({ books: [book(1)], index: 0 });
+export type Library = ReturnType<typeof initial>;
+export function decode(raw: string | null | undefined): Library {
+  if (raw == null) return initial();
+  const data: Library = JSON.parse(raw);
+  if (
+    !Array.isArray(data.books) ||
+    !Number.isInteger(data.index) ||
+    !data.books[data.index]
+  )
+    throw Error("作品索引异常");
   for (const b of data.books) {
-    if (typeof b.name !== 'string' || typeof b.notes !== 'string' ||
-        !Array.isArray(b.chapters) || !b.chapters[b.index]) throw Error('章节索引异常')
+    if (
+      typeof b.name !== "string" ||
+      typeof b.notes !== "string" ||
+      !Array.isArray(b.chapters) ||
+      !Number.isInteger(b.index) ||
+      !b.chapters[b.index]
+    )
+      throw Error("章节索引异常");
     for (const c of b.chapters) {
-      if (typeof c.title !== 'string' || typeof c.body !== 'string' ||
-          !Array.isArray(c.history) || c.history.some(x=>typeof x !== 'string')) throw Error('正文异常')
+      c.volume ??= "第一卷";
+      c.days ??= {};
+      c.saved ??= 0;
+      if (
+        typeof c.volume !== "string" ||
+        !Number.isFinite(c.saved) ||
+        typeof c.days !== "object" ||
+        Array.isArray(c.days) ||
+        Object.values(c.days).some((n) => !Number.isSafeInteger(n) || n < 0)
+      )
+        throw Error("统计或卷异常");
+      if (
+        typeof c.title !== "string" ||
+        typeof c.body !== "string" ||
+        !Array.isArray(c.history) ||
+        c.history.some((x) => typeof x !== "string")
+      )
+        throw Error("正文异常");
     }
   }
-  return data
+  return data;
 }
-export const count = (text:string) => Array.from(text.replace(/\s/g,'')).length
-export function snapshot(c:ReturnType<typeof chapter>) {
-  if (c.history[0] !== c.body) c.history = [c.body,...c.history].slice(0,10)
+export const count = (text: string) =>
+  Array.from(text.replace(/\s/g, "")).length;
+export function snapshot(c: ReturnType<typeof chapter>) {
+  if (c.history[0] !== c.body)
+    c.history = [c.body, ...c.history].slice(0, Math.max(10, c.history.length));
 }
-export function replace(c:ReturnType<typeof chapter>, find:string, value:string) {
-  if (!find || !c.body.includes(find)) return
-  snapshot(c)
-  c.body = c.body.split(find).join(value)
+export function replace(
+  c: ReturnType<typeof chapter>,
+  find: string,
+  value: string,
+) {
+  if (!find || !c.body.includes(find)) return;
+  snapshot(c);
+  c.body = c.body.split(find).join(value);
+}
+
+export function write(
+  c: ReturnType<typeof chapter>,
+  text: string,
+  now = new Date(),
+) {
+  if (c.body === text) return;
+  if (c.body && (!c.saved || now.getTime() - c.saved >= 60000)) {
+    snapshot(c);
+    c.saved = now.getTime();
+  }
+  const day = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  c.days ??= {};
+  c.days[day] = (c.days[day] ?? 0) + Math.max(0, count(text) - count(c.body));
+  c.body = text;
+}
+export function move(b: ReturnType<typeof book>, delta: number, whole = false) {
+  const current = b.chapters[b.index];
+  const rows = whole
+    ? [...new Set(b.chapters.map((c) => c.volume))]
+    : b.chapters.map((_, i) => String(i));
+  const i = whole ? rows.indexOf(current.volume) : b.index;
+  const j = i + delta;
+  if (j < 0 || j >= rows.length) return;
+  [rows[i], rows[j]] = [rows[j], rows[i]];
+  if (whole)
+    b.chapters.sort((a, b) => rows.indexOf(a.volume) - rows.indexOf(b.volume));
+  else if (b.chapters[j].volume === current.volume)
+    b.chapters = rows.map((n) => b.chapters[Number(n)]);
+  b.index = b.chapters.indexOf(current);
 }

@@ -1,2 +1,9 @@
 .tools/
 .nsh/
+
+*.sqlite*
+*.db*
+*.txt
+*.json
+!nsh.json
+!tsconfig.json

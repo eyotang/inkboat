@@ -1,1 +1,9 @@
-{"name":"砚舟 InkBoat","id":"local.easywriting.nsh"}
+{
+  "name": "砚舟 InkBoat",
+  "capabilities": {
+    "audio": true,
+    "windows": true,
+    "fs": { "read": ["${dataDir}"], "write": ["${dataDir}"] }
+  },
+  "id": "local.easywriting.nsh"
+}
