@@ -1,3 +1,4 @@
+import {Palette} from "../overlays/Palette";
 import {Recovery} from "../overlays/Recovery";
 import type { ApplicationState } from "../state/application";
 import { View, Text, windowSize, cleanup, keymap } from "nsh";
@@ -23,6 +24,7 @@ function Unlocked(p: { app: ApplicationState }) {
   cleanup(keymap.bind({
     "mod+/":()=>p.app.cards.shortcut(false),
     "alt+/":()=>p.app.cards.shortcut(false),
+    "mod+k":p.app.palette.toggle,
     "mod+l":()=>p.app.cards.shortcut(false),
     "mod+shift+l":()=>p.app.cards.shortcut(true),
     "mod+s": () => {
@@ -103,6 +105,7 @@ function Unlocked(p: { app: ApplicationState }) {
           {status()}
         </Text>
       ) : null}
+      {p.app.palette.visible()?<Palette app={p.app}/>:null}
     </View>
   );
 }

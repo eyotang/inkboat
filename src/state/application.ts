@@ -1,3 +1,4 @@
+import {createPalette} from "./palette";
 import { createModels } from "./models";
 import { createIncremental } from "./incremental";
 import { createCover } from "./cover";
@@ -38,6 +39,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    palette:createPalette(session),
     models: createModels(disk, services.models, assistant),
     cover: createCover(session, services.cover),
     closing,
