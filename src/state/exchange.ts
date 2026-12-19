@@ -27,6 +27,9 @@ export function createExchange(
         data().index = data().books.length;
         data().books.push(...imported.books);
         data().trash.push(...imported.trash);
+        data().groupNames = [
+          ...new Set([...data().groupNames, ...(imported.groupNames ?? [])]),
+        ];
       });
       message.set("已追加作品，未覆盖原稿");
     } catch {

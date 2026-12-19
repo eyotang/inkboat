@@ -28,6 +28,8 @@ export function Manage(p: { app: ApplicationState }) {
             if (m.group().trim()) m.changeGroup(m.group());
           }}
         />
+        <Action label="创建空分组" run={()=>m.manage(false)}/>
+        {m.filter()?<Action label={"改名 · "+m.filter()} run={()=>m.manage(true)}/>:null}
         <Action label="移出分组" run={() => m.changeGroup("")} />
         <Action label="选择封面" run={m.chooseCover} />
         <Action label="移除封面" run={m.clearCover} />

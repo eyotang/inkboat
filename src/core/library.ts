@@ -63,6 +63,7 @@ export const defaults = {
 };
 export const initial = () => ({
   books: [book(1)],
+  groupNames:[] as string[],
   trash: [] as { book: ReturnType<typeof book>; position: number }[],
   index: 0,
   preferences: { ...defaults },
@@ -77,6 +78,8 @@ export function decode(raw: string | null | undefined): Library {
     !data.books[data.index]
   )
     throw Error("作品索引异常");
+  data.groupNames??=[]
+  if(!Array.isArray(data.groupNames)||data.groupNames.some(g=>typeof g!=="string"||!g.trim())||new Set(data.groupNames).size!==data.groupNames.length)throw Error("分组目录异常")
   data.preferences ??= { ...defaults };
   const prefs = data.preferences;
   prefs.fontSize ??= defaults.fontSize;

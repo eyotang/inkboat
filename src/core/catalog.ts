@@ -37,3 +37,26 @@ export function previewCover(b: Book) {
     : "";
 }
 export const groupName = (b: Book) => b.groupOverride ?? b.originalGroup;
+export function groupNames(data: Library) {
+  return [
+    ...new Set(
+      [
+        ...data.groupNames,
+        ...data.books.map(groupName),
+        ...data.trash.map((x) => groupName(x.book)),
+      ].filter(Boolean),
+    ),
+  ];
+}
+export function manageGroup(data: Library, old: string, value: string) {
+  const title = value.trim();
+  const all = groupNames(data);
+  if (!title || all.includes(title) || (old && !all.includes(old)))
+    return false;
+  if (old) {
+    for (const b of [...data.books, ...data.trash.map((x) => x.book)])
+      if (groupName(b) === old) b.groupOverride = title;
+    data.groupNames = all.map((g) => (g === old ? title : g));
+  } else data.groupNames = [...all, title];
+  return true;
+}

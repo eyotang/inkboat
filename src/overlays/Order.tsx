@@ -13,7 +13,7 @@ export function Order(p: { app: ApplicationState }) {
       {expanded() ? (
         <View class="gap-2">
           <Text class="dark:text-[#faf7ef]">
-            将卷名拖到目标卷，或在同卷内拖动章节到目标位置
+            拖卷名排序。同卷拖章节排序，拖到其他卷名可移至该卷末尾。
           </Text>
           <Text class="dark:text-[#faf7ef]">{message()}</Text>
           {volumes().map((v, i) => (

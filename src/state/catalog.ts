@@ -1,5 +1,12 @@
 import { signal } from "nsh";
-import { bringBack, recycle, localCover, groupName } from "../core/catalog";
+import {
+  bringBack,
+  recycle,
+  localCover,
+  groupName,
+  groupNames,
+  manageGroup,
+} from "../core/catalog";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
 export function createCatalog(
@@ -20,6 +27,7 @@ export function createCatalog(
   }
   function changeGroup(value: string) {
     edit(() => {
+      data().groupNames = groupNames(data());
       b().groupOverride = value.trim();
     });
     filter.set("");
@@ -67,9 +75,21 @@ export function createCatalog(
       picking = false;
     }
   }
-  const groups = () => [
-    ...new Set(data().books.map(groupName).filter(Boolean)),
-  ];
+  const groups = () => groupNames(data());
+  function manage(rename: boolean) {
+    if (rename && !filter()) return;
+    if (!group().trim() || groups().includes(group().trim())) {
+      message.set("请输入未使用的组名");
+      return;
+    }
+    edit(() => {
+      if (manageGroup(data(), rename ? filter() : "", group())) {
+        filter.set(group().trim());
+        group.set("");
+        message.set(rename ? "分组已改名" : "已创建空分组");
+      }
+    });
+  }
   return {
     open,
     filter,
@@ -82,6 +102,7 @@ export function createCatalog(
     restore,
     chooseCover,
     groups,
+    manage,
     clearCover: () => {
       edit(() => {
         b().coverOverride = "";

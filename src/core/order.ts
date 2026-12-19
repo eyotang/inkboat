@@ -26,3 +26,25 @@ export function reorder(
   owner.index = current ? owner.chapters.indexOf(current) : 0;
   return true;
 }
+
+export function toVolume(owner: Book, from: number, to: number) {
+  const volumes = volumeOrder(owner);
+  if (
+    !Number.isSafeInteger(from) ||
+    !Number.isSafeInteger(to) ||
+    !owner.chapters[from] ||
+    volumes[to] === undefined
+  )
+    return false;
+  const c = owner.chapters[from],
+    current = owner.chapters[owner.index];
+  if (c.volume === volumes[to]) return false;
+  owner.volumeNames = volumes;
+  owner.chapters.splice(from, 1);
+  c.volume = volumes[to];
+  owner.chapters.push(c);
+  const order = new Map(volumes.map((v, i) => [v, i]));
+  owner.chapters.sort((a, b) => order.get(a.volume)! - order.get(b.volume)!);
+  owner.index = owner.chapters.indexOf(current);
+  return true;
+}
