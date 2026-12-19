@@ -13,6 +13,7 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  scale(scale:number|"system"):void;
   scheme(theme: "system" | "light" | "dark"): void;
   window(): { mode(): Mode; set(mode: Mode): void };
   pick(): Promise<

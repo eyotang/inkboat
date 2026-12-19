@@ -9,6 +9,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
+  bookmark:-1,
   step:null as Step|null,
   volume: "第一卷",
   formatted: null as Format,
@@ -44,6 +45,7 @@ export const defaults = {
   spaces: false,
   hiddenMenus: 0,
   quickPolish: false,
+  scale:0,grid:false,pulse:false,paper:"",
   terms: "",
   minutes: 10,
   copies: 12,
@@ -80,6 +82,11 @@ export function decode(raw: string | null | undefined): Library {
   prefs.spaces ??= false;
   prefs.hiddenMenus ??= 0;
   prefs.quickPolish ??= false;
+  prefs.scale??=0
+  prefs.grid??=false
+  prefs.pulse??=false
+  prefs.paper??=""
+  if(![0,0.9,1,1.1].includes(prefs.scale)||typeof prefs.grid!=="boolean"||typeof prefs.pulse!=="boolean"||typeof prefs.paper!=="string"||(prefs.paper&&(prefs.paper.length>2796240||!/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(prefs.paper))))throw Error("纸张设置异常")
   if (!Number.isInteger(prefs.hiddenMenus) || prefs.hiddenMenus<0 || prefs.hiddenMenus>7 || typeof prefs.quickPolish!=="boolean") throw Error("菜单设置异常");
   if (
     !["system", "light", "dark"].includes(prefs.theme) ||
@@ -157,6 +164,8 @@ export function decode(raw: string | null | undefined): Library {
       throw Error("工作流记录异常");
     validateSteps(b);
     for (const c of b.chapters) {
+      c.bookmark??=-1;
+      if(!Number.isSafeInteger(c.bookmark)||c.bookmark< -1)throw Error("位置异常")
       c.volume ??= "第一卷";
       c.days ??= {};
       c.aiDays ??= {};

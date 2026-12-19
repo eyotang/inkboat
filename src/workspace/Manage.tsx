@@ -5,9 +5,12 @@ import { Action } from "../ui/Action";
 import { groupName } from "../core/catalog";
 export function Manage(p: { app: ApplicationState }) {
   const { data, b } = p.app.session;
+  const overview=p.app.backups.overview;
   const m = p.app.catalog;
   return (
     <View class="gap-2">
+      <Text class="dark:text-[#faf7ef]">书架概览 · {data().books.length} 部 · 今日 {overview().today} 字 · 连续 {overview().streak} 天</Text>
+      <Text class="dark:text-[#faf7ef]">近七天 · 模型 {overview().ai} 字 · 其他 {overview().other} 字 · 回收站 {data().trash.length} 部</Text>
       <Text class="dark:text-[#faf7ef]">
         当前作品分组 · {groupName(b()) || "未分组"}
       </Text>

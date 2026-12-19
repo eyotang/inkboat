@@ -1,3 +1,4 @@
+import {createPaper} from "./paper";
 import {createQueue} from "./queue";
 import { createAppearance } from "./appearance";
 import { createSuggestion } from "./suggestion";
@@ -24,6 +25,7 @@ export function createApplication(disk: Desktop, services: Services) {
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    paper:createPaper(session,disk),
     order: createOrder(session),
     catalog: createCatalog(session, disk),
     navigation,

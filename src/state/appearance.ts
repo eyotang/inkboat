@@ -11,10 +11,15 @@ export function createAppearance(
   const message = signal("");
   const win = desktop.window();
   let previous: ReturnType<typeof win.mode> | undefined;
-  let tone = -1;
+  let tone = -1,
+    scale = -1;
   let theme: string | undefined;
   effect(() => {
     if (!ready()) return;
+    if (scale !== prefs().scale) {
+      scale = prefs().scale;
+      desktop.scale(scale || "system");
+    }
     if (theme !== prefs().theme) {
       desktop.scheme(prefs().theme);
       theme = prefs().theme;

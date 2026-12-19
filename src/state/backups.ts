@@ -144,6 +144,7 @@ export function createBackups(
     shift,
     backupStatus,
     prefs,
+    overview:()=>activity(data(),false,today()),
     progress,
     copiesInput,
     dailyInput,

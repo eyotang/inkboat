@@ -1,3 +1,4 @@
+import {Paper,Pulse} from "./Paper";
 import {Suggestion} from "../overlays/Suggestion";
 import {Cards} from "../overlays/Cards";
 import {ModelTools} from "../overlays/ModelTools";
@@ -166,6 +167,9 @@ export function Editor(p: { app: ApplicationState }) {
       </View>
       {p.app.desk.prefs().quickPolish && p.app.assistant.selection.selected() && section()!=="模型草稿"?<Action label="润色选区 · 先预览" run={()=>{if(p.app.assistant.selection.selected())p.app.cards.shortcut(false)}}/>:null}
       {p.app.suggestion.valid()&&!section()?<Suggestion app={p.app}/>:null}
+      {c().bookmark>=0?<Action label="回到本章标记" run={()=>{const at=Math.min(c().bookmark,c().body.length);draft?.focus();draft?.setSelection(at,at)}}/>:null}
+      <View class="flex-1 overflow-hidden">
+      <Paper app={p.app}/>
       <Input
         class="flex-1"
         style={{
@@ -176,13 +180,16 @@ export function Editor(p: { app: ApplicationState }) {
         multiline
         testID="draft"
         ref={(ref)=>{draft=ref}}
-        onSelectionChange={p.app.assistant.selection.mark}
+        onSelectionChange={(e)=>{p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
+        onCaretMove={(e)=>p.app.paper.pulse(e.bounds.origin.x,e.bounds.origin.y,e.bounds.size.height)}
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>
           p.app.manuscript.input(e.value)
         }
       />
+      <Pulse app={p.app}/>
+      </View>
     </View>
   );
 }

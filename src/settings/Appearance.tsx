@@ -2,6 +2,7 @@ import type { ApplicationState } from "../state/application";
 import { Text, View } from "nsh";
 import { Action } from "../ui/Action";
 export function Appearance(p: { app: ApplicationState }) {
+  const paper=p.app.paper
   const a = p.app.appearance;
   const prefs = p.app.desk.prefs;
   const themes = { system: "跟随系统", dark: "深色", light: "浅色" };
@@ -14,6 +15,18 @@ export function Appearance(p: { app: ApplicationState }) {
         <Action label="深色" run={() => a.theme("dark")} />
         <Action label="浅色" run={() => a.theme("light")} />
       </View>
+      <Text class="dark:text-[#faf7ef]">界面字号 · {prefs().scale?Math.round(prefs().scale*100)+"%":"系统"}</Text>
+      <View class="flex-row flex-wrap gap-2">
+        {[0,0.9,1,1.1].map(v=><Action label={v?"界面 "+Math.round(v*100)+"%":"系统字号"} run={()=>paper.scale(v)}/>)}
+      </View>
+      <View class="flex-row flex-wrap gap-2">
+        <Action label={prefs().grid?"关闭网格线":"开启网格线"} run={()=>paper.toggle("grid")}/>
+        <Action label={prefs().pulse?"关闭光标提示":"开启光标提示"} run={()=>paper.toggle("pulse")}/>
+        <Action label="选择背景图片" run={paper.choose}/>
+        {prefs().paper?<Action label="移除背景" run={paper.clear}/>:null}
+        <Action label="记住本章位置" run={paper.bookmark}/>
+      </View>
+      <Text class="dark:text-[#faf7ef]">{paper.message()}</Text>
       <Text class="dark:text-[#faf7ef]">打字音 · {tones[prefs().tone]}</Text>
       <View class="flex-row flex-wrap gap-3">
         {tones.map((tone, i) => (
