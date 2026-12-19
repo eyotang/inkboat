@@ -22,8 +22,26 @@ export function createPlans(
     message = signal(""),
     busy = signal(false),
     preview = signal("");
+  const pending = signal<Plan | null>(null);
+  const deleting = () => b().plans.find((row) => row === pending());
+  function remove() {
+    const row = deleting();
+    if (!row || busy() || !ready()) return;
+    if (row === active()) {
+      selected.set(null);
+      preview.set("");
+      message.set("");
+    }
+    pending.set(null);
+    edit(() => {
+      const rows = b().plans;
+      const index = rows.indexOf(row);
+      if (index >= 0) rows.splice(index, 1);
+    });
+  }
   const active = () => b().plans.find((x) => x === selected());
   function select(row: Plan) {
+    pending.set(null);
     selected.set(row);
     preview.set("");
     message.set("");
@@ -37,6 +55,7 @@ export function createPlans(
   function update(key: Exclude<keyof Plan, "created" | "step">, value: string) {
     const row = active();
     if (!row || row.created) return;
+    pending.set(null);
     edit(() => {
       row[key] = value;
     });
@@ -102,6 +121,7 @@ export function createPlans(
       input !== planInput(row)
     )
       return;
+    pending.set(null);
     const version = JSON.stringify(row);
     busy.set(true);
     message.set("本机生成中");
@@ -158,6 +178,7 @@ export function createPlans(
       input !== detailInput(row)
     )
       return;
+    pending.set(null);
     const version = JSON.stringify(row);
     busy.set(true);
     preview.set("");
@@ -186,6 +207,9 @@ export function createPlans(
     }
   }
   return {
+    pending,
+    deleting,
+    remove,
     previewDetails,
     confirm: () => {
       const row = active();

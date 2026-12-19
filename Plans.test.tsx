@@ -29,7 +29,7 @@ test("四步暂存、重开生成确认、建书、续写重开", async () => {
     storage: a.storage(),
     network: {
       "POST http://127.0.0.1:11434/api/generate": {
-        body: { done:true,response: "潮汐\n渡口\n归来" },
+        body: { done: true, response: "潮汐\n渡口\n归来" },
       },
     },
   });
@@ -44,22 +44,27 @@ test("四步暂存、重开生成确认、建书、续写重开", async () => {
   await a.waitFor("已填入，可修改");
   expect(a.requests()[0].body!.includes("奇幻")).toBe(true);
   await a.press("下一步");
-  await a.type("id:plan-settings", "合成设定");
-  await a.press("预览后台细纲输入");
+  await a.press("预览本步生成输入");
   expect(a.requests().length).toBe(1);
   await a.press("确认发送到本机模型");
+  await a.waitFor("已填入，可修改");
+  expect(a.value("id:plan-settings")).toBe("潮汐\n渡口\n归来");
+  await a.type("id:plan-settings", "合成设定");
+  await a.press("预览后台细纲输入");
+  expect(a.requests().length).toBe(2);
+  await a.press("确认发送到本机模型");
   await a.waitFor("细纲已填入，可修改");
-  expect(a.requests()[1].body!.includes("合成设定")).toBe(true);
+  expect(a.requests()[2].body!.includes("合成设定")).toBe(true);
   await a.press("按方案建书并编辑");
   await a.type("id:draft", "松涛");
   await a.waitFor("已保存");
   const rows = JSON.parse(a.storage()["library.v1"]).books;
   expect(rows[0].plans[0].created).toBe(true);
-  expect(rows[0].runs.length).toBe(2);
+  expect(rows[0].runs.length).toBe(3);
   expect(rows[0].runs[1].applied).toBe(true);
   expect(rows[1].runs.length).toBe(0);
   expect(rows[1].cards[0].content).toBe("潮汐\n渡口\n归来");
-  expect(rows[1].notes).toBe("合成设定");
+  expect(rows[1].notes).toBe("潮汐\n渡口\n归来合成设定");
   expect(rows[1].chapters[1].title).toBe("归来");
   const next = await open("./App.tsx", { ...opts, storage: a.storage() });
   await next.waitFor("已保存");
@@ -147,3 +152,62 @@ for (const change of [true, false])
     expect(owner.plans[0].details).toBe(change ? "手填稿" : "远方来信");
     expect(owner.runs.length).toBe(change ? 0 : 1);
   });
+test("同名工作流取消删除、确认、重开保留成书和其他方案", async () => {
+  const plan = {
+    direction: "海",
+    idea: "归航",
+    step: 3,
+    platform: "甲",
+    reader: "乙",
+    genre: "丙",
+    model: "",
+    outline: "港\n章",
+    settings: "岸",
+    created: true,
+  };
+  const raw = JSON.stringify({
+    index: 0,
+    books: [
+      {
+        name: "原书",
+        index: 0,
+        notes: "",
+        chapters: [{ body: "甲", title: "序", history: [] }],
+        plans: [plan, { ...plan, created: false, direction: "陆" }],
+      },
+      {
+        name: "港",
+        index: 0,
+        notes: "",
+        chapters: [{ body: "成书正文", title: "章", history: [] }],
+      },
+    ],
+  });
+  const a = await open("./App.tsx", {
+    ...opts,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("继续写作");
+  await a.press("工具");
+  await a.press("四步工作流建书");
+  await a.press("删除方案 1");
+  await a.press("保留方案");
+  expect(a.shows("复制已建书方案 1 · 归航")).toBe(true);
+  await a.press("删除方案 1");
+  await a.press("确认删除方案");
+  await a.waitFor("已保存");
+  const b = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await b.waitFor("已保存");
+  await b.press("继续写作");
+  await b.press("工具");
+  await b.press("四步工作流建书");
+  await b.press("续跑 1 · 归航");
+  await b.press("上一步");
+  await b.press("上一步");
+  await b.press("上一步");
+  expect(b.value("id:plan-direction")).toBe("陆");
+  expect(JSON.parse(a.storage()["library.v1"]).books[1].chapters[0].body).toBe(
+    "成书正文",
+  );
+});

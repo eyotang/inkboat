@@ -34,16 +34,35 @@ export function Plans(p: { app: ApplicationState }) {
         <View class="gap-2">
           <Action label="新建工作流草稿" run={m.start} />
           {p.app.session.b().plans.map((row, i) => (
-            <Action
-              label={
-                (row.created ? "复制已建书方案" : "续跑") +
-                " " +
-                (i + 1) +
-                " · " +
-                row.idea.slice(0, 20)
-              }
-              run={() => (row.created ? m.fork(row) : m.select(row))}
-            />
+            <View class="gap-1">
+              <Action
+                label={
+                  (row.created ? "复制已建书方案" : "续跑") +
+                  " " +
+                  (i + 1) +
+                  " · " +
+                  row.idea.slice(0, 20)
+                }
+                run={() => (row.created ? m.fork(row) : m.select(row))}
+              />
+              {!m.busy() ? (
+                m.deleting() === row ? (
+                  <View class="gap-1">
+                    <Text class="dark:text-white">
+                      删除方案 {i + 1}「{row.idea}
+                      」后不可恢复，已建作品不会被删除。
+                    </Text>
+                    <Action label="确认删除方案" run={m.remove} />
+                    <Action label="保留方案" run={() => m.pending.set(null)} />
+                  </View>
+                ) : (
+                  <Action
+                    label={"删除方案 " + (i + 1)}
+                    run={() => m.pending.set(row)}
+                  />
+                )
+              ) : null}
+            </View>
           ))}
           {editing() ? (
             <View class="gap-2">

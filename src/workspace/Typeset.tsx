@@ -10,7 +10,7 @@ import { Action } from "../ui/Action";
 import { sameJson, chapter } from "../core/library";
 export function Typeset(p: {
   target: ReturnType<typeof chapter>;
-  writeManual:(target:ReturnType<typeof chapter>,value:string)=>void;
+  writeManual: (target: ReturnType<typeof chapter>, value: string) => void;
   save: (change: () => void) => void;
   close: () => void;
 }) {
@@ -39,14 +39,14 @@ export function Typeset(p: {
     )
       return;
     p.save(() => {
-      p.writeManual(target,body);
+      p.writeManual(target, body);
       target.formatted = formatted;
       target.rich = formatted.doc;
     });
   }
   return (
     <View class="flex-1">
-      <View class="flex-row gap-2">
+      <View class="flex-row flex-wrap gap-2">
         <Action
           label="粗体"
           run={() => session.run({ command: "toggleMark", name: "bold" })}
@@ -55,16 +55,18 @@ export function Typeset(p: {
           label="斜体"
           run={() => session.run({ command: "toggleMark", name: "italic" })}
         />
-        <Action
-          label="标题"
-          run={() =>
-            session.run({
-              command: "setBlockType",
-              name: "heading",
-              attrs: { level: 2 },
-            })
-          }
-        />
+        {["一级标题", "标题", "三级标题"].map((label, i) => (
+          <Action
+            label={label}
+            run={() =>
+              session.run({
+                command: "setBlockType",
+                name: "heading",
+                attrs: { level: i + 1 },
+              })
+            }
+          />
+        ))}
         <Action
           label="正文"
           run={() =>
