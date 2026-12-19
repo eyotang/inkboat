@@ -46,6 +46,12 @@ export function BackupSettings(p: { app: ApplicationState }) {
         本月模型采纳 {grid().ai} 字 · 其他输入 {grid().other}
         字（含粘贴和旧记录）
       </Text>
+      <Text class="dark:text-[#faf7ef]">
+        本月手写输入 {grid().keys} · 粘贴 {grid().pasted} · 来源未明 {grid().other-grid().keys-grid().pasted}
+      </Text>
+      <Text class="dark:text-[#faf7ef]">
+        按非空白新增字数统计。手写仅计普通编辑器的按键与输入法提交，未标记的编辑及旧记录归入来源未明。
+      </Text>
       <View class="flex-row">
         {"一二三四五六日".split("").map((day) => (
           <Text class="flex-1 dark:text-[#faf7ef]">{day}</Text>

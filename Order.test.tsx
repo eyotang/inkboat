@@ -107,6 +107,7 @@ test("日历日期、范围、构成与趋势，分项目标异常输入和重�
   await app.press("继续写作");
   await app.press("工具");
   await app.waitFor("今日概览 · 共 8 字");
+  await app.waitFor("今日手写输入 0 · 粘贴 0 · 来源未明 5");
   await app.press("30 天");
   await app.waitFor("近 30 天 · 其他输入 5 · 模型采纳 3");
   await app.press("范围 · 全部");

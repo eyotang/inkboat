@@ -10,6 +10,11 @@ import { Action, dark } from "../ui/Action";
 import { splitTitle } from "../core/library";
 export function Editor(p: { app: ApplicationState }) {
   let mounted = true;
+  let pending:{chapter:ReturnType<ApplicationState["session"]["c"]>;before:string;source:"key"|"paste"}|null=null;
+  function mark(source:"key"|"paste"){
+    if(!acceptsInput())return;
+    pending={chapter:c(),before:c().body,source};
+  }
   const acceptsInput = () => mounted && p.app.session.ready();
   cleanup(()=>{mounted=false;p.app.closing.composing.set(false)})
   let draft: {focus():void;setSelection(start:number,end:number):void}|undefined;
@@ -185,13 +190,17 @@ export function Editor(p: { app: ApplicationState }) {
         multiline
         testID="draft"
         ref={(ref)=>{draft=ref}}
+        onBlur={()=>{pending=null}}
+        onPaste={e=>{if(e.text)mark("paste")}}
+        onKeyPress={e=>{if(e.key!=="Backspace")mark("key")}}
         onCompositionChange={(e)=>{if(acceptsInput())p.app.closing.composing.set(e.composing)}}
         onSelectionChange={(e)=>{if(!acceptsInput())return;p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
         onCaretMove={(e)=>p.app.paper.pulse(e.bounds.origin.x,e.bounds.origin.y,e.bounds.size.height)}
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>
-          {if(!acceptsInput())return;p.app.manuscript.input(e.value);p.app.challenge.input()}
+          {if(!acceptsInput())return;const source=pending?.chapter===c()&&pending.before===c().body?pending.source:p.app.closing.composing()?"key":undefined;
+          pending=null;p.app.manuscript.input(e.value,source);p.app.challenge.input()}
         }
       />
       <Pulse app={p.app}/>

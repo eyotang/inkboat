@@ -7,7 +7,9 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
   const last = new Date(year, month + 1, 0).getDate();
   const totals = Array<number>(last).fill(0);
   const models = Array<number>(last).fill(0);
-  let ai = 0;
+  let ai = 0,
+    keys = 0,
+    pasted = 0;
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
       totals.forEach((_, i) => {
@@ -15,6 +17,8 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
         totals[i] += c.days[key] ?? 0;
         models[i] += c.aiDays?.[key] ?? 0;
         ai += c.aiDays?.[key] ?? 0;
+        keys += c.keyDays?.[key] ?? 0;
+        pasted += c.pasteDays?.[key] ?? 0;
       });
   const cells = [
     ...Array<number>(first).fill(0),
@@ -36,6 +40,8 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
     ),
     totals,
     models,
+    keys,
+    pasted,
     ai,
     other: totals.reduce((n, v) => n + v, 0) - ai,
   };
@@ -48,12 +54,16 @@ export function activity(
   range: 7 | 15 | 30 = 7,
 ) {
   const aiDays = new Map<string, number>();
-  const days = new Map<string, number>();
+  const days = new Map<string, number>(),
+    keys = new Map<string, number>(),
+    pasted = new Map<string, number>();
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
       for (const [key, n] of Object.entries(c.days)) {
         aiDays.set(key, (aiDays.get(key) ?? 0) + (c.aiDays?.[key] ?? 0));
         days.set(key, (days.get(key) ?? 0) + n);
+        keys.set(key, (keys.get(key) ?? 0) + (c.keyDays?.[key] ?? 0));
+        pasted.set(key, (pasted.get(key) ?? 0) + (c.pasteDays?.[key] ?? 0));
       }
   const value = (ago: number, series = days) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
@@ -80,6 +90,8 @@ export function activity(
   return {
     today: value(0),
     todayAI: value(0, aiDays),
+    todayKeys: value(0, keys),
+    todayPasted: value(0, pasted),
     streak,
     week,
     max,

@@ -19,6 +19,7 @@ export function Trend(p: { app: ApplicationState }) {
         模型采纳 {progress().todayAI} / {prefs().modelDaily} 字 · 占比{" "}
         {portion(progress().todayAI, progress().today)}%
       </Text>
+      <Text class="dark:text-[#faf7ef]">今日手写输入 {progress().todayKeys} · 粘贴 {progress().todayPasted} · 来源未明 {progress().today-progress().todayAI-progress().todayKeys-progress().todayPasted}</Text>
       <View class="flex-row gap-3">
         {([7, 15, 30] as const).map((n) => (
           <Action label={n + " 天"} run={() => range.set(n)} />

@@ -77,9 +77,9 @@ export function createManuscript(
         const prefix = splitTitle(c().title).number;
         c().title = prefix ? prefix + "　" + value : value;
       }),
-    input: (value: string) =>
+    input: (value: string, source?: "key" | "paste") =>
       edit(() => {
-        write(c(), value);
+        write(c(), value, new Date(), false, source);
         play();
       }),
     reorder: (direction: 1 | -1, volume = false) =>

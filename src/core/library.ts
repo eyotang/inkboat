@@ -23,6 +23,8 @@ export const chapter = (n: number) => ({
   formats: [] as Format[],
   days: {} as Record<string, number>,
   aiDays: {} as Record<string, number>,
+  keyDays: {} as Record<string, number>,
+  pasteDays: {} as Record<string, number>,
   saved: 0,
   title: "第" + n + "章",
   body: "",
@@ -207,6 +209,15 @@ export function decode(raw: string | null | undefined): Library {
       c.volume ??= "第一卷";
       c.days ??= {};
       c.aiDays ??= {};
+      c.keyDays ??= {};
+      c.pasteDays ??= {};
+      for (const source of [c.keyDays, c.pasteDays]) {
+        if (typeof source !== "object" || Array.isArray(source) ||
+          Object.entries(source).some(([day, n]) =>
+            !Number.isSafeInteger(n) || n < 0 ||
+            (c.keyDays[day] ?? 0) + (c.pasteDays[day] ?? 0) + (c.aiDays[day] ?? 0) > (c.days[day] ?? 0)
+          )) throw Error("输入来源统计异常");
+      }
       c.saved ??= 0;
       if (
         typeof c.volume !== "string" ||
@@ -430,6 +441,7 @@ export function write(
   text: string,
   now = new Date(),
   ai = false,
+  source?:"key"|"paste",
 ) {
   if (c.body === text) return;
   c.listen=0;
@@ -448,6 +460,9 @@ export function write(
   if (ai) {
     c.aiDays ??= {};
     c.aiDays[day] = (c.aiDays[day] ?? 0) + added;
+  } else if(source && added){
+    const counts=source==="key"?(c.keyDays??={}):(c.pasteDays??={});
+    counts[day]=(counts[day]??0)+added;
   }
   if (!activeFormat(c)) {
     c.body = text;
