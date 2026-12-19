@@ -1,0 +1,75 @@
+import type { ApplicationState } from "../state/application";
+import { View, Text, windowSize } from "nsh";
+import { Action, dark } from "../ui/Action";
+import { count } from "../core/library";
+import { Toolbar } from "./Toolbar";
+import { Shelf } from "./Shelf";
+import { Directory } from "./Directory";
+import { Editor } from "./Editor";
+import { Typeset } from "./Typeset";
+import { Tools } from "../overlays/Tools";
+export function Workspace(p: { app: ApplicationState }) {
+  const { ready, failed, status, b, c, edit, hasFiles } = p.app.session;
+  const { typesetting, richVisible, panel, shelf, wide, visible } =
+    p.app.navigation;
+  return (
+    <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
+      <Toolbar app={p.app} />
+      {!hasFiles && failed() && ready() ? (
+        <Text class="bg-[#a42f23] p-2 text-white">
+          无文件目录，主库和副本共用 5 MB。请通过工具导出
+          JSON，退出前复制到安全位置。
+        </Text>
+      ) : null}
+      {failed() ? (
+        <View class="flex-row">
+          <Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>
+          {ready() ? (
+            <Action label="重试保存" run={() => edit(() => {})} />
+          ) : null}
+        </View>
+      ) : null}
+      {shelf() ? (
+        <Shelf app={p.app} />
+      ) : (
+        <View class="flex-1 flex-row">
+          <Directory app={p.app} />
+          <View class={visible() && !wide() ? "hidden" : "flex-1 items-center"}>
+            <View
+              class="flex-1 py-5 gap-3"
+              style={{
+                width: Math.min(
+                  726,
+                  windowSize().width - (visible() ? 206 : 0) - 48,
+                ),
+              }}
+            >
+              {richVisible() ? (
+                <Typeset
+                  target={c()}
+                  save={edit}
+                  close={() => typesetting.set(null)}
+                />
+              ) : panel() ? (
+                <Tools app={p.app} />
+              ) : (
+                <Editor app={p.app} />
+              )}
+              <View class="flex-row items-center">
+                <Text class="text-xs text-[#827c70] dark:text-[#d8d6ca]">
+                  本章 {count(c().body)} 字 · 全书 {b().chapters.reduce((n, x) => n + count(x.body), 0)} 字
+                </Text>
+                <View class="flex-1" />
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+      {!failed() ? (
+        <Text class="absolute bottom-5 right-4 text-xs text-[#777166] dark:text-[#d8d6ca]">
+          {status()}
+        </Text>
+      ) : null}
+    </View>
+  );
+}

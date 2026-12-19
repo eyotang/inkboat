@@ -8,7 +8,8 @@ config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.mix"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})
 (d/"nsh.json").write_text(json.dumps(config))
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
 capture="--capture" in sys.argv
 if capture:
     (d/"window.swift").write_text("""
@@ -35,7 +36,7 @@ for phase in range(2):
       enter();typesetting.set(c());
     },150);
     """.replace("PHASE",str(phase))
-    trigger='status.set(raw == null ? "尚未写入" : "已保存");'
+    trigger='/* PROBE */'
     actions="""
     setTimeout(()=>{
       if(PHASE===0){
@@ -55,7 +56,10 @@ for phase in range(2):
       setTimeout(()=>Application.quit(),HOLD);
     },400);
     """.replace("PHASE",str(phase)).replace("HOLD","5000" if capture and phase==1 else "850")
-    (d/"App.tsx").write_text(src.replace(trigger,trigger+probe).replace("cleanup(() => session.dispose());","cleanup(() => session.dispose());"+actions))
+    (d/"App.tsx").write_text(src.replace(trigger,probe))
+    view="src/workspace/Typeset.tsx"
+    marker="cleanup(() => session.dispose());"
+    (d/view).write_text('import {Application} from "nsh/desktop"; import {snapshot,restore} from "../core/library";'+(root/view).read_text().replace(marker,marker+actions))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         port=str(sock.getsockname()[1])
@@ -66,7 +70,7 @@ for phase in range(2):
         assert len(children)==1 and os.getpgid(int(children[0]))==p.pid
         window=subprocess.check_output([d/"win",children[0]]).decode().strip()
         if window.isdecimal():
-            result=subprocess.run(["screencapture","-x","-o","-l",window,root/"evidence/mixed-window.png"])
+            result=subprocess.run(["screencapture","-x","-o","-l",window,root/"evidence/refactor-window.png"])
             print("WINDOW",window,"CAPTURE",result.returncode,flush=True)
     log=p.communicate(timeout=15)[0]
     print(log,flush=True)

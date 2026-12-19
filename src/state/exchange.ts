@@ -1,0 +1,252 @@
+import { signal } from "nsh";
+import { decode } from "../core/library";
+import {
+  importArchive,
+  exportArchive,
+  archiveScope,
+  digest,
+} from "../exchange/archive";
+import { readTransfer, compatible, legacy } from "../exchange/legacy";
+import type { Desktop } from "../persistence/ports";
+import type { Session } from "./session";
+import type { Navigation } from "./navigation";
+export function createExchange(
+  { data, b, ready, edit, status, repo, previousPath }: Session,
+  { message, buffer }: Navigation,
+  disk: Desktop,
+) {
+  const { dataDir, atomic } = disk;
+  function append() {
+    if (!ready()) return;
+    try {
+      const imported = readTransfer(buffer());
+      edit(() => {
+        data().index = data().books.length;
+        data().books.push(...imported.books);
+      });
+      message.set("已追加作品，未覆盖原稿");
+    } catch {
+      message.set("格式错误，未导入");
+    }
+  }
+  async function exportBook(txt: boolean) {
+    try {
+      const payload = compatible(b());
+      const raw = txt
+        ? [
+            payload.book.title,
+            ...payload.volumes.flatMap((v) => [
+              v.title,
+              ...payload.chapters
+                .filter((ch) => ch.volumeId === String(v.id))
+                .flatMap((ch) => [ch.title, ch.textContent]),
+            ]),
+          ].join("\n\n")
+        : JSON.stringify(payload);
+      if (!dataDir) {
+        buffer.set(raw);
+        message.set("请复制下方内容保存");
+        return;
+      }
+      const path = dataDir + "/book-" + Date.now() + (txt ? ".txt" : ".json");
+      await atomic(path, raw);
+      message.set("已导出 " + path);
+      try {
+        await disk.reveal(path);
+      } catch {}
+    } catch {
+      message.set("导出失败");
+    }
+  }
+  const staged = signal<ReturnType<typeof importArchive> | null>(null);
+  const confirmReplace = signal(false);
+  const zipMessage = signal("");
+  const archivePath = (hash: string) => {
+    if (!dataDir || !/^[0-9a-f]{64}$/.test(hash)) throw Error();
+    return dataDir + "/source-" + hash + ".zip";
+  };
+  let zipBusy = false;
+  async function stageZip() {
+    if (!ready() || zipBusy) return;
+    zipBusy = true;
+    staged.set(null);
+    confirmReplace.set(false);
+    zipMessage.set("");
+    try {
+      const picked = await disk.pick();
+      if (!picked) return;
+      if (!picked.file || !dataDir) throw Error();
+      const bytes = new Uint8Array(await picked.file.arrayBuffer());
+      const parsed = importArchive(bytes, Date.now() + "-" + Math.random());
+      const path = archivePath(parsed.source);
+      await atomic(path, bytes);
+      if (digest(await disk.readBytes(path)) !== parsed.source) throw Error();
+      staged.set(parsed);
+      zipMessage.set(
+        "校验通过 · " +
+          parsed.data.books.length +
+          " 部作品 · " +
+          parsed.entries +
+          " 个文件",
+      );
+    } catch {
+      zipMessage.set(
+        "未恢复。请检查文件目录、包版本、校验清单、附件和正文冲突。",
+      );
+    } finally {
+      zipBusy = false;
+    }
+  }
+  async function stagePrevious() {
+    if (!ready() || zipBusy || !previousPath()) return;
+    zipBusy = true;
+    staged.set(null);
+    confirmReplace.set(false);
+    try {
+      const previous = decode(await disk.readText(previousPath()));
+      staged.set({ data: previous, source: "", entries: 0 });
+      zipMessage.set(
+        "已读取覆盖前快照 · " +
+          previous.books.length +
+          " 部作品。选择覆盖恢复或追加。",
+      );
+    } catch {
+      zipMessage.set("原库快照不可读，未更改作品");
+    } finally {
+      zipBusy = false;
+    }
+  }
+  async function restoreZip(replaceAll: boolean) {
+    const pick = staged();
+    if (!pick || !ready() || zipBusy || !dataDir) return;
+    if (replaceAll && !confirmReplace()) {
+      confirmReplace.set(true);
+      return;
+    }
+    zipBusy = true;
+    let safety = "";
+    let priorStatus = "";
+    zipMessage.set("正在校验并准备恢复，请勿退出");
+    try {
+      const before = JSON.stringify(data()),
+        id = repo.current();
+      if (pick.source) {
+        const archive = await disk.readBytes(archivePath(pick.source));
+        if (digest(archive) !== pick.source) throw Error();
+      }
+
+      if (replaceAll) safety = await repo.snapshot(before);
+      if (id !== repo.current()) throw Error();
+      const next =
+        replaceAll && !pick.source
+          ? decode(JSON.stringify(pick.data))
+          : decode(before);
+      next.index = replaceAll ? pick.data.index : next.books.length;
+      next.books = replaceAll
+        ? pick.data.books
+        : next.books.concat(pick.data.books);
+      const raw = JSON.stringify(next);
+      ready.set(false);
+
+      priorStatus = status();
+      zipMessage.set("正在提交恢复，请勿退出");
+      await repo.commit(before, raw, safety, () => {
+        data.set(next);
+        if (safety) previousPath.set(safety);
+        staged.set(null);
+        confirmReplace.set(false);
+      });
+      zipMessage.set(
+        "作品已恢复" + (safety ? "，原库快照 " + safety : "，原有作品已保留"),
+      );
+    } catch {
+      confirmReplace.set(false);
+      if (priorStatus)
+        status.set(priorStatus === "保存中" ? "已保存" : priorStatus);
+      zipMessage.set("恢复未提交，原作品仍保留。请检查空间后重试。");
+    } finally {
+      ready.set(true);
+      zipBusy = false;
+    }
+  }
+  async function saveZip() {
+    if (!ready() || zipBusy || !dataDir) return;
+    zipBusy = true;
+    try {
+      const copy = decode(JSON.stringify(data()));
+      const source = copy.books[copy.index].archive?.source;
+      const bytes = exportArchive(
+        copy,
+        source ? await disk.readBytes(archivePath(source)) : undefined,
+      );
+      const path = dataDir + "/inkboat-" + Date.now() + ".zip";
+      await atomic(path, bytes);
+      if (digest(await disk.readBytes(path)) !== digest(bytes)) throw Error();
+      zipMessage.set(
+        "已导出 " + archiveScope(copy).length + " 部作品 · " + path,
+      );
+      try {
+        await disk.reveal(path);
+      } catch {}
+    } catch {
+      zipMessage.set("导出失败，检查原包是否完整、可用空间及作品关联");
+    } finally {
+      zipBusy = false;
+    }
+  }
+  let importing = false;
+  async function pickLibrary() {
+    if (!ready() || importing) return;
+    importing = true;
+    try {
+      const picked = await disk.pick();
+      if (!picked) return;
+      buffer.set("");
+      if (!picked.file) throw Error();
+      if (/\.json$/i.test(picked.name)) {
+        const raw = await picked.file.text();
+        readTransfer(raw);
+        buffer.set(raw);
+      } else {
+        if (!dataDir) throw Error();
+        const source =
+          "legacy-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).slice(2) +
+          ".sqlite";
+        const path = dataDir + "/" + source;
+
+        await atomic(path, new Uint8Array(await picked.file.arrayBuffer()));
+        const imported = await legacy((sql) => disk.query(path, sql), source);
+        buffer.set(JSON.stringify(imported));
+      }
+      message.set("已解析，请点追加导入确认");
+    } catch {
+      message.set("读取失败，请检查库完整性、冲突、多版本或文件大小");
+    } finally {
+      importing = false;
+    }
+  }
+
+  function cancelZip() {
+    if (!zipBusy) {
+      staged.set(null);
+      zipMessage.set("");
+      confirmReplace.set(false);
+    }
+  }
+  return {
+    append,
+    exportBook,
+    staged,
+    confirmReplace,
+    zipMessage,
+    stageZip,
+    stagePrevious,
+    restoreZip,
+    saveZip,
+    pickLibrary,
+    cancelZip,
+  };
+}

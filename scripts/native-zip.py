@@ -21,9 +21,10 @@ files["manifest.json"]=raw({"format":"ew-full-backup","version":2,"includesPromp
 with zipfile.ZipFile(d/"synthetic.zip","w",compression=zipfile.ZIP_DEFLATED) as z:
     for k,v in files.items():z.writestr(k,v)
 source=(d/"synthetic.zip").read_bytes()
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-src=src.replace('await Picker.pickFiles()', '[{name:"test.zip",file:{arrayBuffer:async()=>new Uint8Array('+str(list(source))+').buffer}}]')
-src=src.replace('await revealPath(path);','console.log("EXPORT PATH",path);')
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+src=src.replace('/* SETUP */', 'disk.pick=async()=>({name:"test.zip",file:{arrayBuffer:async()=>new Uint8Array('+str(list(source))+').buffer}});/* SETUP */')
+
 for phase in range(3):
     probe='''
     setTimeout(async()=>{
@@ -44,7 +45,7 @@ for phase in range(3):
       Application.quit();
     },150);
     '''.replace('PHASE',str(phase))
-    trigger='status.set(raw == null ? "尚未写入" : "已保存");'
+    trigger='/* PROBE */'
     assert trigger in src
     (d/"App.tsx").write_text(src.replace(trigger,trigger+probe))
     with socket.socket() as sock:

@@ -1,0 +1,77 @@
+import type { ApplicationState } from "../state/application";
+import { View, Text } from "nsh";
+import { Input } from "nsh/base";
+import { Action, dark } from "../ui/Action";
+export function Transfers(p: { app: ApplicationState }) {
+  const { data, b, previousPath } = p.app.session;
+  const { buffer, message } = p.app.navigation;
+  const {
+    append,
+    exportBook,
+    staged,
+    confirmReplace,
+    zipMessage,
+    stageZip,
+    stagePrevious,
+    restoreZip,
+    saveZip,
+    pickLibrary,
+    cancelZip,
+  } = p.app.exchange;
+  return (
+    <View class="gap-3">
+
+      <Text class="dark:text-[#faf7ef]">
+        请选择已关闭且完整的 SQLite 独立副本。原库副本会保留在本机应用目录。
+      </Text>
+      <Text class="dark:text-[#faf7ef]">
+        易作 ZIP ·
+        仅本机。原包会保存在应用目录，附件和设置随同批作品导出，可能包含私密密钥。导入不启用配置。
+      </Text>
+      <View class="flex-row gap-2">
+        <Action label="选择易作 ZIP" run={stageZip} />
+        <Action
+          label={b().archive ? "导出同批 ZIP" : "导出本地作品 ZIP"}
+          run={saveZip}
+        />
+      </View>
+      <Text class="dark:text-[#faf7ef]">{zipMessage()}</Text>
+      {previousPath() ? (
+        <Action label="读取覆盖前快照" run={stagePrevious} />
+      ) : null}
+      {staged() ? (
+        <View class="gap-1">
+          <Action label="追加包内作品" run={() => restoreZip(false)} />
+          <Action
+            label={
+              confirmReplace() ? "确认覆盖全部作品并留存原库" : "覆盖恢复作品"
+            }
+            run={() => restoreZip(true)}
+          />
+          <Action label="取消恢复" run={cancelZip} />
+        </View>
+      ) : null}
+      <Action label="选择旧库或 JSON" run={pickLibrary} />
+      <View class="flex-row gap-2">
+        <Action label="导出易作单书 JSON" run={() => exportBook(false)} />
+        <Action label="导出本书 TXT" run={() => exportBook(true)} />
+      </View>
+      <Text class="dark:text-[#faf7ef]">{message()}</Text>
+      <View class="flex-row gap-2">
+        <Action
+          label="导出 JSON"
+          run={() => buffer.set(JSON.stringify(data()))}
+        />
+        <Action label="追加导入" run={append} />
+      </View>
+      <Input
+        multiline
+        class="dark:text-[#faf7ef] h-32 bg-white dark:bg-[#20393a]"
+        testID="transfer"
+        placeholder="粘贴 JSON 或复制备份"
+        value={buffer()}
+        onChange={(e) => buffer.set(e.value)}
+      />
+    </View>
+  );
+}

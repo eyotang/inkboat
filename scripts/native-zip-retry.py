@@ -2,25 +2,23 @@
 from pathlib import Path
 setup=Path(__file__).with_name("native-zip.py").read_text().split("for phase in range(3):")[0]
 exec(compile(setup,"native-zip-setup","exec"))
-trigger='status.set(raw == null ? "尚未写入" : "已保存");'
+trigger='/* PROBE */'
 for phase in ("single","overlap","reboot"):
-    code=src.replace('  const key =','  let injectNew=false;let paused=false;\n  const key =')
-    code=code.replace('await saveCopy(raw, applied);','throw Error("simulated copy failure");')
-    code=code.replace('data.set(next);','''console.log("PAUSE",status(),zipMessage(),await Storage.getItem(zipJournal));
-      await restoreZip(true);
-      await new Promise(resolve=>setTimeout(resolve,350));
-      console.log("STILL",status(),zipMessage());
-      data.set(next);''',1)
-    code=code.replace('await atomic(backupPath, raw);','''if(paused){
-        console.log("LATER",await Storage.getItem(zipJournal));
-        paused=false;
+    code=src.replace('/* SETUP */','''
+    let injectNew=false,paused=false,failCopy=true,once=true;
+    disk.atomic=async(path,raw)=>{
+      if(path===backupPath&&failCopy){failCopy=false;throw Error();}
+      if(path===backupPath&&paused){console.log("LATER",await Storage.getItem(zipJournal));paused=false;}
+      await desktop.atomic(path,raw);
+      if(path===mainPath&&once&&status()==="正在提交恢复"&&raw.includes("海风")){
+        once=false;
+        console.log("PAUSE",status(),zipMessage(),await Storage.getItem(zipJournal));
+        await restoreZip(true);
+        await new Promise(resolve=>setTimeout(resolve,350));
+        console.log("STILL",status(),zipMessage());
       }
-      await atomic(backupPath, raw);
-      if(injectNew){
-        injectNew=false;
-        paused=true;
-        edit(()=>write(c(),"新修订"));
-      }''')
+      if(path===backupPath&&injectNew){injectNew=false;paused=true;edit(()=>write(c(),"新修订"));}
+    };''')
     probe="""
     setTimeout(async()=>{
       const phase="PHASE";
@@ -29,7 +27,7 @@ for phase in ("single","overlap","reboot"):
         console.log("FAILED COPY",status(),await Storage.getItem(zipJournal));
         injectNew=phase==="overlap";
         edit(()=>{});
-        await primary;await pending;await primary;await pending;
+        await repo.drain();await repo.drain();
         console.log("DRAINED",await Storage.getItem(zipJournal));
         await new Promise(resolve=>setTimeout(resolve,450));
       }

@@ -9,8 +9,9 @@ config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.timer"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})
 (d/"nsh.json").write_text(json.dumps(config))
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-src=src.replace('status.set(raw == null ? "尚未写入" : "已保存");','''status.set(raw == null ? "尚未写入" : "已保存");
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+src=src.replace('/* PROBE */','''/* PROBE */
 setTimeout(async()=>{
   const text="正常计时合成稿甲，第二段。";
   edit(()=>{prefs().minutes=10;write(c(),text);});

@@ -1,0 +1,86 @@
+import type { ApplicationState } from "../state/application";
+import { View, Text } from "nsh";
+import { Input } from "nsh/base";
+import { Action, dark } from "../ui/Action";
+import { Task } from "../core/writing";
+export function ModelTools(p: { app: ApplicationState }) {
+  const { b } = p.app.session;
+  const {
+    model,
+    idea,
+    workflowStatus,
+    proposal,
+    activeRun,
+    review,
+    generate,
+    acceptText,
+    adopt,
+  } = p.app.assistant;
+  return (
+    <View class="gap-3">
+
+      <Text class="dark:text-[#faf7ef]">
+        工作流建书及改稿 · 仅向本机 Ollama
+        发送手动填写的输入。请使用本地模型，结果及用量保存在本书历史。
+      </Text>
+      <Input
+        placeholder="本地模型名"
+        value={model()}
+        onChange={(e) => model.set(e.value)}
+      />
+      <Input
+        placeholder="构思、章纲、待改片段或自定义指令"
+        multiline
+        class="h-24 dark:text-[#faf7ef]"
+        value={idea()}
+        onChange={(e) => idea.set(e.value)}
+      />
+      <Action label="生成书名和章纲" run={() => generate()} />
+      {(
+        [
+          ["正文", "设定", "润色"],
+          ["扩写", "纠错", "取名"],
+          ["简介", "拆解", "自定义"],
+        ] as Task[][]
+      ).map((line) => (
+        <View class="flex-row gap-3">
+          {line.map((t) => (
+            <Action label={t} run={() => generate(t)} />
+          ))}
+        </View>
+      ))}
+      <Text class="dark:text-[#faf7ef]">{workflowStatus()}</Text>
+      {proposal() ? <Action label="按章纲新建作品" run={adopt} /> : null}
+      {activeRun() &&
+      !activeRun()?.applied &&
+      !proposal() &&
+      b().runs?.includes(activeRun()!) ? (
+        <View class="flex-row gap-2">
+          <Action label="追加本章" run={() => acceptText(false)} />
+          <Action label="追加设定" run={() => acceptText(true)} />
+          <Action label="放弃采纳" run={() => review(null)} />
+        </View>
+      ) : null}
+      <Text class="dark:text-[#faf7ef]">
+        本书工作流历史 · 输入 / 输出 token
+      </Text>
+      {(b().runs ?? []).map((r) => (
+        <Action
+          label={
+            r.task +
+            " · " +
+            r.model +
+            " · " +
+            r.inputTokens +
+            " / " +
+            r.outputTokens +
+            (r.applied ? " 已采纳" : " 待查看") +
+            " · " +
+            new Date(r.time).toLocaleString()
+          }
+          run={() => review(r)}
+        />
+      ))}
+    </View>
+  );
+}

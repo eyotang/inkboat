@@ -12,27 +12,28 @@ with zipfile.ZipFile(d/"mismatch.zip","w",compression=zipfile.ZIP_DEFLATED) as z
             value=raw(m)
         z.writestr(name,value)
 mismatch=(d/"mismatch.zip").read_bytes()
-trigger='status.set(raw == null ? "尚未写入" : "已保存");'
+trigger='/* PROBE */'
 for phase in ("init","idb","snapshot","pointer","main","interrupt","verify","copy","retry","undo","final"):
     code=src
     if phase=="idb":code=code.replace(str(list(source)),str(list(mismatch)))
-    marker={
-      "snapshot":"await atomic(safety, before);",
-      "pointer":'await Storage.setItem(key, "@file");',
-      "main":"await atomic(mainPath, raw);",
-      "interrupt":"data.set(next);",
-      "copy":"await saveCopy(raw, applied);"
-    }.get(phase)
-    if marker:
-        assert marker in code,marker
-        injection='throw Error("injected");' if phase!="interrupt" else 'console.log("COMMIT INTERRUPT");await new Promise(()=>{});'
-        code=code.replace(marker,injection+marker,1)
+    code=code.replace('/* SETUP */','''
+    const fault="FAULT";
+    disk.storage.setItem=async(k,v)=>{
+      if(fault==="pointer"&&k==="library.v1")throw Error();
+      return desktop.storage.setItem(k,v);
+    };
+    disk.atomic=async(path,raw)=>{
+      if((fault==="snapshot"&&path.includes("/before-restore-"))||
+         (fault==="main"&&path===mainPath)||(fault==="copy"&&path===backupPath))throw Error();
+      await desktop.atomic(path,raw);
+      if(fault==="interrupt"&&path===mainPath){console.log("COMMIT INTERRUPT");await new Promise(()=>{});}
+    };'''.replace("FAULT",phase))
     probe="""
     setTimeout(async()=>{
       const phase="PHASE";
       if(phase==="init"){
         edit(()=>{b().name="原书";write(c(),"原稿甲");});
-        await primary;await pending;
+        await repo.drain();
         await stageZip();await restoreZip(false);
       }else if(["verify","retry","undo"].includes(phase)){
         console.log("BOOT",phase,data().books.length,status());

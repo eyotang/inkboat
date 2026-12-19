@@ -10,9 +10,17 @@ config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.synthetic"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})
 (d/"nsh.json").write_text(json.dumps(config))
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-src=src.replace("await atomic(mainPath, raw);","if(failOnce){failOnce=false;throw Error()} await atomic(mainPath, raw);")
-src=src.replace('  const key =','  let failOnce=false;\n  const key =')
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+src=src.replace('/* SETUP */','''let failOnce=false,half=false;
+disk.atomic=async(path,raw)=>{
+ if(path===mainPath&&failOnce){failOnce=false;throw Error()}
+ if(path===mainPath&&half){
+ await writeFile(path+".tmp",raw.slice(0,Math.floor(raw.length/2)));
+ console.log("PARTIAL TEMP WRITTEN");await new Promise(()=>{});
+ }
+ return desktop.atomic(path,raw);
+};''')
 import socket,hashlib
 for phase in range(8):
     with socket.socket() as sock:
@@ -52,15 +60,9 @@ for phase in range(8):
       if(phase!==1 && phase!==4)Application.quit();
     },1600);
 '''.replace("PHASE",str(phase))
-    s=src.replace('      status.set("已恢复备份");','      status.set("已恢复备份");\n'+test)
-    s=s.replace('status.set(raw == null ? "尚未写入" : "已保存");','status.set(raw == null ? "尚未写入" : "已保存");\n'+test)
+    s=src.replace('/* PROBE */',test)
     if phase==6:
-        s=s.replace('await writeFile(path + ".tmp", raw);','''if(path===mainPath){
-          await writeFile(path+".tmp",raw.slice(0,Math.floor(raw.length/2)));
-          console.log("PARTIAL TEMP WRITTEN");
-          await new Promise(()=>{});
-        }
-        await writeFile(path + ".tmp", raw);''')
+        s=s.replace("half=false","half=true")
         s=s.replace('if(phase!==1 && phase!==4)Application.quit();','if(phase!==6)Application.quit();')
         s=s.replace('if(phase===4)edit', 'if(phase===6)edit(()=>write(b().chapters[0],b().chapters[0].body+"未完成写入"));if(phase===4)edit')
     (d/"App.tsx").write_text(s)

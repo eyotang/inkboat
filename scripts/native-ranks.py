@@ -9,9 +9,11 @@ config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.timer"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":["www.qimao.com"]})
 (d/"nsh.json").write_text(json.dumps(config))
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-trigger='status.set(raw == null ? "尚未写入" : "已保存");'
-src=src.replace('await revealPath(path);','console.log("CSV SAVED");').replace(trigger,trigger+"""
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+trigger='/* PROBE */'
+src=src.replace(trigger, """
+
     setTimeout(async()=>{
       for(const [girl,kind] of [[false,1],[true,2],[false,4],[false,1]]){
         await loadRanks(girl,1,kind);

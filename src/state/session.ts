@@ -1,0 +1,73 @@
+import { signal } from "nsh";
+import { initial, chapter, book } from "../core/library";
+import { createRepository } from "../persistence/repository";
+import type { Disk } from "../persistence/ports";
+export function createSession(disk: Disk) {
+  const data = signal(initial()),
+    status = signal("正在读取"),
+    ready = signal(false);
+  const b = () => data().books[data().index];
+  const emptyDrafts = new WeakMap<
+    ReturnType<typeof book>,
+    ReturnType<typeof chapter>
+  >();
+  const c = () => {
+    const owner = b();
+    if (owner.chapters.length) return owner.chapters[owner.index];
+    let draft = emptyDrafts.get(owner);
+    if (!draft) {
+      draft = chapter(1);
+      draft.volume = owner.volumeNames?.[0] ?? draft.volume;
+      emptyDrafts.set(owner, draft);
+    }
+    return draft;
+  };
+  const failed = () => status().includes("失败") || status().includes("禁止");
+
+  const repo = createRepository(disk, (value) => status.set(value));
+  const previousPath = signal("");
+  async function load() {
+    try {
+      const loaded = await repo.load();
+      data.set(loaded.data);
+      previousPath.set(loaded.previousPath);
+      ready.set(true);
+      status.set(loaded.status);
+    } catch {
+      status.set("读取失败，已禁止写入");
+    }
+  }
+  function edit(change: () => void) {
+    if (!ready()) return;
+    const owner = b();
+    const draft = owner.chapters.length ? null : c();
+    change();
+    if (
+      draft &&
+      !owner.chapters.length &&
+      (draft.body ||
+        draft.title !== "第1章" ||
+        draft.volume !== (owner.volumeNames?.[0] ?? "第一卷"))
+    ) {
+      owner.chapters.push(draft);
+      emptyDrafts.delete(owner);
+    }
+    data.set({ ...data() });
+
+    repo.save(JSON.stringify(data()));
+  }
+  return {
+    data,
+    b,
+    c,
+    ready,
+    failed,
+    status,
+    edit,
+    repo,
+    load,
+    previousPath,
+    hasFiles: !!disk.dataDir,
+  };
+}
+export type Session = ReturnType<typeof createSession>;

@@ -9,9 +9,10 @@ config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.timer"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})
 (d/"nsh.json").write_text(json.dumps(config))
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-src=src.replace("prefs().minutes * 60000","prefs().minutes * 20").replace("}, 60000);","}, 20);")
-src=src.replace('status.set(raw == null ? "尚未写入" : "已保存");','''status.set(raw == null ? "尚未写入" : "已保存");
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+src=src.replace('/* SETUP */','disk.minute=20;')
+src=src.replace('/* PROBE */','''/* PROBE */
 setTimeout(async()=>{
   for(const m of [10,20,30]){
     edit(()=>{prefs().copies=2;prefs().minutes=m;write(c(),"合成"+m);});

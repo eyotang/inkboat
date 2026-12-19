@@ -20,11 +20,12 @@ INSERT INTO chapter_contents VALUES('1',7,'{"textContent":"序"}');
 """)
 db.close()
 source=(d/"source.db").read_bytes()
-src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
-src=src.replace('await Picker.pickFiles()', '[{name:"source.db",file:{arrayBuffer:async()=>new Uint8Array('+str(list(source))+').buffer}}]')
-src=src.replace('status.set(raw == null ? "尚未写入" : "已保存");','''status.set(raw == null ? "尚未写入" : "已保存");
+shutil.copytree(root/"src",d/"src")
+src=(root/"tests/NativeHarness.tsx").read_text().replace("../src/","./src/")
+src=src.replace('/* SETUP */', 'disk.pick=async()=>({name:"source.db",file:{arrayBuffer:async()=>new Uint8Array('+str(list(source))+').buffer}});/* SETUP */')
+src=src.replace('/* PROBE */','''/* PROBE */
 setTimeout(async()=>{
-  if(!raw){await pickLibrary();console.log("PICK",message());append();}
+  if(status()==="尚未写入"){await pickLibrary();console.log("PICK",message());append();}
   await new Promise(resolve=>setTimeout(resolve,900));
   const compat=readTransfer(JSON.stringify(compatible(b())));
   console.log("COMPAT",compat.books[0].volumeNames.join(","),compat.books[0].chapters.map(c=>c.body).join(","));

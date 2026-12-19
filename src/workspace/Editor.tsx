@@ -1,0 +1,166 @@
+import type { ApplicationState } from "../state/application";
+import { View, Text } from "nsh";
+import { Input } from "nsh/base";
+import { Action, dark } from "../ui/Action";
+import { splitTitle } from "../core/library";
+export function Editor(p: { app: ApplicationState }) {
+  const { b, c } = p.app.session;
+  const {
+    version,
+    query,
+    replacement,
+    wide,
+    section,
+    replaceRequest,
+    replacementToken,
+    replaceBook,
+  } = p.app.navigation;
+  return (
+    <View class="flex-1">
+      {section() === "设定" ? (
+        <View class="gap-2 pb-4">
+          <Text class="dark:text-[#faf7ef]">作品名</Text>
+          <Input
+            class="h-9"
+            placeholder="作品名"
+            value={b().name}
+            onChange={(e) =>
+              p.app.manuscript.setBook("name", e.value)
+            }
+          />
+          <Text class="dark:text-[#faf7ef]">完整章题</Text>
+          <Input
+            placeholder="含章号的章题"
+            value={c().title}
+            onChange={(e) =>
+              p.app.manuscript.setChapter("title", e.value)
+            }
+          />
+          <Text class="dark:text-[#faf7ef]">作品设定</Text>
+          <Input
+            class="dark:text-[#faf7ef] h-24 bg-white dark:bg-[#20393a] p-2"
+            multiline
+            placeholder="人物与大纲"
+            value={b().notes}
+            onChange={(e) =>
+              p.app.manuscript.setBook("notes", e.value)
+            }
+          />
+        </View>
+      ) : null}
+      {section() === "替换" ? (
+        <View class="gap-2">
+          <Input
+            class="dark:text-[#faf7ef] h-9 border-b border-[#aaa397]"
+            testID="find"
+            placeholder="查找正文"
+            value={query()}
+            onChange={(e) => query.set(e.value)}
+          />
+          <View class="flex-row gap-2 items-center flex-wrap">
+            <Input
+              class="dark:text-[#faf7ef] flex-1 h-9 border-b border-[#aaa397]"
+              testID="replacement"
+              placeholder="替换为"
+              value={replacement()}
+              onChange={(e) => replacement.set(e.value)}
+            />
+            <Action
+              label="本章替换"
+              run={p.app.manuscript.replaceChapter}
+            />
+            {query() ? (
+              <Action
+                label={
+                  replaceRequest() === replacementToken()
+                    ? "确认替换 " +
+                      b().chapters.filter((x) => x.body.includes(query()))
+                        .length +
+                      " 章"
+                    : "全书替换"
+                }
+                run={replaceBook}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      {section() === "历史" ? (
+        <View>
+          <View class="flex-row gap-4 items-center">
+            <Text class="dark:text-[#faf7ef]">
+              已留存 {c().history.length} 版
+            </Text>
+            <Action label="留存版本" run={p.app.manuscript.keep} />
+            <Action label="恢复上版" run={() => p.app.manuscript.recover(0)} />
+          </View>
+          <View class="flex-row items-center gap-2">
+            <Input
+              testID="versionIndex"
+              class="flex-1 h-9 dark:text-[#faf7ef]"
+              placeholder="版本序号，1 为最新"
+              value={version()}
+              onChange={(e) => version.set(e.value)}
+            />
+            <Action
+              label="恢复所选版本"
+              run={() => p.app.manuscript.recover(Number(version()) - 1)}
+            />
+          </View>
+          <Text class="dark:text-[#faf7ef]">
+            {c().history[Number(version()) - 1]?.slice(0, 60) ?? ""}
+          </Text>
+        </View>
+      ) : null}
+      <Text class="text-xs text-[#81796d] dark:text-[#d8d6ca] mt-3 mb-3">
+        {b().name}　 /　 {c().volume}
+      </Text>
+      <View class="flex-row gap-4">
+        {splitTitle(c().title).number ? (
+          <Text
+            style={{
+              fontFamily: "Songti SC",
+              fontSize: wide() ? 26 : 21,
+              lineHeight: 33,
+              color: dark() ? "#faf7ef" : "#211e19",
+            }}
+          >
+            {splitTitle(c().title).number}
+          </Text>
+        ) : null}
+        <Input
+          style={{
+            flex: 1,
+            fontFamily: "Songti SC",
+            fontSize: wide() ? 26 : 21,
+            color: dark() ? "#faf7ef" : "#211e19",
+            height: 68,
+            lineHeight: 33,
+          }}
+          multiline
+          testID="chapterTitle"
+          placeholder="章节名"
+          value={splitTitle(c().title).name}
+          onChange={(e) =>
+            p.app.manuscript.rename(e.value)
+          }
+        />
+      </View>
+      <Input
+        class="flex-1"
+        style={{
+          fontSize: 19,
+          lineHeight: 34,
+          color: dark() ? "#faf7ef" : "#282621",
+        }}
+        multiline
+        testID="draft"
+        placeholder="开始写作"
+        value={c().body}
+        onChange={(e) =>
+          p.app.manuscript.input(e.value)
+        }
+      />
+    </View>
+  );
+}
