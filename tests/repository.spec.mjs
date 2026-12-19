@@ -172,3 +172,69 @@ test("主文件损坏时以唯一有效副本修复，双损坏不修改", async
   assert.equal(files.get(repo.mainPath), "{");
   assert.equal(files.get(path), "!");
 });
+test("slow replica cannot announce success early, including retry and superseding edits", async () => {
+  const { repo, files, events } = fixture();
+  repo.save(old);
+  await repo.drain();
+  let release,
+    fail = false;
+  const disk = {
+    dataDir: "/test",
+    fingerprint: (s) => s,
+    readText: async (k) => files.get(k),
+    storage: {
+      getItem: async (k) => files.get(k) ?? null,
+      setItem: async (k, v) => files.set(k, v),
+      removeItem: async (k) => files.delete(k),
+    },
+    atomic: async (k, v) => {
+      if (k === "/test/inkboat-recovery.json" && v === raw) {
+        await new Promise((r) => (release = r));
+        if (fail) throw Error("replica");
+      }
+      files.set(k, v);
+    },
+  };
+  const start = Date.now();
+  const writer = createRepository(disk, (s) => {
+    events.push(s);
+    console.log(
+      Date.now() - start,
+      s,
+      "mainUpdated",
+      files.get(repo.mainPath) === raw,
+      "copyUpdated",
+      files.get("/test/inkboat-recovery.json") === raw,
+    );
+  });
+  await writer.load();
+  writer.save(raw);
+  await new Promise((r) => setTimeout(r, 350));
+  assert.equal(files.get(repo.mainPath), raw);
+  assert.equal(files.get("/test/inkboat-recovery.json"), old);
+  assert.equal(events.at(-1), "主文件已写入，正在写入副本");
+  const snapshot = new Map(files);
+  fail = true;
+  release();
+  await writer.drain();
+  assert.equal(events.at(-1), "已保存 · 副本写入失败");
+  fail = false;
+  writer.save(raw);
+  await new Promise((r) => setTimeout(r, 350));
+  assert.equal(events.at(-1), "主文件已写入，正在写入副本");
+  writer.save(old);
+  release();
+  await writer.drain();
+  assert.equal(files.get(repo.mainPath), old);
+  assert.equal(files.get("/test/inkboat-recovery.json"), old);
+  writer.save(raw);
+  await new Promise((r) => setTimeout(r, 350));
+  release();
+  await writer.drain();
+  assert.equal(events.at(-1), "已保存");
+  assert.equal(files.get("/test/inkboat-recovery.json"), raw);
+  const reboot = fixture();
+  for (const [k, v] of snapshot) reboot.files.set(k, v);
+  assert.equal((await reboot.repo.load()).data.books[0].name, "更新");
+  assert.equal(reboot.files.get("/test/inkboat-recovery.json"), raw);
+});

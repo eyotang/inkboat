@@ -30,7 +30,12 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return {
       primary: "saved",
       copy,
-      status: copy === "failed" ? "已保存 · 副本写入失败" : "已保存",
+      status:
+        copy === "unchecked"
+          ? "主文件已写入，正在写入副本"
+          : copy === "failed"
+            ? "已保存 · 副本写入失败"
+            : "已保存",
     };
   }
   const current = () => revision;
@@ -148,13 +153,19 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         () => {
           if (id !== revision) return;
           outcome = saved("unchecked");
+          // Minimum progress display time, never a deadline for durable success.
+          let elapsed = false;
           completion = setTimeout(() => {
+            elapsed = true;
             if (id === revision) report(outcome.status);
           }, 220);
           pending = pending
             .then(async () => {
               if (id === revision) await saveCopy(raw, id);
-              if (id === revision) outcome = saved("saved");
+              if (id === revision) {
+                outcome = saved("saved");
+                if (elapsed) report(outcome.status);
+              }
             })
             .catch(() => {
               if (id === revision) {
