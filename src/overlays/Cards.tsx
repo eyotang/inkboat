@@ -19,8 +19,10 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
           />
         </View>
         <Text class="dark:text-[#faf7ef]">
-          本书 · {m.kind()} · {m.results().length} 条
+          {m.global()?"全库":"本书"} · {m.kind()} · {m.results().length} 条
         </Text>
+        {m.kind()==="灵感"&&!m.editing()?<Action label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
+        {m.active()&&(m.global()||m.active()?.syncJot)?<Text class="dark:text-white">正在编辑 · {m.source(m.active()!)}{m.active()?.syncJot?" · 同步至速记，移至废稿会解除关联":""}</Text>:null}
         {m.editing() ? (
           <View class="gap-1">
             {m.removed() ? (
@@ -81,7 +83,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                 value={m.query()}
                 onChange={(e) => m.query.set(e.value)}
               />
-              <Action label="新建卡片" run={m.add} />
+              {!m.global()?<Action label="新建卡片" run={m.add}/>:null}
               <Action
                 label={m.removed() ? "返回在用" : "查看废稿"}
                 run={() => m.removed.set(!m.removed())}
@@ -89,7 +91,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
             </View>
             {m.results().map((card) => (
               <Action
-                label={card.title || "未命名卡片"}
+                label={(m.global()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
                 run={() => m.selected.set(card)}
               />
             ))}

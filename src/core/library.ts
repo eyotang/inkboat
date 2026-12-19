@@ -47,6 +47,7 @@ export const defaults = {
   spaces: false,
   hiddenMenus: 0,
   quickPolish: false,
+  phoneWidth:375,shape:"灵动岛",
   challenge:0,
   voice:"Tingting",rate:180,
   scale:0,grid:false,pulse:false,paper:"",
@@ -86,6 +87,8 @@ export function decode(raw: string | null | undefined): Library {
   prefs.spaces ??= false;
   prefs.hiddenMenus ??= 0;
   prefs.quickPolish ??= false;
+  prefs.phoneWidth??=375;prefs.shape??="灵动岛";
+  if(![320,375,390,430].includes(prefs.phoneWidth)||!["刘海屏","灵动岛","挖孔屏"].includes(prefs.shape))throw Error("预览设置异常")
   prefs.challenge??=0;
   if(![0,10,20,60,300].includes(prefs.challenge))throw Error("挑战设置异常")
   prefs.voice??="Tingting";prefs.rate??=180;
@@ -156,6 +159,8 @@ export function decode(raw: string | null | undefined): Library {
     b.cards ??= [];
     validateCards(b.cards);
     b.jot ??= "";
+    const synced=b.cards.filter(x=>x.syncJot)
+    if(synced.length>1||synced.some(x=>x.removed||x.content!==b.jot))throw Error("速记关联异常")
     if (typeof b.jot !== "string") throw Error("速记异常");
     b.runs ??= [];
     if (

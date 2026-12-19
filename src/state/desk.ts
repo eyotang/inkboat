@@ -43,6 +43,8 @@ export function createDesk({ b, c, data, edit }: Session, nav: Navigation) {
     jot: (v: string) =>
       edit(() => {
         b().jot = v;
+        const linked = b().cards.find((x) => x.syncJot);
+        if (linked) linked.content = v;
       }),
     terms: (v: string) =>
       edit(() => {

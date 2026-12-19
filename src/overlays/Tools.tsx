@@ -1,3 +1,4 @@
+import {Panes} from "./Panes";
 import {Listening} from "../settings/Listening";
 import {Overview} from "../settings/Overview";
 import {Appearance} from "../settings/Appearance";
@@ -70,6 +71,7 @@ export function Tools(p: { app: ApplicationState }) {
         <Action label="参考与素材" run={()=>p.app.cards.show("大纲")}/>
         <Order app={p.app}/>
         <Overview app={p.app}/>
+        <Panes app={p.app}/>
         <Listening app={p.app}/>
         <Action label="切换打字音" run={p.app.toggleSound} />
         <Transfers app={p.app} />

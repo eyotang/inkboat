@@ -1,23 +1,35 @@
-import {rankFiles,removeRank} from "./cache";
-import {speak} from "./speech";
+import { pane } from "./panes";
+import { rankFiles, removeRank } from "./cache";
+import { speak } from "./speech";
 import { createHash } from "crypto";
 import process from "process";
 import { readFile, writeFile, rename, mkdir } from "fs/promises";
-import { Picker, registerFont, Storage, setFontScale, setColorScheme } from "nsh";
+import {
+  Picker,
+  registerFont,
+  Storage,
+  setFontScale,
+  setColorScheme,
+} from "nsh";
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
-  font:registerFont,
-  rankFiles,removeRank,
+  pane,
+  font: registerFont,
+  rankFiles,
+  removeRank,
   speak,
   fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,
   storage: Storage,
-  scale:setFontScale,
+  scale: setFontScale,
   scheme: setColorScheme,
   window: () => {
     const win = currentWindow();
-    return { mode: () => win.state()?.mode ?? "normal", set: (mode) => win.setMode(mode) };
+    return {
+      mode: () => win.state()?.mode ?? "normal",
+      set: (mode) => win.setMode(mode),
+    };
   },
   minute: 60000,
   readText: (path) => readFile(path, "utf8"),

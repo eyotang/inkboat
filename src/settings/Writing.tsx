@@ -27,6 +27,7 @@ export function Writing(p: { app: ApplicationState }) {
         value={b().jot}
         onChange={(e) => jot(e.value)}
       />
+      <Action label={p.app.cards.synced()?"停止同步并保留灵感卡":"同步速记到灵感卡"} run={p.app.cards.sync}/>
       <Text class="dark:text-[#faf7ef]">自定义敏感词库 · 以空格或逗号分隔</Text>
       <Input
         testID="terms"

@@ -5,21 +5,50 @@ import type { Navigation } from "./navigation";
 import type { createAssistant } from "./assistant";
 
 export function createCards(
-  { b, c, edit, ready }: Session,
+  { b, data, edit, ready }: Session,
   nav: Navigation,
   assistant: ReturnType<typeof createAssistant>,
 ) {
   const kind = signal<Kind>("大纲"),
     query = signal(""),
     removed = signal(false);
+  const global = signal(false);
+  const owner = () =>
+    global() ? data().books.find((x) => x.cards.includes(selected()!)) : b();
   const selected = signal<Card | null>(null);
   const active = () =>
-    b().cards.find(
+    owner()?.cards.find(
       (x) => x === selected() && x.kind === kind() && x.removed === removed(),
     );
   const editing = computed<boolean>(() => !!active());
-  const results = () => findCards(b().cards, kind(), query(), removed());
+  const synced = () => b().cards.find((x) => x.syncJot);
+  function sync() {
+    edit(() => {
+      const link = synced();
+      if (link) {
+        delete link.syncJot;
+        return;
+      }
+      b().cards.push({
+        syncJot: true,
+        title: "灵感速记",
+        kind: "灵感",
+        content: b().jot,
+        removed: false,
+      });
+    });
+  }
+  const source = (card: Card) =>
+    data().books.find((x) => x.cards.includes(card))?.name;
+  const results = () =>
+    findCards(
+      global() ? data().books.flatMap((x) => x.cards) : b().cards,
+      kind(),
+      query(),
+      removed(),
+    );
   function show(value: Kind) {
+    global.set(false);
     nav.enter();
     nav.section.set("参考");
     kind.set(value);
@@ -41,19 +70,21 @@ export function createCards(
     if (!card || card.removed) return;
     edit(() => {
       card[key] = value;
+      if (card.syncJot && key === "content") owner()!.jot = value;
     });
   }
   function toggle() {
     const card = active();
     if (!card) return;
     edit(() => {
+      delete card.syncJot;
       card.removed = !card.removed;
     });
     selected.set(null);
   }
   function move(step: 1 | -1) {
     const card = active();
-    if (card) edit(() => shiftCard(b().cards, card, step));
+    if (card) edit(() => shiftCard(owner()!.cards, card, step));
   }
   function compose(text: string, selection = false) {
     if (!selection) assistant.selection.reset();
@@ -69,6 +100,10 @@ export function createCards(
     else compose(assistant.selection.capture(), true);
   }
   return {
+    global,
+    source,
+    synced,
+    sync,
     kind,
     query,
     removed,

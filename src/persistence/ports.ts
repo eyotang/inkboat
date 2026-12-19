@@ -13,11 +13,23 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
-  font(data:Uint8Array):Promise<{family:string}>;
-  rankFiles():Promise<{name:string,size:number,time:number}[]>;
-  removeRank(entry:{name:string,size:number,time:number}):Promise<void>;
-  speak(text:string,voice:string,rate:number):{done:Promise<boolean>;stop():void};
-  scale(scale:number|"system"):void;
+  pane(
+    kind: "pet" | "reference" | "phone",
+    render: () => unknown,
+  ): { close(): void; resize(width: number, height: number): void };
+  font(data: Uint8Array): Promise<{ family: string }>;
+  rankFiles(): Promise<{ name: string; size: number; time: number }[]>;
+  removeRank(entry: {
+    name: string;
+    size: number;
+    time: number;
+  }): Promise<void>;
+  speak(
+    text: string,
+    voice: string,
+    rate: number,
+  ): { done: Promise<boolean>; stop(): void };
+  scale(scale: number | "system"): void;
   scheme(theme: "system" | "light" | "dark"): void;
   window(): { mode(): Mode; set(mode: Mode): void };
   pick(): Promise<

@@ -1,11 +1,12 @@
-import {createStudio} from "./studio";
-import {createFonts} from "./fonts";
-import {createChallenge} from "./challenge";
-import {createCache} from "./cache";
-import {createReading} from "./reading";
-import {createRelations} from "./relations";
-import {createPaper} from "./paper";
-import {createQueue} from "./queue";
+import { createPanes } from "./panes";
+import { createStudio } from "./studio";
+import { createFonts } from "./fonts";
+import { createChallenge } from "./challenge";
+import { createCache } from "./cache";
+import { createReading } from "./reading";
+import { createRelations } from "./relations";
+import { createPaper } from "./paper";
+import { createQueue } from "./queue";
 import { createAppearance } from "./appearance";
 import { createSuggestion } from "./suggestion";
 import { createCards } from "./cards";
@@ -27,24 +28,25 @@ export function createApplication(disk: Desktop, services: Services) {
   const exchange = createExchange(session, navigation, disk);
   const backups = createBackups(session, navigation, disk);
   const assistant = createAssistant(session, navigation, services.runLocal);
-  const cards=createCards(session,navigation,assistant);
+  const cards = createCards(session, navigation, assistant);
   const charts = createCharts(disk, services.qimao);
   const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
-    studio:createStudio(session,disk,services.runLocal,assistant.model),
-    fonts:createFonts(disk),
-    cache:createCache(disk),
-    challenge:createChallenge(session,navigation),
-    reading:createReading(session,disk,navigation),
-    paper:createPaper(session,disk),
+    panes: createPanes(disk, session, navigation),
+    studio: createStudio(session, disk, services.runLocal, assistant.model),
+    fonts: createFonts(disk),
+    cache: createCache(disk),
+    challenge: createChallenge(session, navigation),
+    reading: createReading(session, disk, navigation),
+    paper: createPaper(session, disk),
     order: createOrder(session),
     catalog: createCatalog(session, disk),
     navigation,
     exchange,
     backups,
     assistant,
-    queue:createQueue(session,services.runLocal,assistant.model),
+    queue: createQueue(session, services.runLocal, assistant.model),
     charts,
     suggestion: createSuggestion(
       session,
@@ -52,7 +54,8 @@ export function createApplication(disk: Desktop, services: Services) {
       assistant,
       services.streamLocal,
     ),
-    cards,relations:createRelations(session,cards),
+    cards,
+    relations: createRelations(session, cards),
     appearance,
     toggleSound: appearance.toggleSound,
     desk: createDesk(session, navigation),
