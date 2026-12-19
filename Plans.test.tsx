@@ -94,3 +94,56 @@ test("连续输入后无目标退格仍作用在当前建书字段", async () =>
   }
   expect(a.requests().length).toBe(0);
 });
+
+for (const change of [true, false])
+  test("后台细纲" + (change ? "迟到不覆盖" : "收起后回读"), async () => {
+    const row = {
+      direction: "冒险",
+      idea: "渡口",
+      platform: "连载",
+      reader: "青年",
+      genre: "奇幻",
+      model: "fixture",
+      step: 3,
+      outline: "海上\n离港",
+      settings: "有风",
+      created: false,
+    };
+    const raw = JSON.stringify({
+      index: 0,
+      books: [
+        {
+          name: "港口",
+          notes: "",
+          plans: [row],
+          index: 0,
+          chapters: [{ title: "序", body: "", history: [] }],
+        },
+      ],
+    });
+    const a = await open("./App.tsx", {
+      ...opts,
+      storage: { "library.v1": raw, "library.v1.backup": raw },
+      network: {
+        "POST http://127.0.0.1:11434/api/generate": {
+          body: '{"response":',
+          parts: [{ body: '"远方来信"}', delay: 450 }],
+        },
+      },
+    });
+    await a.waitFor("已保存");
+    await a.keyboard.press("mod+k");
+    await a.type("id:globalQuery", "工作流建书");
+    await a.keyboard.press("enter");
+    await a.press("续跑 1 · 渡口");
+    await a.press("预览后台细纲输入");
+    await a.press("确认发送到本机模型");
+    await a.waitFor("细纲生成中，可暂存并收起");
+    if (change) await a.type("id:plan-details", "手填稿");
+    await a.press("暂存并收起");
+    await a.wait(950);
+    const owner = JSON.parse(a.storage()["library.v1"]).books[0];
+    console.log("后台返回", owner.plans[0].details, owner.runs.length);
+    expect(owner.plans[0].details).toBe(change ? "手填稿" : "远方来信");
+    expect(owner.runs.length).toBe(change ? 0 : 1);
+  });

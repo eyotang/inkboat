@@ -8,9 +8,12 @@ import type { ApplicationState } from "../state/application";
 import { kinds } from "../core/cards";
 export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) {
   const m = p.app.cards;
+  const height = () => Math.max(96, Math.min(288, windowSize().height - 268));
+  const compact = () => height() < 224 && m.kind()==="灵感" && !m.editing() && !m.removed();
   return (
-    <Scroll style={{ height: Math.max(96, Math.min(288, windowSize().height - 268)) }}>
+    <Scroll testID="cardScroll" style={{ height: height() }}>
       <View class="gap-2">
+        <View class="gap-2" style={{minHeight:compact()?height():0}}>
         <View class="flex-row flex-wrap gap-3">
           {kinds.map((kind) => (
             <Action label={kind + "卡"} run={() => m.show(kind)} />
@@ -35,10 +38,14 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
               />
             </View>
         ) : null}
+        <View class="flex-row items-center gap-3">
         <Text class="dark:text-[#faf7ef]">
           {m.global()?"全库":"本书"} · {m.kind()} · {m.results().length} 条
         </Text>
         {m.kind()==="灵感"&&!m.editing()?<Action label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
+        {compact()?<Text class="text-xs dark:text-white">下滑查看标签与速存</Text>:null}
+        </View>
+        </View>
         {m.active()&&(m.global()||m.active()?.syncJot)?<Text class="dark:text-white">正在编辑 · {m.source(m.active()!)}{m.active()?.syncJot?" · 同步至速记，移至废稿会解除关联":""}</Text>:null}
         {m.kind()==="灵感"&&!m.editing()&&!m.removed()?<Sparks app={p.app}/>:null}
         {m.editing() ? (
@@ -92,7 +99,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
             </View>
           </View>
         ) : (
-          <View class="gap-1">
+          <View class="gap-1" style={{paddingBottom: compact() && m.results().length ? height()%40 : 0}}>
             {m.results().map((card) => (
               <Action
                 label={(m.global()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
