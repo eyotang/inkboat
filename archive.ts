@@ -319,6 +319,8 @@ export function exportArchive(data: Library, original?: Uint8Array) {
   const w: Writing = base?.w ?? { chapters: [], versions: [], settings: [] };
   const settings = base?.settings ?? {},
     fonts = base?.fonts ?? [];
+  const allocGroup = allocator(lib.groups),
+    groupMap = new Map<string, number>();
   const allocBook = allocator(lib.books),
     allocVol = allocator(lib.volumes),
     allocChapter = allocator(lib.chapters);
@@ -343,7 +345,19 @@ export function exportArchive(data: Library, original?: Uint8Array) {
       createTime: iso,
       updateTime: iso,
     };
-    if (!old) lib.books.push(record);
+    if (!old) {
+      const legacy = (b as Book & { legacy?: Row }).legacy;
+      for (const group of legacy?.groups ?? []) {
+        const groupKey = JSON.stringify([legacy?.source, group.id]);
+        if (!groupMap.has(groupKey)) {
+          const key = allocGroup(group.id);
+          groupMap.set(groupKey, key);
+          lib.groups.push({ ...JSON.parse(group.payload), id: key });
+        }
+        record.groupId = String(groupMap.get(groupKey));
+      }
+      lib.books.push(record);
+    }
     if (record.title !== b.name) record.title = b.name;
     if ((record.intro ?? "") !== b.notes) record.intro = b.notes;
     const map = new Map<string, string>();
@@ -367,6 +381,20 @@ export function exportArchive(data: Library, original?: Uint8Array) {
           bookId,
         });
     }
+    const reordered = (records: Row[], ordered: string[]) => {
+      const sorted = records
+        .slice()
+        .sort((a, b) => a.sortNo - b.sortNo || Number(a.id) - Number(b.id));
+      if (sorted.some((r, i) => ordered[i] !== String(r.id)))
+        records.forEach((r) => {
+          r.sortNo = ordered.indexOf(String(r.id)) + 1;
+        });
+    };
+    reordered(
+      lib.volumes.filter((v) => String(v.bookId) === bookId && !v.deletedAt),
+      [...map.values()],
+    );
+    const chapterOrder = new Map<string, string[]>();
     for (const [i, row] of transfer.chapters.entries()) {
       const c = b.chapters[i],
         vid = map.get(String(row.volumeId));
@@ -381,6 +409,8 @@ export function exportArchive(data: Library, original?: Uint8Array) {
             )
           : null;
       const cid = prev?.id ?? allocChapter(row.id);
+      if (!chapterOrder.has(vid)) chapterOrder.set(vid, []);
+      chapterOrder.get(vid)!.push(String(cid));
       if (i === b.index) record.lastChapterId = cid;
       const { textContent, contentJson, ...meta } = row;
       if (!prev)
@@ -466,6 +496,12 @@ export function exportArchive(data: Library, original?: Uint8Array) {
           createdAt: now - j,
         });
       }
+    }
+    for (const [vid, order] of chapterOrder) {
+      reordered(
+        lib.chapters.filter((c) => String(c.volumeId) === vid && !c.deletedAt),
+        order,
+      );
     }
   }
   validate(lib, w, fonts, settings);

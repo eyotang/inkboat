@@ -6,10 +6,13 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
   const first = (new Date(year, month, 1).getDay() + 6) % 7;
   const last = new Date(year, month + 1, 0).getDate();
   const totals = Array<number>(last).fill(0);
+  let ai = 0;
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
       totals.forEach((_, i) => {
-        totals[i] += c.days[prefix + String(i + 1).padStart(2, "0")] ?? 0;
+        const key = prefix + String(i + 1).padStart(2, "0");
+        totals[i] += c.days[key] ?? 0;
+        ai += c.aiDays?.[key] ?? 0;
       });
   const cells = [
     ...Array<number>(first).fill(0),
@@ -30,6 +33,8 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
       cells.slice(i * 7, i * 7 + 7),
     ),
     totals,
+    ai,
+    other: totals.reduce((n, v) => n + v, 0) - ai,
   };
 }
 

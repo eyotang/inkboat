@@ -334,3 +334,34 @@ for (const names of [[], ["空卷", "卷乙"]]) {
     expect(b.chapters[0].body).toBe("开篇");
   });
 }
+test("独立空卷建章、全书替换二次确认和单章恢复", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 800,
+    platform: "macos",
+  });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "旧稿甲");
+  await app.press("工具");
+  await app.type("id:volumeName", "卷乙");
+  await app.press("新建空卷");
+  await app.waitFor("已建立空卷");
+  await app.press("在空卷新建章节 · 卷乙");
+  await app.type("id:draft", "旧稿乙");
+  await app.press("替换");
+  await app.type("id:find", "旧稿");
+  await app.type("id:replacement", "新稿");
+  await app.press("全书替换");
+  await app.waitFor("确认替换 2 章");
+  expect(app.value("id:draft")).toBe("旧稿乙");
+  await app.press("确认替换 2 章");
+  await app.waitFor("已保存");
+  const chapters = JSON.parse(app.storage()["library.v1"]).books[0].chapters;
+  expect(chapters[0].body).toBe("新稿甲");
+  expect(chapters[1].body).toBe("新稿乙");
+  await app.press("历史");
+  await app.press("恢复上版");
+  await app.waitFor("已保存");
+  expect(app.value("id:draft")).toBe("旧稿乙");
+});

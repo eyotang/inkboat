@@ -1,5 +1,5 @@
 import { importArchive, exportArchive, archiveScope, digest } from "./archive";
-import { outline } from "./workflow";
+import { parseOutline, runLocal, type Run, type Task } from "./workflow";
 import {
   RichEditor,
   createRichEditor,
@@ -51,6 +51,8 @@ import {
   replace,
   write,
   move,
+  createVolume,
+  volumeOrder,
 } from "./library";
 
 const dark = () => colorScheme() === "dark";
@@ -226,28 +228,71 @@ function App() {
     idea = signal(""),
     workflowStatus = signal("");
   const proposal = signal<{ name: string; titles: string[] } | null>(null);
+  const activeRun = signal<Run | null>(null);
   let generating = false;
-  async function generate() {
-    if (generating) return;
+  function review(r: Run | null) {
+    if (r && !b().runs?.includes(r)) return;
+    activeRun.set(r);
+    workflowStatus.set(r?.output ?? "");
+    try {
+      proposal.set(
+        r?.task === "章纲" && !r.applied ? parseOutline(r.output) : null,
+      );
+    } catch {
+      proposal.set(null);
+      workflowStatus.set("无法解析保存的章纲");
+    }
+  }
+  async function generate(task: Task = "章纲") {
+    if (generating || !ready()) return;
     generating = true;
-    proposal.set(null);
+    const owner = b();
+    review(null);
     workflowStatus.set("生成中");
     try {
-      const result = await outline(model(), idea());
-      proposal.set(result);
-      workflowStatus.set([result.name, ...result.titles].join("\n"));
+      const result = await runLocal(model(), idea(), task);
+      if (task === "章纲") parseOutline(result.output);
+      if (!ready() || !data().books.includes(owner)) throw Error();
+      edit(() => {
+        owner.runs ??= [];
+        owner.runs.unshift(result);
+      });
+      if (owner === b()) review(result);
+      else workflowStatus.set("已保存在发起作品的工作流历史中");
     } catch {
       workflowStatus.set(
-        "未能生成，请检查本机 Ollama、已下载的本地模型、构思及返回格式",
+        "未能生成，请检查本机 Ollama、已下载的本地模型、输入及返回格式",
       );
     } finally {
       generating = false;
     }
   }
+  function acceptText(notes: boolean) {
+    const run = activeRun();
+    if (!run || run.applied || !b().runs?.includes(run) || !ready()) return;
+    edit(() => {
+      if (notes) b().notes = [b().notes, run.output].filter(Boolean).join("\n");
+      else {
+        snapshot(c());
+        write(
+          c(),
+          [c().body, run.output].filter(Boolean).join("\n"),
+          new Date(),
+          true,
+        );
+      }
+      run.applied = true;
+    });
+    review(null);
+    panel.set(false);
+  }
   function adopt() {
     const result = proposal();
-    if (!result || !ready()) return;
+    const run = activeRun();
+    if (!result || !ready() || !run || run.applied || !b().runs?.includes(run))
+      return;
     edit(() => {
+      run.applied = true;
       data().index =
         data().books.push({
           ...book(1),
@@ -258,8 +303,7 @@ function App() {
           })),
         }) - 1;
     });
-    proposal.set(null);
-    workflowStatus.set("");
+    review(null);
     enter();
   }
   const ranks = signal(""),
@@ -336,6 +380,32 @@ function App() {
     } catch {
       if (id === requestId) ranks.set("七猫读取失败，请重试");
     }
+  }
+  const volumeInput = signal(""),
+    volumeStatus = signal("");
+  function addVolume() {
+    edit(() => {
+      if (!createVolume(b(), volumeInput())) {
+        volumeStatus.set("请输入未使用的卷名");
+        return;
+      }
+      volumeStatus.set("已建立空卷");
+      volumeInput.set("");
+    });
+  }
+  const replaceRequest = signal("");
+  const replacementToken = () =>
+    JSON.stringify([revision, data().index, query(), replacement()]);
+  function replaceBook() {
+    if (!query()) return;
+    if (replaceRequest() !== replacementToken()) {
+      replaceRequest.set(replacementToken());
+      return;
+    }
+    replaceRequest.set("");
+    edit(() => {
+      for (const item of b().chapters) replace(item, query(), replacement());
+    });
   }
   const emptyVolumes = () =>
     (b().volumeNames ?? []).filter(
@@ -1105,6 +1175,17 @@ function App() {
                     <Text class="dark:text-[#faf7ef]">
                       普通编辑保留标题、段落和行内标记。复杂节点请在排版模式修改，转纯文本前自动留版。
                     </Text>
+                    <View class="flex-row gap-2">
+                      <Input
+                        class="flex-1 h-9 dark:text-[#faf7ef]"
+                        placeholder="新卷名"
+                        testID="volumeName"
+                        value={volumeInput()}
+                        onChange={(e) => volumeInput.set(e.value)}
+                      />
+                      <Action label="新建空卷" run={addVolume} />
+                    </View>
+                    <Text class="dark:text-[#faf7ef]">{volumeStatus()}</Text>
                     {emptyVolumes().map((v) => (
                       <Action
                         label={"在空卷新建章节 · " + v}
@@ -1114,7 +1195,14 @@ function App() {
                               ...chapter(b().chapters.length + 1),
                               volume: v,
                             });
-                            b().index = b().chapters.length - 1;
+                            const added = b().chapters.at(-1)!;
+                            const order = volumeOrder(b());
+                            b().chapters.sort(
+                              (a, b) =>
+                                order.indexOf(a.volume) -
+                                order.indexOf(b.volume),
+                            );
+                            b().index = b().chapters.indexOf(added);
                             panel.set(false);
                           })
                         }
@@ -1256,6 +1344,10 @@ function App() {
                       />
                     </View>
                     <Text class="dark:text-[#faf7ef]">{grid().title}</Text>
+                    <Text class="dark:text-[#faf7ef]">
+                      本月模型采纳 {grid().ai} 字 · 其他输入 {grid().other}{" "}
+                      字（含粘贴和旧记录）
+                    </Text>
                     <View class="flex-row">
                       {"一二三四五六日".split("").map((day) => (
                         <Text class="flex-1 dark:text-[#faf7ef]">{day}</Text>
@@ -1348,8 +1440,8 @@ function App() {
                     <Action label="读取文件备份" run={loadSlot} />
                     <Text class="dark:text-[#faf7ef]">{stats(data())}</Text>
                     <Text class="dark:text-[#faf7ef]">
-                      工作流建书 · 仅向本机 Ollama
-                      发送下方构思。请使用已下载的本地模型。
+                      工作流建书及改稿 · 仅向本机 Ollama
+                      发送手动填写的输入。请使用本地模型，结果及用量保存在本书历史。
                     </Text>
                     <Input
                       placeholder="本地模型名"
@@ -1357,15 +1449,63 @@ function App() {
                       onChange={(e) => model.set(e.value)}
                     />
                     <Input
-                      placeholder="新书构思"
+                      placeholder="构思、章纲、待改片段或自定义指令"
+                      multiline
+                      class="h-24 dark:text-[#faf7ef]"
                       value={idea()}
                       onChange={(e) => idea.set(e.value)}
                     />
-                    <Action label="生成书名和章纲" run={generate} />
+                    <Action label="生成书名和章纲" run={() => generate()} />
+                    {(
+                      [
+                        ["正文", "设定", "润色"],
+                        ["扩写", "纠错", "取名"],
+                        ["简介", "拆解", "自定义"],
+                      ] as Task[][]
+                    ).map((line) => (
+                      <View class="flex-row gap-3">
+                        {line.map((t) => (
+                          <Action label={t} run={() => generate(t)} />
+                        ))}
+                      </View>
+                    ))}
                     <Text class="dark:text-[#faf7ef]">{workflowStatus()}</Text>
                     {proposal() ? (
                       <Action label="按章纲新建作品" run={adopt} />
                     ) : null}
+                    {activeRun() &&
+                    !activeRun()?.applied &&
+                    !proposal() &&
+                    b().runs?.includes(activeRun()!) ? (
+                      <View class="flex-row gap-2">
+                        <Action
+                          label="追加本章"
+                          run={() => acceptText(false)}
+                        />
+                        <Action label="追加设定" run={() => acceptText(true)} />
+                        <Action label="放弃采纳" run={() => review(null)} />
+                      </View>
+                    ) : null}
+                    <Text class="dark:text-[#faf7ef]">
+                      本书工作流历史 · 输入 / 输出 token
+                    </Text>
+                    {(b().runs ?? []).map((r) => (
+                      <Action
+                        label={
+                          r.task +
+                          " · " +
+                          r.model +
+                          " · " +
+                          r.inputTokens +
+                          " / " +
+                          r.outputTokens +
+                          (r.applied ? " 已采纳" : " 待查看") +
+                          " · " +
+                          new Date(r.time).toLocaleString()
+                        }
+                        run={() => review(r)}
+                      />
+                    ))}
                     <Text class="dark:text-[#faf7ef]">{rankTitle()}</Text>
                     <View class="flex-row gap-2">
                       <Action
@@ -1462,6 +1602,20 @@ function App() {
                             edit(() => replace(c(), query(), replacement()))
                           }
                         />
+                        {query() ? (
+                          <Action
+                            label={
+                              replaceRequest() === replacementToken()
+                                ? "确认替换 " +
+                                  b().chapters.filter((x) =>
+                                    x.body.includes(query()),
+                                  ).length +
+                                  " 章"
+                                : "全书替换"
+                            }
+                            run={replaceBook}
+                          />
+                        ) : null}
                       </View>
                     </View>
                   ) : null}

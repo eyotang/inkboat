@@ -127,15 +127,61 @@ test("混合标记普通输入、分段、替换、恢复和 ZIP 往返", async 
   assert.equal(result.history.length, c.history.length);
 });
 
-test("IDB 清单严格对应表集合，按原版前缀和会话数组计数",()=>{
- const fixture=(declared)=>packed((f,m)=>{
-   const table=(name,records)=>{f["idb/"+name+".json"]=encode({db:"fixture",store:"records",records});};
-   table("reference",[{key:"1",value:{}}]);
-   table("workflow",[{key:"run:1",value:{}},{key:"meta",value:{}}]);
-   table("chat",[{key:"sessions:1",value:[1,2]},{key:"messages:1",value:[1]}]);
-   m.counts.idb=declared;
- });
- const valid={reference:1,workflow:1,chat:2};
- assert.equal(importArchive(fixture(valid),"a").entries,8);
- for(const bad of [{...valid,reference:99},{...valid,chat:1},{...valid,workflow:2},{...valid,other:0},{chat:2,workflow:1}])assert.throws(()=>importArchive(fixture(bad),"a"),/资料/);
+test("IDB 清单严格对应表集合，按原版前缀和会话数组计数", () => {
+  const fixture = (declared) =>
+    packed((f, m) => {
+      const table = (name, records) => {
+        f["idb/" + name + ".json"] = encode({
+          db: "fixture",
+          store: "records",
+          records,
+        });
+      };
+      table("reference", [{ key: "1", value: {} }]);
+      table("workflow", [
+        { key: "run:1", value: {} },
+        { key: "meta", value: {} },
+      ]);
+      table("chat", [
+        { key: "sessions:1", value: [1, 2] },
+        { key: "messages:1", value: [1] },
+      ]);
+      m.counts.idb = declared;
+    });
+  const valid = { reference: 1, workflow: 1, chat: 2 };
+  assert.equal(importArchive(fixture(valid), "a").entries, 8);
+  for (const bad of [
+    { ...valid, reference: 99 },
+    { ...valid, chat: 1 },
+    { ...valid, workflow: 2 },
+    { ...valid, other: 0 },
+    { chat: 2, workflow: 1 },
+  ])
+    assert.throws(() => importArchive(fixture(bad), "a"), /资料/);
+});
+test("移动卷章后保留独立空卷及章节 ID", async () => {
+  const { move, createVolume } = await import("./library.ts");
+  const fresh = initial(),
+    b = fresh.books[0];
+  b.chapters[0].title = "原甲";
+  b.chapters.push(
+    { ...chapter(2), title: "原乙" },
+    { ...chapter(3), volume: "卷二", title: "原丙" },
+  );
+  createVolume(b, "空卷");
+  const first = exportArchive(fresh),
+    data = importArchive(first, "a").data;
+  const originalIds = data.books[0].chapters.map(c=>c.legacy.chapter.id);
+  move(data.books[0], 1);
+  move(data.books[0], 1, true);
+  const result = importArchive(exportArchive(data, first), "b").data.books[0];
+  assert.deepEqual(result.volumeNames, ["卷二", "第一卷", "空卷"]);
+  assert.deepEqual(
+    result.chapters.map((c) => c.title),
+    ["原丙", "原乙", "原甲"],
+  );
+  assert.deepEqual(
+    result.chapters.map((c) => c.legacy.chapter.id),
+    originalIds.reverse(),
+  );
 });

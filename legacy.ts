@@ -1,4 +1,4 @@
-import { book, chapter, count, decode } from "./library.ts";
+import { book, chapter, count, decode, volumeOrder } from "./library.ts";
 type Row = Record<string, any>;
 export async function legacy(
   query: (sql: string) => Promise<Row[]>,
@@ -181,6 +181,11 @@ export function compatible(b: ReturnType<typeof book>) {
       sortNo: volumes.length + 1,
     });
   }
+  const order = volumeOrder(b);
+  const originalOrder = volumes.map((v) => v.id);
+  volumes.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
+  if (volumes.some((v, i) => v.id !== originalOrder[i]))
+    volumes.forEach((v, i) => (v.sortNo = i + 1));
   const chapters = b.chapters.map((c, i) => {
     const row = existing[i];
     while (ids.has(String(next))) next++;

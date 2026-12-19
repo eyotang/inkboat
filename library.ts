@@ -5,6 +5,7 @@ export const chapter = (n: number) => ({
   rich: null as import("nsh/base").RichNodeJSON | null,
   formats: [] as Format[],
   days: {} as Record<string, number>,
+  aiDays: {} as Record<string, number>,
   saved: 0,
   title: "第" + n + "章",
   body: "",
@@ -14,6 +15,7 @@ export const book = (n: number) => ({
   archive: null as null | { source: string; batch: string },
   name: "作品 " + n,
   notes: "",
+  runs: [] as import("./workflow").Run[],
   volumeNames: [] as string[],
   chapters: [chapter(1)],
   index: 0,
@@ -59,13 +61,33 @@ export function decode(raw: string | null | undefined): Library {
       (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
+    b.runs ??= [];
+    if (
+      !Array.isArray(b.runs) ||
+      b.runs.some(
+        (r) =>
+          !r ||
+          typeof r.task !== "string" ||
+          typeof r.output !== "string" ||
+          typeof r.model !== "string" ||
+          !Number.isFinite(r.time),
+      )
+    )
+      throw Error("工作流记录异常");
     for (const c of b.chapters) {
       c.volume ??= "第一卷";
       c.days ??= {};
+      c.aiDays ??= {};
       c.saved ??= 0;
       if (
         typeof c.volume !== "string" ||
         !Number.isFinite(c.saved) ||
+        typeof c.aiDays !== "object" ||
+        Array.isArray(c.aiDays) ||
+        Object.entries(c.aiDays).some(
+          ([day, n]) =>
+            !Number.isSafeInteger(n) || n < 0 || n > (c.days[day] ?? 0),
+        ) ||
         typeof c.days !== "object" ||
         Array.isArray(c.days) ||
         Object.values(c.days).some((n) => !Number.isSafeInteger(n) || n < 0)
@@ -275,6 +297,7 @@ export function write(
   c: ReturnType<typeof chapter>,
   text: string,
   now = new Date(),
+  ai = false,
 ) {
   if (c.body === text) return;
   if (c.body && (!c.saved || now.getTime() - c.saved >= 60000)) {
@@ -287,7 +310,12 @@ export function write(
     String(now.getDate()).padStart(2, "0"),
   ].join("-");
   c.days ??= {};
-  c.days[day] = (c.days[day] ?? 0) + Math.max(0, count(text) - count(c.body));
+  const added = Math.max(0, count(text) - count(c.body));
+  c.days[day] = (c.days[day] ?? 0) + added;
+  if (ai) {
+    c.aiDays ??= {};
+    c.aiDays[day] = (c.aiDays[day] ?? 0) + added;
+  }
   if (!activeFormat(c)) {
     c.body = text;
     c.rich = null;
@@ -304,19 +332,30 @@ export function write(
   }
   plainChange(c, text, start, end, text.slice(start, to));
 }
+export function volumeOrder(b: ReturnType<typeof book>) {
+  return [
+    ...new Set([...(b.volumeNames ?? []), ...b.chapters.map((c) => c.volume)]),
+  ];
+}
+export function createVolume(b: ReturnType<typeof book>, name: string) {
+  const title = name.trim();
+  const volumes = volumeOrder(b);
+  if (!title || volumes.includes(title)) return false;
+  b.volumeNames = [...volumes, title];
+  return true;
+}
 export function move(b: ReturnType<typeof book>, delta: number, whole = false) {
   const current = b.chapters[b.index];
   if (!current) return;
-  const rows = whole
-    ? [...new Set(b.chapters.map((c) => c.volume))]
-    : b.chapters.map((_, i) => String(i));
+  const rows = whole ? volumeOrder(b) : b.chapters.map((_, i) => String(i));
   const i = whole ? rows.indexOf(current.volume) : b.index;
   const j = i + delta;
   if (j < 0 || j >= rows.length) return;
   [rows[i], rows[j]] = [rows[j], rows[i]];
-  if (whole)
+  if (whole) {
+    b.volumeNames = rows;
     b.chapters.sort((a, b) => rows.indexOf(a.volume) - rows.indexOf(b.volume));
-  else if (b.chapters[j].volume === current.volume)
+  } else if (b.chapters[j].volume === current.volume)
     b.chapters = rows.map((n) => b.chapters[Number(n)]);
   b.index = b.chapters.indexOf(current);
 }
