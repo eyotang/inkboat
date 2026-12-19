@@ -1,3 +1,4 @@
+import {verifyNotes,chapterFields,bookFields,type Notes} from "./journal.ts";
 import {validateSkills,type Skill} from "./skills.ts";
 
 import {validatePlans,type Plan} from "./plans.ts";
@@ -15,7 +16,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
-  ...({} as {studyId?:number}),
+  ...({} as {studyId?:number;studyNotes?:Notes;pace?:number}),
   listen:0,
   bookmark:-1,
   step:null as Step|null,
@@ -43,6 +44,7 @@ export const book = (n: number) => ({
   name: "作品 " + n,
   notes: "",
   jot: "",
+  ...({} as {studyNotes?:Notes}),
   skills: [] as Skill[],
   agentContext: {记忆:"",故事状态:"",技能指令:""},
   cards: [] as Card[],
@@ -182,6 +184,7 @@ export function decode(raw: string | null | undefined): Library {
       throw Error("章节索引异常");
     if(b.skills===undefined)b.skills=[];
     validateSkills(b.skills);
+    verifyNotes(b.studyNotes,bookFields);
     b.agentContext ??= {记忆:"",故事状态:"",技能指令:""};
     if([b.agentContext.记忆,b.agentContext.故事状态,b.agentContext.技能指令].some(v=>typeof v!=="string"))throw Error("对话参考异常");
     b.cards ??= [];
@@ -210,6 +213,7 @@ export function decode(raw: string | null | undefined): Library {
     validateSteps(b);
     const studyIds=new Set<number>();
     for (const c of b.chapters) {
+      verifyNotes(c.studyNotes,chapterFields,c.pace);
       if(c.studyId!==undefined){
         if(!Number.isSafeInteger(c.studyId)||c.studyId<1||studyIds.has(c.studyId))throw Error("拆解章节编号异常");
         studyIds.add(c.studyId);

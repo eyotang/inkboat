@@ -1,3 +1,4 @@
+import {createJournal} from "./journal";
 import {studyPlan,claimStudy} from "../core/report";
 import {createReport} from "./report";
 import { IncompleteReply } from "../core/writing";
@@ -52,9 +53,10 @@ export function createStudio(
   const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
   const directory = createThreads(session, busy, select, threadId);
   const context = createContext(session, () => preview.set(null));
+  const journal=createJournal(session,disk);
   const report=createReport(disk,()=>plan().markdown());
   function reset() {
-    report.close();
+    journal.reset();report.close();
     context.reset();
     preview.set(null);
     question.set("");
@@ -235,7 +237,7 @@ export function createStudio(
     });
   }
   return {
-    report,
+    journal,report,
     context,
     directory,
     opened,

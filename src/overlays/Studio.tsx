@@ -1,3 +1,4 @@
+import {Journal} from "./Journal";
 import {Input} from "nsh/base";
 import {Skills} from "./Skills";
 import {Context} from "./Context";
@@ -24,6 +25,7 @@ export function Studio(p: { app: ApplicationState }) {
           <Text class="dark:text-[#faf7ef]">
             拆解工作台 · 当前作品 {p.app.session.b().name}
           </Text>
+          <Journal app={p.app}/>
           <Action label="选择 TXT 分章拆解" run={m.pick} />
           <Action label="选择 Markdown、Word DOCX 或 EPUB 提取文字" run={m.pick}/>
           {m.staged() ? (
