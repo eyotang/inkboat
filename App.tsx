@@ -31,7 +31,7 @@ function App(){
   const matches=()=>b().chapters.map((item,i)=>({item,i})).filter(({item})=>item.title.includes(query())||item.body.includes(query()))
   return <View class="flex-1 flex-row bg-[#faf9f5]">
     <View class="w-[230px] bg-[#e7eee9] p-4 gap-3">
-      <Text class="text-xl font-bold text-[#245e55]">砚舟 · 书架</Text>
+      <Text class="text-xl font-bold text-[#245e55]">砚舟 InkBoat · 书架</Text>
       <Action label="新建作品" run={()=>edit(()=>{data().index=data().books.push(book(data().books.length+1))-1;query.set("")})}/>
       <Scroll class="flex-1"><Each of={data().books.map((item,i)=>({item,i}))}>{row=>
         <Button class="py-2" onPress={()=>edit(()=>{data().index=row().i;query.set("")})}><Text>{row().i===data().index?"● ":""}{row().item.name}</Text></Button>
