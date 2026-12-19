@@ -18,7 +18,7 @@ import {
   Storage,
 } from "nsh";
 import { Window } from "nsh/desktop";
-import { Button, Input, TextView, Tooltip } from "nsh/base";
+import { Button, Input, TextView } from "nsh/base";
 import {
   initial,
   decode,
@@ -366,13 +366,7 @@ function App() {
                       </Text>
                     ) : null}
                     <Button
-                      tooltip={
-                        <Tooltip>
-                          <Text class="dark:text-[#faf7ef]">
-                            {row().item.title}
-                          </Text>
-                        </Tooltip>
-                      }
+                      testID={"chapter-" + row().i}
                       class="py-3"
                       onPress={() => {
                         edit(() => {
