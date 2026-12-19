@@ -22,6 +22,3 @@ export function onClosing(request: () => Promise<boolean>) {
     }),
   );
 }
-export function closeWindow() {
-  currentWindow().close();
-}

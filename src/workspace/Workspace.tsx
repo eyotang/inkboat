@@ -1,3 +1,4 @@
+import {RescueCopy} from "../overlays/RescueCopy";
 import {Palette} from "../overlays/Palette";
 import {Recovery} from "../overlays/Recovery";
 import type { ApplicationState } from "../state/application";
@@ -45,6 +46,8 @@ function Unlocked(p: { app: ApplicationState }) {
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
       {p.app.closing.warning()?<View class="gap-2 bg-[#fff2cc] p-2">
       <Text class="text-[#854216]">{p.app.closing.warning()}</Text>
+      {hasFiles?<View><Action label="另存应急备份" run={p.app.exchange.rescue}/><Text class="text-[#854216]">{p.app.exchange.rescueStatus()}</Text></View>:null}
+      <RescueCopy label="展开当前全库 JSON" raw={()=>JSON.stringify(p.app.session.data())}/>
       <View class="flex-row gap-2"><Action label="继续编辑" run={p.app.closing.cancel}/>
       {p.app.closing.canLeave()?<Action label="确认仍要关闭" run={p.app.leave}/>:null}
       </View>
@@ -60,7 +63,7 @@ function Unlocked(p: { app: ApplicationState }) {
         <View class="flex-row">
           <Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>
           {ready() ? (
-            <Action label="重试保存" run={() => edit(() => {})} />
+            <Action label="重试保存" run={() => {p.app.closing.cancel();edit(() => {})}} />
           ) : null}
         </View>
       ) : null}

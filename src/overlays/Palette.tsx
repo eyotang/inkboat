@@ -1,5 +1,6 @@
+import { RescueCopy } from "./RescueCopy";
 
-import { View, Text, Scroll, cleanup, keymap } from "nsh";
+import { signal, View, Text, Scroll, cleanup, keymap } from "nsh";
 import { Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
@@ -31,7 +32,7 @@ export function Palette(p: { app: ApplicationState }) {
     } else if (row.title === "模型管理" || row.title === "工作流建书") {
       nav.typesetting.set(null);
       nav.enter();
-      app.plans.open.set(row.title==="工作流建书");
+      app.plans.open.set(row.title === "工作流建书");
       nav.section.set("模型草稿");
     } else {
       if (row.title === "竞品拆书" || row.title === "Agent 写作")
@@ -52,7 +53,9 @@ export function Palette(p: { app: ApplicationState }) {
       </View>
       {m.detail() ? (
         <Scroll class="flex-1">
-          {m.detail() === "码字统计" ? (
+          {m.detail() === "问题反馈" ? (
+            <Feedback />
+          ) : m.detail() === "码字统计" ? (
             <BackupSettings app={app} />
           ) : m.detail() === "榜单风向" ? (
             <Charts app={app} />
@@ -69,11 +72,16 @@ export function Palette(p: { app: ApplicationState }) {
 function Results(p: { app: ApplicationState; choose: (i: number) => void }) {
   const m = p.app.palette,
     choose = p.choose;
+  const reveal: (() => void)[] = [];
+  function move(step: number) {
+    m.move(step);
+    reveal[m.cursor()]?.();
+  }
   cleanup(
     keymap.bind(
       {
-        down: () => m.move(1),
-        up: () => m.move(-1),
+        down: () => move(1),
+        up: () => move(-1),
         enter: () => choose(m.cursor()),
       },
       { when: "always", overFocused: true },
@@ -91,20 +99,47 @@ function Results(p: { app: ApplicationState; choose: (i: number) => void }) {
       />
       <Scroll class="flex-1">
         {m.results().map((row, i) => (
-          <Action
-            label={
-              (i === m.cursor() ? "› " : "") +
-              (row.id
-                ? "作品 · " + row.title + " #" + row.id
-                : "功能 · " + row.title)
-            }
-            run={() => choose(i)}
-          />
+          <View
+            ref={(ref) => {
+              reveal[i] = () =>
+                ref.reveal({ vertical: "nearest", animated: false });
+            }}
+          >
+            <Action
+              label={
+                (i === m.cursor() ? "› " : "") +
+                (row.id
+                  ? "作品 · " + row.title + " #" + row.id
+                  : "功能 · " + row.title)
+              }
+              run={() => choose(i)}
+            />
+          </View>
         ))}
         {!m.results().length ? (
           <Text class="dark:text-white">没有匹配的作品或功能</Text>
         ) : null}
       </Scroll>
+    </View>
+  );
+}
+
+function Feedback() {
+  const text = signal("");
+  return (
+    <View class="gap-3">
+      <Text class="dark:text-white">
+        反馈草稿仅在本页保留，请勿填写密钥或稿件。关闭即清空，不会发送。
+      </Text>
+      <Input
+        testID="feedback"
+        multiline
+        class="h-32 dark:text-white"
+        placeholder="现象、复现步骤和期待结果"
+        value={text()}
+        onChange={(e) => text.set(e.value)}
+      />
+      <RescueCopy label="展开反馈草稿" raw={text} />
     </View>
   );
 }

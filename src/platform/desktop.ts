@@ -1,5 +1,5 @@
 import {ensureDirectory,archiveEntries} from "./archives";
-import {onClosing,closeWindow} from "./closing";
+import {onClosing} from "./closing";
 import { pane } from "./panes";
 import { rankFiles, removeRank } from "./cache";
 import { speak } from "./speech";
@@ -17,7 +17,7 @@ import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
   ensureDirectory,archiveEntries,
-  onClosing,closeWindow,
+  onClosing,
   pane,
   font: registerFont,
   rankFiles,
@@ -31,6 +31,7 @@ export const desktop: Desktop = {
   window: () => {
     const win = currentWindow();
     return {
+      close: () => win.close(),
       mode: () => win.state()?.mode ?? "normal",
       set: (mode) => win.setMode(mode),
     };

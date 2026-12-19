@@ -1,3 +1,4 @@
+import { appendLibrary } from "../core/identity.ts";
 import { createIntegrity } from "./integrity.ts";
 import { decode, type Library } from "../core/library.ts";
 import type { Disk } from "./ports.ts";
@@ -47,7 +48,11 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return readRecord(await storage.getItem(backupKey), backupPath);
   }
   async function saveCopy(raw: string, id: number) {
-    if (!dataDir) return storage.setItem(backupKey, raw);
+    if (!dataDir) {
+      await storage.setItem(backupKey, raw);
+      integrity.remember(raw);
+      return;
+    }
     await atomic(backupPath, raw);
     integrity.remember(raw);
     if (id !== revision) return;
@@ -83,7 +88,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     } catch {
       if (!copy) throw Error("无可用副本");
       data = decode(copy);
-      if (dataDir) integrity.remember(copy);
+      integrity.remember(copy);
       outcome = { ...saved("saved"), status: "已恢复备份" };
       if (dataDir)
         try {
@@ -99,7 +104,9 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       return { data, previousPath, status: outcome.status };
     }
     if (raw != null) outcome = saved("unchecked");
-    if (dataDir && raw != null) {
+    // A legacy singleton has no independent replica yet. Verify existing pairs
+    // in both storage modes, using only a matching write intent as authority.
+    if (raw != null && (dataDir || copy != null)) {
       report("正在核对主文件与副本");
       if (pointer === null) await storage.setItem(key, "@file");
       const state = await integrity.inspect(raw, copy);
@@ -137,10 +144,10 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     primary = primary
       .then(async () => {
         if (id !== revision) return;
-        if (!dataDir) return storage.setItem(key, raw);
         await pending;
         if (id !== revision) return;
         await integrity.prepare(raw);
+        if (!dataDir) return storage.setItem(key, raw);
         await atomic(mainPath, raw);
         await storage.setItem(key, "@file");
       })
@@ -247,7 +254,31 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     const { main, backup } = conflict;
     const selected = decode(conflict[choice]);
     const other = choice === "main" ? backup : main;
-    if (!dataDir) throw Error();
+    if (!dataDir) {
+      // Limited host storage cannot guarantee room for two extra archives.
+      // Merge without discarding either book tree. A failed first write leaves both intact.
+      const currentIndex = selected.index;
+      appendLibrary(selected, decode(other));
+      selected.index = currentIndex;
+      const raw = JSON.stringify(selected);
+      if (
+        (await storage.getItem(key)) !== main ||
+        (await readCopy()) !== backup
+      )
+        throw Error("冲突记录已变化");
+      await integrity.prepare(raw);
+      await storage.setItem(key, raw);
+      ++revision;
+      publish(selected);
+      try {
+        await saveCopy(raw, revision);
+        outcome = saved("saved");
+      } catch {
+        outcome = saved("failed");
+      }
+      report(outcome.status);
+      return "";
+    }
     const safety = await snapshot(other);
     const retained = safety.replace("before-restore-", "conflict-choice-");
     await atomic(retained, conflict[choice]);

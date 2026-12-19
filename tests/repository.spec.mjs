@@ -238,3 +238,34 @@ test("slow replica cannot announce success early, including retry and supersedin
   assert.equal((await reboot.repo.load()).data.books[0].name, "更新");
   assert.equal(reboot.files.get("/test/inkboat-recovery.json"), raw);
 });
+test("无目录异稿合并失败不动两键，重试副写失败，重启按意图修复不重复", async () => {
+  const main = "library.v1",
+    copy = main + ".backup";
+  let fail = main;
+  const { files, repo, events } = fixture((k) => {
+    if (k === fail) throw Error("quota");
+  }, null);
+  files.set(main, old);
+  files.set(copy, raw);
+  const { conflict } = await repo.load();
+  let active;
+  const resolve = () =>
+    repo.resolveConflict(conflict, "backup", (v) => (active = v));
+  await assert.rejects(resolve, /quota/);
+  assert.equal(active, undefined);
+  assert.equal(files.get(main), old);
+  assert.equal(files.get(copy), raw);
+  fail = copy;
+  await resolve();
+  assert.equal(active.books.length, 2);
+  assert.equal(active.books[0].name, "更新");
+  assert.equal(files.get(copy), raw);
+  assert.equal(events.at(-1), "主文件已写入，副本写入失败");
+  const cold = fixture(() => {}, null);
+  for (const [k, v] of files) cold.files.set(k, v);
+  const result = await cold.repo.load();
+  assert.equal(result.data.books.length, 2);
+  assert.equal(result.conflict, undefined);
+  assert.equal(cold.files.get(copy), cold.files.get(main));
+  assert.equal(result.status, "已保存");
+});

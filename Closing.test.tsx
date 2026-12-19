@@ -28,3 +28,38 @@ test("退出请求等待主副一致", async () => {
   expect(app.quit()).toBe(true);
   expect(app.storage()["library.v1"]).toBe(app.storage()["library.v1.backup"]);
 });
+for (const choice of ["主", "副"])
+  test("无目录冲突保留双份并重开 " + choice, async () => {
+    const raw = (body: string) =>
+      JSON.stringify({
+        index: 0,
+        books: [
+          {
+            name: "同名",
+            notes: "",
+            index: 0,
+            chapters: [{ title: "同章", body, history: [] }],
+          },
+        ],
+      });
+    const a = await open("./App.tsx", {
+      ...opts,
+      storage: { "library.v1": raw("主稿"), "library.v1.backup": raw("副稿") },
+    });
+    await a.waitFor("主副内容冲突，已禁止写入");
+    expect(a.shows("继续写作")).toBe(false);
+    await a.press("合并并使用" + choice + "稿");
+    await a.waitFor("已保存");
+    await a.press("继续写作");
+    await a.type("id:draft", "续");
+    await a.waitFor("已保存");
+    const data = a.storage();
+    expect(data["library.v1"]).toBe(data["library.v1.backup"]);
+    const rows = JSON.parse(data["library.v1"]).books;
+    expect(rows.length).toBe(2);
+    expect(rows[1].chapters[0].body).toBe(choice === "主" ? "副稿" : "主稿");
+    const next = await open("./App.tsx", { ...opts, storage: data });
+    await next.waitFor("已保存");
+    await next.press("继续写作");
+    expect(next.value("id:draft")).toBe(choice + "稿续");
+  });

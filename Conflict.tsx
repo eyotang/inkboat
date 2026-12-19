@@ -17,7 +17,13 @@ function App() {
       dataDir: "qa",
       fingerprint: (s) => s,
       readText: async (path) => (await desktop.storage.getItem(path))!,
-      atomic: async (path, raw) => desktop.storage.setItem(path, raw as string),
+      atomic: async (path, raw) => {
+        if (path === (await desktop.storage.getItem("inject"))) {
+          await new Promise((r) => setTimeout(r, 400));
+          throw Error("synthetic persistent failure");
+        }
+        await desktop.storage.setItem(path, raw as string);
+      },
     },
     {
       sound: createSound(),

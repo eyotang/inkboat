@@ -289,7 +289,18 @@ export function createExchange(
       confirmReplace.set(false);
     }
   }
-  return {
+  const rescueStatus=signal("");
+  async function rescue(){
+    if(!dataDir)return;
+    const path=dataDir+"/unsaved-"+Date.now()+".json";
+    const raw=JSON.stringify(data());
+    try{
+      await disk.atomic(path,raw);
+      if(await disk.readText(path)!==raw)throw Error();
+      rescueStatus.set("已校验应急备份 "+path);
+    }catch{rescueStatus.set("备份失败，请展开当前全库 JSON 并手动复制")}
+  }
+  return {rescue,rescueStatus,
     append,
     exportBook,
     staged,

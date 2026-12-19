@@ -14,14 +14,14 @@ export function createClosing({
 }: Session) {
   const warning = signal(""),
     composing = signal(false);
-  let busy = false;
+  const busy = signal(false);
   let bypass = -1;
   function cancel() {
     bypass = -1;
     warning.set("");
   }
   async function request() {
-    if (busy) return false;
+    if (busy()) return false;
     cancel();
     if (composing()) {
       warning.set("请先完成或取消输入法组词，再关闭");
@@ -38,7 +38,7 @@ export function createClosing({
       }
       return true;
     }
-    busy = true;
+    busy.set(true);
     try {
       if (!repo.current()) return true;
       if (hasFiles && c().body && !status().includes("失败")) {
@@ -65,10 +65,10 @@ export function createClosing({
       warning.set("关窗检查失败，请先导出备份");
       return false;
     } finally {
-      busy = false;
+      busy.set(false);
     }
   }
   const canLeave = () =>
-    bypass === repo.current() && ready() && !composing() && !busy;
+    bypass === repo.current() && ready() && !composing() && !busy();
   return { request, cancel, canLeave, warning, composing };
 }

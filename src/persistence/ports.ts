@@ -16,7 +16,6 @@ export interface Desktop extends Disk {
   ensureDirectory(path:string):Promise<void>;
   archiveEntries(path:string):Promise<{slot:number,time:number,size:number}[]>;
   onClosing(request:()=>Promise<boolean>):void;
-  closeWindow():void;
   pane(
     kind: "pet" | "reference" | "phone",
     render: () => unknown,
@@ -35,7 +34,7 @@ export interface Desktop extends Disk {
   ): { done: Promise<boolean>; stop(): void };
   scale(scale: number | "system"): void;
   scheme(theme: "system" | "light" | "dark"): void;
-  window(): { mode(): Mode; set(mode: Mode): void };
+  window(): { close():void; mode(): Mode; set(mode: Mode): void };
   pick(): Promise<
     | {
         name: string;

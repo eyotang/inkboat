@@ -83,9 +83,64 @@ for (const choice of ["主文件", "副本"])
     await a.press("读取覆盖前快照");
     await a.press("追加包内作品");
     await a.waitFor("已保存");
-    const books=JSON.parse(a.storage()[m]).books;
+    const books = JSON.parse(a.storage()[m]).books;
     expect(books.length).toBe(2);
     expect(books[0].chapters[0].body).toBe(expected);
-    expect(books[1].chapters[0].body).toBe(choice==="主文件"?"副本乙":"主稿甲");
-    console.log("recovered",books[0].chapters[0].body,books[1].chapters[0].body);
+    expect(books[1].chapters[0].body).toBe(
+      choice === "主文件" ? "副本乙" : "主稿甲",
+    );
+    console.log(
+      "recovered",
+      books[0].chapters[0].body,
+      books[1].chapters[0].body,
+    );
+  });
+for (const fail of ["library", "recovery"])
+  test("持续故障可复制、继续、重试、明确放弃 " + fail, async () => {
+    const m = "qa/inkboat-library.json",
+      b = "qa/inkboat-recovery.json",
+      x = raw("甲");
+    const app = await open("./Conflict.tsx", {
+      width: 640,
+      height: 720,
+      platform: "macos",
+      storage: {
+        [m]: x,
+        [b]: x,
+        "library.v1": "@file",
+        "library.v1.backup": "@file",
+        inject: fail === "library" ? m : b,
+      },
+    });
+    await app.waitFor("已保存");
+    await app.press("继续写作");
+    await app.type("id:draft", "乙");
+    const error =
+      fail === "library"
+        ? "保存失败，请复制备份"
+        : "主文件已写入，副本写入失败";
+    await app.waitFor(error);
+    await app.window("main").pressClose();
+    await app.waitFor("确认仍要关闭");
+    await app.press("另存应急备份");
+    const path = Object.keys(app.storage()).find((k) =>
+      k.includes("unsaved-"),
+    )!;
+    expect(JSON.parse(app.storage()[path]).books[0].chapters[0].body).toBe(
+      "甲乙",
+    );
+    await app.press("展开当前全库 JSON");
+    expect(JSON.parse(app.value("id:rescue")!).books[0].chapters[0].body).toBe(
+      "甲乙",
+    );
+    await app.press("继续编辑");
+    await app.type("id:draft", "丙");
+    await app.waitFor(error);
+    await app.press("重试保存");
+    await app.waitFor(error);
+    expect(app.shows("已保存")).toBe(false);
+    await app.window("main").pressClose();
+    await app.waitFor("确认仍要关闭");
+    await app.press("确认仍要关闭");
+    expect(app.windowIds().length).toBe(0);
   });

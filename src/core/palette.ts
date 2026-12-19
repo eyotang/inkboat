@@ -8,6 +8,7 @@ const features = [
   ["灵感素材", "inspiration linggansucai lgsc linggan"],
   ["模型管理", "models moxingguanli mxgl moxing"],
   ["提示词管理", "prompts tishici"],
+  ["问题反馈","feedback wentifankui wtfk fankui"],
   ["Agent 写作", "agent 对话"],
 ] as const;
 export function paletteResults(
@@ -16,14 +17,14 @@ export function paletteResults(
 ) {
   const q = text.trim().toLowerCase();
   return [
-    ...books
-      .filter((b) => b.name.toLowerCase().includes(q))
-      .slice(0, 20)
-      .map((b) => ({ id: b.localBookId, title: b.name })),
     ...features
       .filter(([title, words]) =>
         (title + " " + words).toLowerCase().includes(q),
       )
       .map(([title]) => ({ id: 0, title })),
+    ...books
+      .filter((b) => b.name.toLowerCase().includes(q))
+      .slice(0, 20)
+      .map((b) => ({ id: b.localBookId, title: b.name })),
   ];
 }

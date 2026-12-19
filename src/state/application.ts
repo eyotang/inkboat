@@ -31,6 +31,7 @@ import { createExchange } from "./exchange";
 import { createBackups } from "./backups";
 export function createApplication(disk: Desktop, services: Services) {
   const session = createSession(disk);
+  const win = disk.window();
   const closing = createClosing(session);
   const navigation = createNavigation(session);
   const exchange = createExchange(session, navigation, disk);
@@ -48,7 +49,7 @@ export function createApplication(disk: Desktop, services: Services) {
     cover: createCover(session, services.cover),
     closing,
     leave: () => {
-      if (closing.canLeave()) disk.closeWindow();
+      if (closing.canLeave()) win.close();
       else closing.cancel();
     },
     panes: createPanes(disk, session, navigation),
