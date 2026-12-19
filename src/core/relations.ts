@@ -38,3 +38,14 @@ export function diagram(cards: Card[]) {
   );
   return { height: Math.ceil(cards.length / 2) * 84, edges };
 }
+export function needsRoleNotice(cards: Card[]) {
+  const actors = cards.filter((c) => c.kind === "角色");
+  const nodes = new Map(actors.map((c) => [c.node, c]));
+  return actors.some(
+    (c) =>
+      c.removed ||
+      c.links?.some((link) =>
+        nodes.get(link.to)?.links?.some((back) => back.to === c.node),
+      ),
+  );
+}

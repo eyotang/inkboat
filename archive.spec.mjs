@@ -203,7 +203,7 @@ test("原版角色库按编号更新，保留分组、头像、别名、关系�
  const cold=importArchive(result,"again").data.books[0].cards;
  assert.deepEqual(cold.map(c=>c.title),["新名","同名","新角"]);assert.equal(cold[2].content,"新备注");
  assert.throws(()=>importArchive(make({...doc,bookId:"2"}),"bad"),/归属/);
- cards[0].removed=true;assert.throws(()=>exportArchive(data,raw),/恢复原角色/);
+ cards[0].removed=true;assert.equal(importArchive(exportArchive(data,raw),"removed").data.books[0].cards[0].removed,true);
 });
 test("本地角色分组跨批同号合并与原版格式重开",async()=>{
  const {combineArchives}=await import("./src/exchange/combine.ts");

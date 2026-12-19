@@ -16,7 +16,7 @@ export function Transfers(p: { app: ApplicationState }) {
     restoreZip,
     saveZip,
     batches,
-    confirmMerge,
+    confirmMerge,confirmRoles,
     cancelMerge,
     pickLibrary,
     cancelZip,
@@ -33,10 +33,11 @@ export function Transfers(p: { app: ApplicationState }) {
       <View class="flex-row gap-2">
         <Action label="选择易作 ZIP" run={stageZip} />
         <Action
-          label={b().archive ? "导出同批 ZIP" : "导出本地作品 ZIP"}
+          label={confirmRoles()?"确认包含角色扩展导出":b().archive ? "导出同批 ZIP" : "导出本地作品 ZIP"}
           run={saveZip}
         />
       </View>
+      {confirmRoles()?<Action label="取消角色扩展导出" run={cancelMerge}/>:null}
       {batches().length > 1 ? (
         <View class="flex-row flex-wrap gap-3">
           <Action

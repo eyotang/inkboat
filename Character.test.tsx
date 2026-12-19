@@ -117,3 +117,42 @@ test("按别名和分组找同名资源，只发送选中卡一次", async () =>
   await a.waitFor("已保存");
   expect(a.requests()[1].body!.includes("南岸")).toBe(false);
 });
+test("角色原档回收、重开恢复与双向连线", async () => {
+  const lib = initial();
+  lib.books[0].cards = ["甲", "乙"].map((title, i) => ({
+    kind: "角色",
+    title,
+    content: "旧档",
+    removed: false,
+    node: i + 1,
+    referenceId: 30 + i,
+    links: [{ to: 2 - i, label: "边" + i }],
+  }));
+  const raw = JSON.stringify(lib);
+  const opts = { platform: "macos" as const, width: 756, height: 760 };
+  let storage = { "library.v1": raw, "library.v1.backup": raw };
+  for (const step of [0, 1, 2]) {
+    const a = await open("./App.tsx", { ...opts, storage });
+    await a.waitFor("已保存");
+    await a.press("继续写作");
+    await a.press("工具");
+    await a.press("参考与素材");
+    await a.press("角色卡");
+    if (step === 1) await a.press("查看废稿");
+    await a.press("甲");
+    if (step === 2) {
+      await a.press("角色关系画布");
+      await a.waitFor("断开 · 边0 → 乙");
+      break;
+    }
+    await a.press(step === 0 ? "移至废稿" : "恢复卡片");
+    await a.waitFor("已保存");
+    const saved = a.storage()["library.v1"];
+    expect(saved).toBe(a.storage()["library.v1.backup"]);
+    const cards = JSON.parse(saved).books[0].cards;
+    expect(cards[0].removed).toBe(step === 0);
+    expect(cards[0].referenceId).toBe(30);
+    expect(cards[1].links[0].label).toBe("边1");
+    storage = { "library.v1": saved, "library.v1.backup": saved };
+  }
+});

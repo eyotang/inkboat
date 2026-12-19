@@ -1,3 +1,4 @@
+import {needsRoleNotice} from "../core/relations";
 import {appendLibrary} from "../core/identity";
 import { combineArchives } from "../exchange/combine";
 import { UnsavedRevision } from "../persistence/repository";
@@ -72,7 +73,7 @@ export function createExchange(
   async function stageZip() {
     if (!ready() || zipBusy) return;
     zipBusy = true;
-    mergeRequest.set(-1);
+    mergeRequest.set(-1);roleRequest.set("");
     staged.set(null);
     confirmReplace.set(false);
     zipMessage.set("");
@@ -104,7 +105,7 @@ export function createExchange(
   async function stagePrevious() {
     if (!ready() || zipBusy || !previousPath()) return;
     zipBusy = true;
-    mergeRequest.set(-1);
+    mergeRequest.set(-1);roleRequest.set("");
     staged.set(null);
     confirmReplace.set(false);
     try {
@@ -159,7 +160,7 @@ export function createExchange(
       await repo.commit(before, raw, safety, () => {
         data.set(next);
         if (safety) previousPath.set(safety);
-        mergeRequest.set(-1);
+        mergeRequest.set(-1);roleRequest.set("");
         staged.set(null);
         confirmReplace.set(false);
       });
@@ -178,7 +179,9 @@ export function createExchange(
       zipBusy = false;
     }
   }
-  const mergeRequest = signal(-1);
+  const mergeRequest = signal(-1),roleRequest=signal("");
+  const roleKey=()=>[data().books[data().index].localBookId,repo.current()].join("/");
+  const confirmRoles=()=>roleRequest()===roleKey();
   function batches() {
     const ids = new Map<string, number>();
     data().books.forEach((book, i) => {
@@ -195,14 +198,23 @@ export function createExchange(
   };
   async function saveZip(all = false) {
     if (!ready() || zipBusy || !dataDir) return;
+    const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));
+    const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，请保留此包。":"";
+    if (!all && warn && !confirmRoles()){
+      mergeRequest.set(-1);
+      roleRequest.set(roleKey());
+      zipMessage.set(notice);
+      return;
+    }
     if (all && !confirmMerge()) {
+      roleRequest.set("");
       mergeRequest.set(repo.current());
       zipMessage.set(
-        "将合并所有在用作品和各来源资料，含私密设置。冲突时取消导出，请确认。",
+        notice+"将合并所有在用作品和各来源资料，含私密设置。冲突时取消导出，请确认。",
       );
       return;
     }
-    mergeRequest.set(-1);
+    mergeRequest.set(-1);roleRequest.set("");
     zipBusy = true;
     try {
       const copy = decode(JSON.stringify(data()));
@@ -283,7 +295,7 @@ export function createExchange(
 
   function cancelZip() {
     if (!zipBusy) {
-      mergeRequest.set(-1);
+      mergeRequest.set(-1);roleRequest.set("");
       staged.set(null);
       zipMessage.set("");
       confirmReplace.set(false);
@@ -310,9 +322,9 @@ export function createExchange(
     stagePrevious,
     restoreZip,
     batches,
-    confirmMerge,
+    confirmMerge,confirmRoles,
     cancelMerge: () => {
-      mergeRequest.set(-1);
+      mergeRequest.set(-1);roleRequest.set("");
       zipMessage.set("");
     },
     saveZip,
