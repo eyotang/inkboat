@@ -28,7 +28,7 @@ export function Transfers(p: { app: ApplicationState }) {
       </Text>
       <Text class="dark:text-[#faf7ef]">
         易作 ZIP ·
-        仅本机。原包会保存在应用目录，附件和设置随同批作品导出，可能包含私密密钥。导入不启用配置。
+        仅本机。原包会保存在应用目录，附件和设置随同批作品导出，可能包含私密密钥。导入不启用配置。时间线连线文字和废稿状态由砚舟扩展保存，砚舟可能只保留事件关联并显示废稿。请另存全库 JSON。
       </Text>
       <View class="flex-row gap-2">
         <Action label="选择易作 ZIP" run={stageZip} />

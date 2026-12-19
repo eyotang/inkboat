@@ -199,7 +199,7 @@ export function createExchange(
   async function saveZip(all = false) {
     if (!ready() || zipBusy || !dataDir) return;
     const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));
-    const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，请保留此包。":"";
+    const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，请保留此包。如需兼容砚舟，请先恢复废稿角色并整理为单条连线。":"";
     if (!all && warn && !confirmRoles()){
       mergeRequest.set(-1);
       roleRequest.set(roleKey());
@@ -244,7 +244,10 @@ export function createExchange(
       try {
         await disk.reveal(path);
       } catch {}
-    } catch {
+    } catch(error) {
+      if(error instanceof Error&&/时间线|角色|参考资料|设定归属/.test(error.message)){
+        zipMessage.set("导出已阻止 · "+error.message+"。请先保留原 ZIP 和砚舟全库 JSON，再核对编号、分组与连线。");return;
+      }
       zipMessage.set(
         all
           ? "跨批导出失败，请分别导出。检查服务记录、设置和附件冲突、同批回收站及总大小。"

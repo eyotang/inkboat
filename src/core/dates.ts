@@ -24,9 +24,26 @@ export function eventDate(title: string) {
   ].join("-");
   return calendarDate(key) ? key : "";
 }
-export function compareEvents(a: { title: string }, b: { title: string }) {
-  const left = eventDate(a.title),
-    right = eventDate(b.title);
+export const eventFields = {
+  timeLabel: "时间标签",
+  timePoint: "时间点",
+  location: "地点",
+  cause: "起因",
+  effect: "结果",
+  note: "备注",
+};
+export type EventFields = Partial<Record<keyof typeof eventFields, string>>;
+type EventCard = { title: string; event?: EventFields };
+export function dateOf(c: EventCard) {
+  return (
+    eventDate(c.event?.timePoint ?? "") ||
+    eventDate(c.event?.timeLabel ?? "") ||
+    eventDate(c.title)
+  );
+}
+export function compareEvents(a: EventCard, b: EventCard) {
+  const left = dateOf(a),
+    right = dateOf(b);
   if (!left && !right) return a.title.localeCompare(b.title);
   if (!left || !right) return left ? -1 : 1;
   return left.localeCompare(right);

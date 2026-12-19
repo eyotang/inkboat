@@ -1,3 +1,4 @@
+import { timelineCards, saveEvents } from "./timeline.ts";
 import { descriptions, validProfile, type Profile } from "../core/character.ts";
 import type { Card } from "../core/cards.ts";
 type Row = Record<string, any>;
@@ -20,12 +21,34 @@ function record(table: Row, bookId: string) {
   const matches = table.records.filter((r: Row) => String(r.key) === bookId);
   if (matches.length > 1) throw Error("参考资料重复");
   const value = matches[0]?.value;
-  if (value?.version !== 1) return;
+  if (value?.version !== 1) {
+    if (
+      table.db === "ew-local-reference" &&
+      (value?.timelineEvents?.length || value?.characters?.length)
+    )
+      throw Error("参考资料版本不支持");
+    return;
+  }
   if (
     String(value.bookId) !== bookId ||
     (value.characters !== undefined && !Array.isArray(value.characters))
   )
     throw Error("角色归属异常");
+  const groups = new Set<string>();
+  for (const g of value.characterGroups ?? []) {
+    if (
+      !g ||
+      String(g.bookId) !== bookId ||
+      !Number.isSafeInteger(g.id) ||
+      groups.has(String(g.id)) ||
+      typeof g.title !== "string"
+    )
+      throw Error("角色分组归属异常");
+    groups.add(String(g.id));
+  }
+  for (const c of value.characters ?? [])
+    if (c.groupId != null && !groups.has(String(c.groupId)))
+      throw Error("角色分组不存在");
   return value;
 }
 const byOrder = (a: Row, b: Row) =>
@@ -88,7 +111,7 @@ export function readCharacters(table: Row, bookId: string): Card[] {
       (b.links ??= []).push({ to: a.node!, label: edge.inkboatReverseLabel });
     }
   }
-  return cards;
+  return doc ? [...cards, ...timelineCards(doc, bookId, cards.length)] : cards;
 }
 export function characterWriter(table: Row) {
   const ids = new Set<number>();
@@ -99,7 +122,7 @@ export function characterWriter(table: Row) {
   let next = 1;
   return (bookId: string, cards: Card[], original: boolean) => {
     const actors = cards.filter((c) => c.kind === "角色");
-    if (!actors.length) return false;
+    if (!actors.length && !cards.some((c) => c.kind === "时间线")) return false;
     let doc = record(table, bookId);
     if (!doc) {
       if (table.records.some((r: Row) => String(r.key) === bookId))
@@ -115,7 +138,11 @@ export function characterWriter(table: Row) {
     const rows: Row[] = (doc.characters ??= []);
     const order: Row[] = [];
     const seen = new Set<number>();
-    let changed = false;
+    let changed = saveEvents(doc, bookId, cards, original, () => {
+      while (ids.has(next)) next++;
+      ids.add(next);
+      return next++;
+    });
     for (const card of actors) {
       let row: Row;
       if (original && card.referenceId !== undefined) {

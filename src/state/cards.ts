@@ -137,6 +137,11 @@ export function createCards(
   return {
     tag,
     tags,labels,
+    editEvent(key:keyof import("../core/dates").EventFields,value:string){
+      const card=active();
+      if(!card||card.removed||card.kind!=="时间线")return;
+      edit(()=>{card.event={...card.event,[key]:value}});
+    },
     profile(change:Profile){
       const card=active();
       if(!card||card.removed||card.kind!=="角色")return;

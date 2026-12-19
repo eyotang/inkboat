@@ -187,7 +187,7 @@ test("移动卷章后保留独立空卷及章节 ID", async () => {
 });
 test("原版角色库按编号更新，保留分组、头像、别名、关系和其他资料",()=>{
  const key="idb/reference.json";
- const doc={version:1,bookId:"1",characters:[{id:13,bookId:"1",name:"同名",sortNo:3,role:1,aliases:["海"],voice:"短句",groupId:18,avatar:"图",relationships:{ref:8}},{id:6,bookId:"1",name:"同名",sortNo:1,role:3}],characterGroups:[{id:18,title:"船队"}],characterRelations:[{id:90,bookId:"1",fromId:13,toId:6,label:"亲人",relationType:"family"}],characterCanvasPositions:{13:{x:50,y:70}},worldSettings:[{id:3,name:"遗迹"}]};
+ const doc={version:1,bookId:"1",characters:[{id:13,bookId:"1",name:"同名",sortNo:3,role:1,aliases:["海"],voice:"短句",groupId:18,avatar:"图",relationships:{ref:8}},{id:6,bookId:"1",name:"同名",sortNo:1,role:3}],characterGroups:[{id:18,bookId:"1",title:"船队"}],characterRelations:[{id:90,bookId:"1",fromId:13,toId:6,label:"亲人",relationType:"family"}],characterCanvasPositions:{13:{x:50,y:70}},worldSettings:[{id:3,name:"遗迹"}]};
  const make=value=>packed((f,m)=>{m.counts.idb.reference=1;f[key]=encode({db:"ew-local-reference",store:"book-reference",keyPath:null,records:[{key:"1",value}]})});
  const raw=make(doc),sha=digest(raw),data=importArchive(raw,"role").data;
  const cards=data.books[0].cards;

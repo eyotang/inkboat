@@ -1,5 +1,5 @@
 import {Character} from "./Character";
-import {eventDate} from "../core/dates";
+import {eventFields,dateOf} from "../core/dates";
 import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
@@ -69,7 +69,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                   value={m.active()?.title ?? ""}
                   onChange={(e) => m.update("title", e.value)}
                 />
-                {m.kind()==="时间线"?<Text class="dark:text-white">{eventDate(m.active()?.title??"")||"标题以年月日开头可按日期排序，未识别的排在后面"}</Text>:null}
+                {m.kind()==="时间线"?<Text class="dark:text-white">{dateOf(m.active()!)||"标题以年月日开头可按日期排序，未识别的排在后面"}</Text>:null}
                 {m.kind()==="角色"&&m.active()?.content===""?<Action label="填入角色模板" run={m.characterTemplate}/>:null}
                 <Input
                   testID="cardContent"
@@ -84,6 +84,10 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
             {m.kind()==="角色"&&!m.removed()&&m.active()?.title?<Action label="高亮下一处角色名" run={()=>p.locate(m.active()?.title??"")}/>:null}
             {m.kind()==="角色"&&!m.removed()?<Character cards={m}/>:null}
             <Relations app={p.app}/>
+            {m.kind()==="时间线"&&!m.removed()?<View class="gap-1">
+            {(Object.keys(eventFields) as (keyof typeof eventFields)[]).map(k=><Field testID={"event-"+k} placeholder={eventFields[k]} value={m.active()?.event?.[k]??""} change={v=>m.editEvent(k,v)}/>)}
+            </View>:null}
+
             <View class="flex-row flex-wrap gap-3">
               <Action label="返回列表" run={() => m.selected.set(null)} />
               {!m.removed() && m.kind() !== "时间线" ? (

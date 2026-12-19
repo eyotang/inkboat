@@ -82,3 +82,11 @@ test("同前缀超长事件的完整索引和双向排序",async()=>{
  await a.waitFor("事件 1 → 事件 3 · 因果");await a.waitFor("事件 1 · "+titles[0]);
  await a.press("按日期查看关系图");await a.waitFor("事件 3 → 事件 2 · 因果");await a.waitFor("事件 2 · "+titles[2]);
 });
+test("编辑原版时间标签和摘要，重开后按实际日期排列",async()=>{
+ const a=await openCards(["晚潮","早潮"]);await a.press("晚潮");
+ await a.type("id:event-timeLabel","2026-02-10");await a.type("id:event-location","码头");await a.press("返回列表");
+ await a.press("早潮");await a.type("id:event-timePoint","2026-01-01");await a.waitFor("已保存");
+ const b=await openCards([],a.storage());await b.press("晚潮");expect(b.value("id:event-location")).toBe("码头");
+ await b.press("时间线关系图");await b.press("按日期查看关系图");
+ const rows=b.texts();expect(rows[rows.findIndex(s=>s.includes("由「"))+1]).toBe("早潮");
+});

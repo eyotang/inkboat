@@ -1,5 +1,5 @@
 import { describe, validProfile, type Profile } from "./character.ts";
-import { compareEvents } from "./dates.ts";
+import { compareEvents, type EventFields } from "./dates.ts";
 export const kinds = [
   "大纲",
   "角色",
@@ -14,6 +14,7 @@ export type Kind = (typeof kinds)[number];
 export type Card = {
   character?: Profile;
   referenceId?: number;
+  event?: EventFields;
   tag?: string;
   syncJot?: boolean;
   node?: number;
@@ -32,7 +33,14 @@ export function validateCards(cards: Card[]) {
         (c.syncJot !== undefined &&
           (typeof c.syncJot !== "boolean" || c.kind !== "灵感")) ||
         (c.referenceId !== undefined &&
-          (c.kind !== "角色" || !Number.isSafeInteger(c.referenceId))) ||
+          (!["角色", "时间线"].includes(c.kind) ||
+            !Number.isSafeInteger(c.referenceId))) ||
+        (c.event !== undefined &&
+          (c.kind !== "时间线" ||
+            !c.event ||
+            typeof c.event !== "object" ||
+            Array.isArray(c.event) ||
+            Object.values(c.event).some((v) => typeof v !== "string"))) ||
         (c.character !== undefined &&
           (c.kind !== "角色" || !validProfile(c.character))) ||
         !kinds.includes(c.kind) ||
