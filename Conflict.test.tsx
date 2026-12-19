@@ -130,6 +130,8 @@ for (const fail of ["library", "recovery"])
       "甲乙",
     );
     await app.press("展开当前全库 JSON");
+    expect(app.storage()[path] === app.value("id:rescue")).toBe(true);
+    console.log("emergency verified", fail, app.storage()[path].length);
     expect(JSON.parse(app.value("id:rescue")!).books[0].chapters[0].body).toBe(
       "甲乙",
     );
