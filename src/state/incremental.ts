@@ -1,0 +1,71 @@
+import { signal } from "nsh";
+import type { Desktop } from "../persistence/ports";
+import { loadIncrement, saveIncrement } from "../persistence/incremental";
+import type { Session } from "./session";
+import type { Navigation } from "./navigation";
+export function createIncremental(
+  disk: Desktop,
+  { ready, data }: Session,
+  nav: Navigation,
+  path: () => string,
+) {
+  const message = signal(""),
+    busy = signal(false),
+    number = signal("");
+  async function save() {
+    if (!ready() || busy()) return;
+    busy.set(true);
+    message.set("正在校验增量块");
+    try {
+      const folder = path(),
+        raw = JSON.stringify(data()),
+        copies = data().preferences.copies;
+      const key = "increment.cursor." + data().preferences.archiveDir;
+      await disk.ensureDirectory(folder);
+      const cursor = Number((await disk.storage.getItem(key)) ?? 0);
+      const slot =
+        Number.isSafeInteger(cursor) && cursor >= 0 ? cursor % copies : 0;
+      const result = await saveIncrement(disk, folder, slot, raw);
+      await disk.storage.setItem(key, String(slot + 1));
+      if (folder !== path()) {
+        message.set("已写入切换前目录");
+        return;
+      }
+      number.set(String(slot + 1));
+      message.set(
+        "增量备份 " +
+          (slot + 1) +
+          " · 新写 " +
+          result.writes +
+          " / " +
+          result.total +
+          " 个不同章节",
+      );
+    } catch {
+      message.set("增量备份失败，请检查目录、空间及已有数据块");
+    } finally {
+      busy.set(false);
+    }
+  }
+  async function read() {
+    if (!ready() || busy()) return;
+    busy.set(true);
+    message.set("");
+    nav.buffer.set("");
+    try {
+      const folder = path(),
+        slot = Number(number()) - 1;
+      const raw = await loadIncrement(disk, folder, slot);
+      if (folder !== path() || Number(number()) - 1 !== slot || nav.buffer())
+        throw Error();
+      nav.buffer.set(raw);
+      message.set("增量已校验，点击追加导入恢复");
+      nav.message.set(message());
+    } catch {
+      message.set("编号无效、目录变化或增量损坏，未导入");
+    } finally {
+      busy.set(false);
+    }
+  }
+  return { message, busy, number, save, read };
+}

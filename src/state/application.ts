@@ -1,3 +1,4 @@
+import {createIncremental} from "./incremental";
 import {createCover} from "./cover";
 import {createClosing} from "./closing";
 import { createPanes } from "./panes";
@@ -50,6 +51,7 @@ export function createApplication(disk: Desktop, services: Services) {
     navigation,
     exchange,
     backups,
+    incremental:createIncremental(disk,session,navigation,backups.folders.path),
     assistant,
     queue: createQueue(session, services.runLocal, assistant.model),
     charts,

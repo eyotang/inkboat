@@ -3,6 +3,7 @@ import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
 export function Folders(p: { app: ApplicationState }) {
+  const inc=p.app.incremental
   const { folders: f, slotInput, loadSlot, prefs } = p.app.backups;
   return (
     <View class="gap-2">
@@ -44,6 +45,11 @@ export function Folders(p: { app: ApplicationState }) {
           }}
         />
       ))}
+      <Text class="dark:text-white">增量清单独立轮换。共享章节块需随整个目录保留，旧块不会自动清除。</Text>
+      <Action label="立即增量备份" run={inc.save}/>
+      <Input placeholder="增量编号 1–100" value={inc.number()} onChange={e=>inc.number.set(e.value)}/>
+      <Action label="读取增量备份" run={inc.read}/>
+      <Text class="dark:text-white">{inc.message()}</Text>
     </View>
   );
 }
