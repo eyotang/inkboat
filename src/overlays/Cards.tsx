@@ -1,7 +1,7 @@
 import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
-import { Scroll, View, Text } from "nsh";
+import { Scroll, View, Text, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
@@ -9,7 +9,7 @@ import { kinds } from "../core/cards";
 export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) {
   const m = p.app.cards;
   return (
-    <Scroll class="h-72">
+    <Scroll style={{ height: Math.max(96, Math.min(288, windowSize().height - 268)) }}>
       <View class="gap-2">
         <View class="flex-row flex-wrap gap-3">
           {kinds.map((kind) => (
@@ -20,6 +20,21 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
             run={() => p.app.navigation.section.set("")}
           />
         </View>
+        {!m.editing() ? (
+            <View class="flex-row items-center gap-3 pr-3">
+              <Field grow
+                testID="cardQuery"
+                placeholder="查标题或内容"
+                value={m.query()}
+                change={(value) => m.query.set(value)}
+              />
+              {!m.global()?<Action label="新建卡片" run={m.add}/>:null}
+              <Action
+                label={m.removed() ? "返回在用" : "查看废稿"}
+                run={() => m.removed.set(!m.removed())}
+              />
+            </View>
+        ) : null}
         <Text class="dark:text-[#faf7ef]">
           {m.global()?"全库":"本书"} · {m.kind()} · {m.results().length} 条
         </Text>
@@ -78,19 +93,6 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
           </View>
         ) : (
           <View class="gap-1">
-            <View class="flex-row items-center gap-3">
-              <Field grow
-                testID="cardQuery"
-                placeholder="查标题或内容"
-                value={m.query()}
-                change={(value) => m.query.set(value)}
-              />
-              {!m.global()?<Action label="新建卡片" run={m.add}/>:null}
-              <Action
-                label={m.removed() ? "返回在用" : "查看废稿"}
-                run={() => m.removed.set(!m.removed())}
-              />
-            </View>
             {m.results().map((card) => (
               <Action
                 label={(m.global()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
