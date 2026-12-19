@@ -42,3 +42,57 @@ test("读取本机模型不带正文、过滤云端条目、记住及清除默�
   await next.waitFor("已清除默认模型");
   expect(!!next.storage()["model.local.remembered"]).toBe(false);
 });
+test("本机兼容接口主动读取、选用、记住和恢复，无静默回退", async () => {
+  const opts = { platform: "macos" as const, width: 1100, height: 900 };
+  const a = await open("./App.tsx", {
+    ...opts,
+    network: {
+      "GET http://127.0.0.1:11434/v1/models": {
+        body: {
+          data: [
+            { id: "合成模型" },
+            { id: "cloud-only" },
+            { id: "remote", remote_model: "any" },
+          ],
+        },
+      },
+      "POST http://127.0.0.1:11434/v1/chat/completions": {
+        body: {
+          choices: [
+            { message: { content: "合成回答" }, finish_reason: "stop" },
+          ],
+          usage: { prompt_tokens: 9, completion_tokens: 4 },
+        },
+      },
+    },
+  });
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.type("id:draft", "未选正文");
+  await a.press("工具");
+  expect(a.requests().length).toBe(0);
+  await a.press("读取本机兼容模型");
+  await a.waitFor("[v1] 合成模型");
+  expect(a.shows("[v1] cloud-only")).toBe(false);
+  expect(a.shows("[v1] remote")).toBe(false);
+  await a.press("[v1] 合成模型");
+  await a.press("记住此模型");
+  await a.waitFor("已在此设备记住模型名");
+  await a.press("拆解与写作对话");
+  await a.type("id:studioQuestion", "合成问题");
+  await a.press("预览对话输入");
+  expect(a.requests().length).toBe(1);
+  await a.press("确认本机生成");
+  await a.waitFor("合成回答");
+  await a.waitFor("已保存");
+  const body = JSON.parse(a.requests()[1].body!);
+  expect(body.model).toBe("合成模型");
+  expect(body.messages[0].content.includes("合成问题")).toBe(true);
+  expect(body.messages[0].content.includes("未选正文")).toBe(false);
+  const cold = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await cold.waitFor("已保存");
+  await cold.press("继续写作");
+  await cold.press("工具");
+  expect(cold.value("id:localModel")).toBe("[v1] 合成模型");
+  expect(cold.requests().length).toBe(0);
+});

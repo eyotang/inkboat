@@ -24,7 +24,7 @@ export function ModelTools(p: { app: ApplicationState }) {
     <View class="gap-3">
 
       <Text class="dark:text-[#faf7ef]">
-        工作流建书及改稿 · 仅向本机 Ollama
+        工作流建书及改稿 · 本机 127.0.0.1:11434，默认 Ollama，带 [v1] 前缀使用兼容对话接口。
         点击生成才发送下方输入，请先核对选区或草稿。请使用本地模型，结果及用量保存在本书历史。
       </Text>
       <Input

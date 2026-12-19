@@ -2,7 +2,7 @@ import type { Chart, RankingRow } from "../core/charts";
 import type { Task, Run } from "../core/writing";
 
 export interface Services {
-  models?: () => Promise<string[]>;
+  models?: (compatible?:boolean) => Promise<string[]>;
   cover?: (prompt: string) => Promise<string>;
   streamLocal(
     model: string,

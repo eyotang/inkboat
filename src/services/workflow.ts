@@ -1,3 +1,4 @@
+import { generation, completion } from "./compatible.ts";
 import { tasks, type Run, type Task } from "../core/writing.ts";
 export async function runLocal(
   model: string,
@@ -12,23 +13,23 @@ export async function runLocal(
     !Object.hasOwn(tasks, task)
   )
     throw Error("需要本地模型与输入");
-  const response = await request("http://127.0.0.1:11434/api/generate", {
+  const call = generation(model, tasks[task] + "\n" + idea, false);
+  const response = await request(call.url, {
     method: "POST",
     redirect: "error",
     signal: AbortSignal.timeout(90000),
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: model.trim(),
-      stream: false,
-      prompt: tasks[task] + "\n" + idea,
-    }),
+    body: call.body,
   });
   if (!response.ok) throw Error("生成失败");
-  const result = (await response.json()) as {
-    response: string;
-    prompt_eval_count?: number;
-    eval_count?: number;
-  };
+  const data = await response.json();
+  const result = call.compatible
+    ? completion(data as Parameters<typeof completion>[0])
+    : (data as {
+        response: string;
+        prompt_eval_count?: number;
+        eval_count?: number;
+      });
   if (typeof result.response !== "string" || !result.response.trim())
     throw Error("模型没有返回结果");
   return {

@@ -1,3 +1,4 @@
+import { generation, eventReader } from "./compatible.ts";
 import type { Run } from "../core/writing.ts";
 
 export async function streamLocal(
@@ -9,16 +10,17 @@ export async function streamLocal(
 ): Promise<Run> {
   if (!model.trim() || /cloud/i.test(model) || !input.trim())
     throw Error("请填写本地模型与续写输入");
-  const response = await request("http://127.0.0.1:11434/api/generate", {
+  const call = generation(
+    model,
+    "延续片段的文风，只输出新增正文。\n" + input,
+    true,
+  );
+  const response = await request(call.url, {
     method: "POST",
     redirect: "error",
     signal,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: model.trim(),
-      stream: true,
-      prompt: "延续片段的文风，只输出新增正文。\n" + input,
-    }),
+    body: call.body,
   });
   if (!response.ok || !response.body) throw Error("本机流式接口不可用");
   const reader = response.body.getReader(),
@@ -28,9 +30,11 @@ export async function streamLocal(
     finished = false,
     inputTokens = 0,
     outputTokens = 0;
+  const event = eventReader();
   function row(line: string) {
     if (!line.trim()) return;
-    const msg = JSON.parse(line);
+    const msg = call.compatible ? event(line) : JSON.parse(line);
+    if (msg === undefined) return;
     if (finished || msg.error || typeof msg.response !== "string")
       throw Error("续写数据异常");
     output += msg.response;

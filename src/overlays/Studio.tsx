@@ -68,7 +68,7 @@ export function Studio(p: { app: ApplicationState }) {
           {m.preview() && !m.busy() ? (
             <View class="gap-1">
               <Text class="dark:text-[#faf7ef]">
-                确认后发送以下数据、模型名和任务指令到本机 Ollama
+                确认后发送以下数据、模型名和任务指令到本机 127.0.0.1:11434 · {p.app.assistant.model() || "尚未选择模型"}
               </Text>
               <Text class="dark:text-[#faf7ef]">{m.preview()?.text}</Text>
               <Action label="确认本机生成" run={m.confirm} />

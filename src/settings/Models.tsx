@@ -6,7 +6,8 @@ export function Models(p: { app: ApplicationState }) {
   return (
     <View class="gap-1">
       <View class="flex-row flex-wrap gap-2">
-        <Action label="读取本机模型" run={m.refresh} />
+        <Action label="读取本机模型" run={()=>m.refresh()} />
+        <Action label="读取本机兼容模型" run={()=>m.refresh(true)}/>
         <Action label="记住此模型" run={() => m.remember(false)} />
         <Action label="清除默认模型" run={() => m.remember(true)} />
       </View>
