@@ -100,9 +100,9 @@ test("无主记录时读副本，双损坏锁写", async () => {
     storage: { [key]: "{", [key + ".backup"]: "!" },
   });
   await broken.waitFor("读取失败，已禁止写入");
-  await broken.press("继续写作");
-  await broken.press("目录");
-  await broken.press("新建章节");
+  expect(broken.shows("继续写作")).toBe(false);
+  await broken.keyboard.press("mod+s");
+  expect(broken.storage()[key + ".backup"]).toBe("!");
   expect(broken.storage()[key]).toBe("{");
 });
 test("非法备份不替换作品", async () => {
@@ -139,7 +139,7 @@ test("百万字书库载入和编辑", async () => {
   await app.press("继续写作");
   await app.press("新建章节");
   await app.type("text:开始写作", "尾");
-  await app.waitFor("已保存 · 副本写入失败");
+  await app.waitFor("主文件已写入，副本写入失败");
   expect(
     JSON.parse(app.storage()["library.v1"]).books[0].chapters[1].body,
   ).toBe("尾");

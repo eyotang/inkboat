@@ -44,7 +44,7 @@ for phase in ("single","overlap","reboot"):
     print(log,flush=True)
     if phase!="reboot":
         assert log.count("PAUSE 正在提交恢复")==1 and "STILL 正在提交恢复" in log
-        assert "FAILED COPY 已保存 · 副本写入失败 1" in log and "DRAINED null" in log
+        assert "FAILED COPY 主文件已写入，副本写入失败 1" in log and "DRAINED null" in log
     if phase=="overlap":assert "LATER 1" in log
     assert "END "+phase+" 已保存 null "+("海风" if phase=="single" else "新修订")+" true" in log
     assert next(d.glob("Library/**/inkboat-library.json")).read_bytes()==next(d.glob("Library/**/inkboat-recovery.json")).read_bytes()

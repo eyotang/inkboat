@@ -27,6 +27,7 @@ export function ModelTools(p: { app: ApplicationState }) {
         点击生成才发送下方输入，请先核对选区或草稿。请使用本地模型，结果及用量保存在本书历史。
       </Text>
       <Input
+        class="h-9 text-[#282621] dark:text-[#faf7ef] bg-white dark:bg-[#20393a] px-2"
         testID="localModel"
         placeholder="本地模型名"
         value={model()}

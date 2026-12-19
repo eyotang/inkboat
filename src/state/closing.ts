@@ -56,7 +56,7 @@ export function createClosing({
         warning.set(
           saved.primary === "failed"
             ? "本次修改未保存，退出将丢失修改"
-            : "主稿已保存，副本写入失败",
+            : "主文件已写入，副本写入失败",
         );
         return false;
       }

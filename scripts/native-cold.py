@@ -76,5 +76,5 @@ for phase in phases:
             assert "丁 丁 丁" in log
             assert any("丙".encode() in p.read_bytes() for p in d.glob("Library/**/before-restore-*.json"))
         if phase=="edit":assert "LOCK false" in log and "丙 丙 丙" in log
-        if phase=="retry":assert "BEFORE retry 已保存 · 副本写入失败" in log
+        if phase=="retry":assert "BEFORE retry 主文件已写入，副本写入失败" in log
 print("REPRODUCED" if baseline else "PASS")

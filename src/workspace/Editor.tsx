@@ -27,10 +27,10 @@ export function Editor(p: { app: ApplicationState }) {
   return (
     <View class="flex-1">
       {section()==="参考"?<Cards app={p.app} locate={(word)=>{const range=p.app.assistant.selection.next(word);if(!range)return;draft?.focus();draft?.setSelection(range.start,range.end)}}/>:null}
-      {section()==="模型草稿"?<Scroll class="h-72">
+      {section()==="模型草稿"?<View class="h-72 overflow-hidden pb-2"><Scroll class="flex-1"><View class="pb-8 gap-2">
       <Action label="收起模型草稿" run={()=>section.set("")}/>
       <ModelTools app={p.app}/>
-      </Scroll>:null}
+      </View></Scroll></View>:null}
       {section() === "设定" ? (
         <View class="gap-2 pb-4">
           <Text class="dark:text-[#faf7ef]">作品名</Text>

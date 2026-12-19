@@ -30,7 +30,8 @@ export function Directory(p: { app: ApplicationState }) {
         {b().name}
       </Text>
       <Input
-        placeholder="全书搜索"
+        class="h-9 text-[#282621] dark:text-[#faf7ef] bg-white dark:bg-[#20393a] px-2"
+        testID="bookSearch" placeholder="全书搜索"
         value={query()}
         onChange={(e) => query.set(e.value)}
       />

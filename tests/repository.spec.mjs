@@ -112,7 +112,7 @@ test("copy failure remains visible when restore pointer subsequently fails", asy
   const result = await repo.drain();
   assert.equal(result.primary, "saved");
   assert.equal(result.copy, "failed");
-  assert.equal(events.at(-1), "已保存 · 副本写入失败");
+  assert.equal(events.at(-1), "主文件已写入，副本写入失败");
 });
 test("不同但有效且没有修订证据时禁止覆盖，切换前复核并双存档", async () => {
   const { repo, files } = fixture();
@@ -217,7 +217,7 @@ test("slow replica cannot announce success early, including retry and supersedin
   fail = true;
   release();
   await writer.drain();
-  assert.equal(events.at(-1), "已保存 · 副本写入失败");
+  assert.equal(events.at(-1), "主文件已写入，副本写入失败");
   fail = false;
   writer.save(raw);
   await new Promise((r) => setTimeout(r, 350));

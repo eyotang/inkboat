@@ -63,7 +63,7 @@ for phase in ("seed","discard","cold","retry","saved","secondary","restore","fin
         assert "FAIL WRITE false" in log and "恢复未提交" in log
         if phase=="secondary":
             assert "FAIL POINTER" in log
-            status="已保存" if baseline else "已保存 · 副本写入失败"
+            status="已保存" if baseline else "主文件已写入，副本写入失败"
             assert "AFTER secondary "+status+" 续写丙 续写丙 续写乙 false true" in log
         else:
             status="已保存" if baseline else "保存失败，请复制备份"
