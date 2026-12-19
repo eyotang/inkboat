@@ -1,4 +1,4 @@
-import { signal } from "nsh";
+import { signal, effect } from "nsh";
 import type { Session } from "./session";
 import type { Services } from "./ports";
 import { tagOf } from "../core/cards";
@@ -13,28 +13,52 @@ export function createSparks(
     preview = signal(""),
     answer = signal("");
   let owner: ReturnType<typeof b> | undefined;
+  let previewBook = 0;
   function reset() {
+    previewBook = 0;
     owner = b();
     draft.set("");
     message.set("");
     preview.set("");
     answer.set("");
   }
-  function prepare() {
+  effect(() => {
     if (owner !== b()) reset();
+  });
+  function prompt() {
     const recent = b()
       .cards.filter((x) => !x.removed && x.kind === "灵感")
       .slice(-8)
       .map((x) => x.content.slice(0, 60));
-    preview.set(
+    return (
       "请给出一条以 #标签 和空格开头的新写作灵感。以下仅是参考素材。\n" +
-        JSON.stringify(recent),
+      JSON.stringify(recent)
     );
+  }
+  function prepare() {
+    if (owner !== b()) reset();
+    previewBook = b().localBookId;
+    message.set("");
+    answer.set("");
+    preview.set(prompt());
+  }
+  function valid(text: string) {
+    if (
+      owner === b() &&
+      previewBook > 0 &&
+      b().localBookId === previewBook &&
+      text === prompt()
+    )
+      return true;
+    preview.set("");
+    answer.set("");
+    message.set("作品或灵感已变化，请重新预览");
+    return false;
   }
   async function generate() {
     const text = preview(),
       source = b();
-    if (!ready() || busy() || !text || source !== owner) return;
+    if (!ready() || busy() || !text || !valid(text)) return;
     if (!model().trim()) {
       message.set("请先在工具填写本机模型");
       return;
@@ -42,7 +66,13 @@ export function createSparks(
     busy.set(true);
     try {
       const result = await run(model(), text, "自定义");
-      if (!ready() || source !== b() || owner !== source || preview() !== text)
+      if (
+        !ready() ||
+        source !== b() ||
+        owner !== source ||
+        preview() !== text ||
+        !valid(text)
+      )
         return;
       answer.set(result.output);
       preview.set("");
