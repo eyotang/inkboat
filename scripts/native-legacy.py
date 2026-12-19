@@ -1,5 +1,5 @@
 """Exercise the native importer with a stubbed picker and synthetic five-table database."""
-import pathlib, tempfile, shutil, os, subprocess, json, time, sqlite3, hashlib
+import socket, pathlib, tempfile, shutil, os, subprocess, json, time, sqlite3, hashlib
 root=pathlib.Path(__file__).resolve().parent.parent
 d=pathlib.Path(tempfile.mkdtemp(prefix="legacy-",dir=root/".tools"))
 for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts"):
@@ -26,6 +26,8 @@ src=src.replace('status.set(raw == null ? "尚未写入" : "已保存");','''sta
 setTimeout(async()=>{
   if(!raw){await pickLibrary();console.log("PICK",message());append();}
   await new Promise(resolve=>setTimeout(resolve,900));
+  const compat=readTransfer(JSON.stringify(compatible(b())));
+  console.log("COMPAT",compat.books[0].volumeNames.join(","),compat.books[0].chapters.map(c=>c.body).join(","));
   const copy=decode(JSON.stringify(data()));
   const book=copy.books[1];
   console.log("EXPORT",status(),book.volumeNames.join(","),book.chapters.map(c=>c.body).join(","),book.chapters[1].formatted.doc.content[0].content[0].marks[0].type);
@@ -33,8 +35,12 @@ setTimeout(async()=>{
 },120);''')
 (d/"App.tsx").write_text(src)
 for phase in range(2):
-    result=subprocess.run([root/".tools/nsh/bin/nsh","run"],cwd=d,env={**os.environ,"HOME":str(d)},capture_output=True,text=True,timeout=20)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port=str(sock.getsockname()[1])
+    result=subprocess.run([root/".tools/nsh/bin/nsh","run","--port",port],cwd=d,env={**os.environ,"HOME":str(d)},capture_output=True,text=True,timeout=20)
     print(result.stdout,result.stderr,flush=True)
+    assert "COMPAT 卷甲,空卷 序,稿" in result.stdout+result.stderr
     assert "卷甲,空卷 序,稿 bold" in result.stdout+result.stderr
     b=json.loads(next(d.glob("Library/**/inkboat-library.json")).read_text())["books"][1]
     assert json.loads(b["legacy"]["book"]["payload"])==dict(summary="摘要",author="作者甲",cover="封面甲",groupId=9)

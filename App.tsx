@@ -1,8 +1,13 @@
-import {outline} from "./workflow";
-import {RichEditor, createRichEditor, StarterKit, type RichNodeJSON} from "nsh/base";
-import {cleanup} from "nsh";
-import {qimao} from "./online";
-import { legacy } from "./legacy";
+import { outline } from "./workflow";
+import {
+  RichEditor,
+  createRichEditor,
+  StarterKit,
+  type RichNodeJSON,
+} from "nsh/base";
+import { cleanup } from "nsh";
+import { qimao } from "./online";
+import { legacy, readTransfer, compatible } from "./legacy";
 import { Picker, computed } from "nsh";
 import { monthGrid } from "./calendar";
 import horizontal from "./assets/brand/inkboat-horizontal.svg";
@@ -24,7 +29,7 @@ import {
   Scroll,
   Storage,
 } from "nsh";
-import { Window } from "nsh/desktop";
+import { Window, revealPath } from "nsh/desktop";
 import { Button, Input, TextView } from "nsh/base";
 import {
   initial,
@@ -54,44 +59,89 @@ function splitTitle(title: string) {
     ? { number: match[1], name: match[2] }
     : { number: "", name: title };
 }
-function Typeset(p:{target:ReturnType<typeof chapter>,save:(change:()=>void)=>void,close:()=>void}){
-  const target=p.target;
-  const doc:RichNodeJSON={type:"doc",content:target.body.split("\n").map(text=>({
-    type:"paragraph",content:text?[{type:"text",text}]:[]
-  }))};
-  const session=createRichEditor({extensions:[StarterKit.configure({trailingNode:false})],doc:target.formatted?.body===target.body?target.formatted.doc:doc});
-  cleanup(()=>session.dispose());
-  function save(){
-    const body=session.textBetween(undefined,undefined,"\n");
-    const formatted={body,doc:session.getJSON()};
-    if(JSON.stringify(formatted)===JSON.stringify(target.formatted))return;
-    p.save(()=>{write(target,body);target.formatted=formatted;target.rich=formatted.doc;});
+function Typeset(p: {
+  target: ReturnType<typeof chapter>;
+  save: (change: () => void) => void;
+  close: () => void;
+}) {
+  const target = p.target;
+  const doc: RichNodeJSON = {
+    type: "doc",
+    content: target.body.split("\n").map((text) => ({
+      type: "paragraph",
+      content: text ? [{ type: "text", text }] : [],
+    })),
+  };
+  const session = createRichEditor({
+    extensions: [StarterKit.configure({ trailingNode: false })],
+    doc: target.formatted?.body === target.body ? target.formatted.doc : doc,
+  });
+  cleanup(() => session.dispose());
+  function save() {
+    const body = session.textBetween(undefined, undefined, "\n");
+    const formatted = { body, doc: session.getJSON() };
+    if (JSON.stringify(formatted) === JSON.stringify(target.formatted)) return;
+    p.save(() => {
+      write(target, body);
+      target.formatted = formatted;
+      target.rich = formatted.doc;
+    });
   }
-  return <View class="flex-1">
-    <View class="flex-row gap-2">
-      <Action label="粗体" run={()=>session.run({command:"toggleMark",name:"bold"})}/>
-      <Action label="斜体" run={()=>session.run({command:"toggleMark",name:"italic"})}/>
-      <Action label="标题" run={()=>session.run({command:"setBlockType",name:"heading",attrs:{level:2}})}/>
-      <Action label="正文" run={()=>session.run({command:"setBlockType",name:"paragraph"})}/>
-      <Action label="撤销" run={()=>session.run({command:"undo"})}/>
-      <Action label="重做" run={()=>session.run({command:"redo"})}/>
-      <Action label="完成排版" run={()=>{save();p.close();}}/>
+  return (
+    <View class="flex-1">
+      <View class="flex-row gap-2">
+        <Action
+          label="粗体"
+          run={() => session.run({ command: "toggleMark", name: "bold" })}
+        />
+        <Action
+          label="斜体"
+          run={() => session.run({ command: "toggleMark", name: "italic" })}
+        />
+        <Action
+          label="标题"
+          run={() =>
+            session.run({
+              command: "setBlockType",
+              name: "heading",
+              attrs: { level: 2 },
+            })
+          }
+        />
+        <Action
+          label="正文"
+          run={() =>
+            session.run({ command: "setBlockType", name: "paragraph" })
+          }
+        />
+        <Action label="撤销" run={() => session.run({ command: "undo" })} />
+        <Action label="重做" run={() => session.run({ command: "redo" })} />
+        <Action
+          label="完成排版"
+          run={() => {
+            save();
+            p.close();
+          }}
+        />
+      </View>
+      <RichEditor class="flex-1" editor={session} onChange={save} />
     </View>
-    <RichEditor class="flex-1" editor={session} onChange={save} />
-  </View>
+  );
 }
 function App() {
   const key = "library.v1";
   const data = signal(initial()),
     status = signal("正在读取"),
     ready = signal(false);
-  const version=signal("");
+  const version = signal("");
   const query = signal(""),
     replacement = signal("");
   const b = () => data().books[data().index];
   const c = () => b().chapters[b().index];
-  const typesetting=signal<ReturnType<typeof chapter>|null>(null);
-  const richVisible=computed<boolean>(()=>!!typesetting() && typesetting()===c());
+  const typesetting = signal<ReturnType<typeof chapter> | null>(null);
+  const richVisible = computed<boolean>(
+    () => !!typesetting() && typesetting() === c(),
+  );
   const panel = signal(false),
     drawer = signal(false),
     buffer = signal(""),
@@ -124,7 +174,7 @@ function App() {
   function append() {
     if (!ready()) return;
     try {
-      const imported = decode(buffer());
+      const imported = readTransfer(buffer());
       edit(() => {
         data().index = data().books.length;
         data().books.push(...imported.books);
@@ -134,52 +184,109 @@ function App() {
       message.set("格式错误，未导入");
     }
   }
-  const month = signal(new Date()), currentOnly = signal(false);
-  const grid = computed<ReturnType<typeof monthGrid>>(() => monthGrid(data(), month(), currentOnly()));
+  const month = signal(new Date()),
+    currentOnly = signal(false);
+  const grid = computed<ReturnType<typeof monthGrid>>(() =>
+    monthGrid(data(), month(), currentOnly()),
+  );
   function shift(delta: number) {
-    month.set(new Date(month().getFullYear(), month().getMonth()+delta, 1));
+    month.set(new Date(month().getFullYear(), month().getMonth() + delta, 1));
   }
-  const model=signal(""),idea=signal(""),workflowStatus=signal("");
-  const proposal=signal<{name:string,titles:string[]}|null>(null);
-  let generating=false;
-  async function generate(){
-    if(generating)return;
-    generating=true;
+  const model = signal(""),
+    idea = signal(""),
+    workflowStatus = signal("");
+  const proposal = signal<{ name: string; titles: string[] } | null>(null);
+  let generating = false;
+  async function generate() {
+    if (generating) return;
+    generating = true;
     proposal.set(null);
     workflowStatus.set("生成中");
     try {
-      const result=await outline(model(),idea());
+      const result = await outline(model(), idea());
       proposal.set(result);
-      workflowStatus.set([result.name,...result.titles].join("\n"));
-    } catch { workflowStatus.set("未能生成，请检查本机 Ollama、已下载的本地模型、构思及返回格式"); }
-    finally {generating=false;}
+      workflowStatus.set([result.name, ...result.titles].join("\n"));
+    } catch {
+      workflowStatus.set(
+        "未能生成，请检查本机 Ollama、已下载的本地模型、构思及返回格式",
+      );
+    } finally {
+      generating = false;
+    }
   }
-  function adopt(){
-    const result=proposal();
-    if(!result || !ready())return;
-    edit(()=>{
-      data().index=data().books.push({...book(1),name:result.name,
-        chapters:result.titles.map((title,i)=>({...chapter(i+1),title}))})-1;
+  function adopt() {
+    const result = proposal();
+    if (!result || !ready()) return;
+    edit(() => {
+      data().index =
+        data().books.push({
+          ...book(1),
+          name: result.name,
+          chapters: result.titles.map((title, i) => ({
+            ...chapter(i + 1),
+            title,
+          })),
+        }) - 1;
     });
     proposal.set(null);
     workflowStatus.set("");
     enter();
   }
-  const ranks = signal(""), rankTitle = signal("七猫大热榜"), rankPage = signal(1), female = signal(false);
+  const ranks = signal(""),
+    rankTitle = signal("七猫大热榜"),
+    rankPage = signal(1),
+    female = signal(false);
   let requestId = 0;
-  async function loadRanks(girl:boolean,page:number) {
-    if(page<1 || page>5)return;
+  async function loadRanks(girl: boolean, page: number) {
+    if (page < 1 || page > 5) return;
     female.set(girl);
     rankPage.set(page);
-    rankTitle.set("七猫大热榜 · "+(girl?"女频":"男频")+" · 第 "+page+" 页");
-    const id=++requestId;
+    rankTitle.set(
+      "七猫大热榜 · " + (girl ? "女频" : "男频") + " · 第 " + page + " 页",
+    );
+    const id = ++requestId;
     ranks.set("正在读取");
     try {
-      const result=await qimao(girl,page);
-      if(id===requestId)ranks.set(result);
-    } catch { if(id===requestId)ranks.set("七猫读取失败，请重试"); }
+      const result = await qimao(girl, page);
+      if (id === requestId) ranks.set(result);
+    } catch {
+      if (id === requestId) ranks.set("七猫读取失败，请重试");
+    }
   }
-  const emptyVolumes = () => (b().volumeNames??[]).filter(v=>!b().chapters.some(ch=>ch.volume===v));
+  const emptyVolumes = () =>
+    (b().volumeNames ?? []).filter(
+      (v) => !b().chapters.some((ch) => ch.volume === v),
+    );
+  async function exportBook(txt: boolean) {
+    try {
+      const payload = compatible(b());
+      const raw = txt
+        ? [
+            payload.book.title,
+            ...payload.volumes.flatMap((v) => [
+              v.title,
+              ...payload.chapters
+                .filter((ch) => ch.volumeId === String(v.id))
+                .flatMap((ch) => [ch.title, ch.textContent]),
+            ]),
+          ].join("\n\n")
+        : JSON.stringify(payload);
+      if (!process.dataDir) {
+        buffer.set(raw);
+        message.set("请复制下方内容保存");
+        return;
+      }
+      const path =
+        process.dataDir + "/book-" + Date.now() + (txt ? ".txt" : ".json");
+      await atomic(path, raw);
+      message.set("已导出 " + path);
+      try {
+        await revealPath(path);
+      } catch {}
+    } catch {
+      message.set("导出失败");
+    }
+  }
   let importing = false;
   async function pickLibrary() {
     if (!ready() || importing) return;
@@ -191,34 +298,51 @@ function App() {
       if (!picked.file) throw Error();
       if (/\.json$/i.test(picked.name)) {
         const raw = await picked.file.text();
-        decode(raw);
+        readTransfer(raw);
         buffer.set(raw);
       } else {
         if (!process.dataDir) throw Error();
-        const source = "legacy-" + Date.now() + "-" + Math.random().toString(36).slice(2) + ".sqlite";
+        const source =
+          "legacy-" +
+          Date.now() +
+          "-" +
+          Math.random().toString(36).slice(2) +
+          ".sqlite";
         const path = process.dataDir + "/" + source;
-        await mkdir(process.dataDir, {recursive:true});
+        await mkdir(process.dataDir, { recursive: true });
         await writeFile(path, new Uint8Array(await picked.file.arrayBuffer()));
-        const imported = await legacy(async sql=>{
-          const out = await process.run("/usr/bin/sqlite3", ["-init","/dev/null","-safe","-readonly","-json",path,
-            "PRAGMA trusted_schema=OFF;"+sql]);
-          if(out.code!==0) throw Error();
+        const imported = await legacy(async (sql) => {
+          const out = await process.run("/usr/bin/sqlite3", [
+            "-init",
+            "/dev/null",
+            "-safe",
+            "-readonly",
+            "-json",
+            path,
+            "PRAGMA trusted_schema=OFF;" + sql,
+          ]);
+          if (out.code !== 0) throw Error();
           return JSON.parse(out.stdout.trim() || "[]");
-        },source);
+        }, source);
         buffer.set(JSON.stringify(imported));
       }
       message.set("已解析，请点追加导入确认");
-    } catch { message.set("读取失败，请检查库完整性、冲突、多版本或文件大小"); }
-    finally { importing=false; }
+    } catch {
+      message.set("读取失败，请检查库完整性、冲突、多版本或文件大小");
+    } finally {
+      importing = false;
+    }
   }
   const mainPath = process.dataDir + "/inkboat-library.json";
-  const timedPath = (slot: number) => process.dataDir + "/inkboat-auto-" + slot + ".json";
+  const timedPath = (slot: number) =>
+    process.dataDir + "/inkboat-auto-" + slot + ".json";
   async function atomic(path: string, raw: string) {
     await mkdir(process.dataDir!, { recursive: true });
     await writeFile(path + ".tmp", raw);
     await rename(path + ".tmp", path);
   }
-  let primary = Promise.resolve(), archived = 0;
+  let primary = Promise.resolve(),
+    archived = 0;
   const backupStatus = signal("每 5 分钟备份变更 · 保留 12 个时段");
   let saving = false;
   async function archive(manual = false) {
@@ -227,25 +351,33 @@ function App() {
     const id = revision;
     try {
       if (!process.dataDir) throw Error();
-      const slot = Math.floor(Date.now()/300000)%12;
+      const slot = Math.floor(Date.now() / 300000) % 12;
       await atomic(timedPath(slot), JSON.stringify(data()));
       archived = id;
-      backupStatus.set("文件备份 " + (slot+1) + " · " + new Date().toLocaleString());
-    } catch { backupStatus.set("文件备份失败"); }
-    finally { saving = false; }
+      backupStatus.set(
+        "文件备份 " + (slot + 1) + " · " + new Date().toLocaleString(),
+      );
+    } catch {
+      backupStatus.set("文件备份失败");
+    } finally {
+      saving = false;
+    }
   }
-  if (process.dataDir) setInterval(()=>archive(), 300000);
+  if (process.dataDir) setInterval(() => archive(), 300000);
   const slotInput = signal("");
   async function loadSlot() {
     try {
       buffer.set("");
       const n = Number(slotInput());
-      if (!Number.isInteger(n) || n<1 || n>12 || !process.dataDir) throw Error();
-      const raw = await readFile(timedPath(n-1), "utf8");
+      if (!Number.isInteger(n) || n < 1 || n > 12 || !process.dataDir)
+        throw Error();
+      const raw = await readFile(timedPath(n - 1), "utf8");
       const copy = decode(raw);
       buffer.set(raw);
       message.set("已读取 " + copy.books.length + " 部作品，点击追加导入恢复");
-    } catch { message.set("备份编号无效、文件不存在或已损坏"); }
+    } catch {
+      message.set("备份编号无效、文件不存在或已损坏");
+    }
   }
   const backupPath = process.dataDir + "/inkboat-recovery.json";
   async function readCopy() {
@@ -273,11 +405,11 @@ function App() {
         const copy = await readCopy();
         if (!copy) throw Error();
         data.set(decode(copy));
-        if(process.dataDir){
-          try{
+        if (process.dataDir) {
+          try {
             await atomic(mainPath, copy);
-            await Storage.setItem(key,"@file");
-          }catch{
+            await Storage.setItem(key, "@file");
+          } catch {
             ready.set(true);
             status.set("已恢复备份 · 主文件修复失败，请重试保存");
             return;
@@ -299,33 +431,35 @@ function App() {
     clearTimeout(completion);
     status.set("保存中");
     const raw = JSON.stringify(data());
-    primary = primary.then(async () => {
-      if (id !== revision) return;
-      if (!process.dataDir) return Storage.setItem(key, raw);
-      await atomic(mainPath, raw);
-      await Storage.setItem(key, "@file");
-    }).then(
-      () => {
-        if (id === revision) {
-          completion = setTimeout(() => {
-            if (id === revision) status.set("已保存");
-          }, 220);
-          pending = pending
-            .then(async () => {
-              if (id === revision) await saveCopy(raw, id);
-            })
-            .catch(() => {
-              if (id === revision) {
-                clearTimeout(completion);
-                status.set("已保存 · 副本写入失败");
-              }
-            });
-        }
-      },
-      () => {
-        if (id === revision) status.set("保存失败，请复制备份");
-      },
-    );
+    primary = primary
+      .then(async () => {
+        if (id !== revision) return;
+        if (!process.dataDir) return Storage.setItem(key, raw);
+        await atomic(mainPath, raw);
+        await Storage.setItem(key, "@file");
+      })
+      .then(
+        () => {
+          if (id === revision) {
+            completion = setTimeout(() => {
+              if (id === revision) status.set("已保存");
+            }, 220);
+            pending = pending
+              .then(async () => {
+                if (id === revision) await saveCopy(raw, id);
+              })
+              .catch(() => {
+                if (id === revision) {
+                  clearTimeout(completion);
+                  status.set("已保存 · 副本写入失败");
+                }
+              });
+          }
+        },
+        () => {
+          if (id === revision) status.set("保存失败，请复制备份");
+        },
+      );
   }
   const matches = () =>
     b()
@@ -412,9 +546,19 @@ function App() {
           </View>
         )}
       </View>
-      {!process.dataDir && failed() && ready() ? <Text class="bg-[#a42f23] p-2 text-white">无文件目录，主库和副本共用 5 MB。请通过工具导出 JSON，退出前复制到安全位置。</Text>:null}
+      {!process.dataDir && failed() && ready() ? (
+        <Text class="bg-[#a42f23] p-2 text-white">
+          无文件目录，主库和副本共用 5 MB。请通过工具导出
+          JSON，退出前复制到安全位置。
+        </Text>
+      ) : null}
       {failed() ? (
-        <View class="flex-row"><Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>{ready()?<Action label="重试保存" run={()=>edit(()=>{})}/>:null}</View>
+        <View class="flex-row">
+          <Text class="bg-[#a42f23] p-2 text-white font-bold">{status()}</Text>
+          {ready() ? (
+            <Action label="重试保存" run={() => edit(() => {})} />
+          ) : null}
+        </View>
       ) : null}
       {shelf() ? (
         <Scroll class="flex-1">
@@ -616,19 +760,43 @@ function App() {
                 ),
               }}
             >
-              {richVisible() ? <Typeset target={c()} save={edit} close={()=>typesetting.set(null)} /> : panel() ? (
+              {richVisible() ? (
+                <Typeset
+                  target={c()}
+                  save={edit}
+                  close={() => typesetting.set(null)}
+                />
+              ) : panel() ? (
                 <Scroll class="flex-1">
                   <View class="gap-3">
                     <Text class="dark:text-[#faf7ef]">
                       当前章所属卷 · 同名归组
                     </Text>
-                    <Action label="富文本排版" run={()=>{panel.set(false);typesetting.set(c());}} />
-                    <Text class="dark:text-[#faf7ef]">排版模式保存段落和标记。普通正文修改后重新排版会从纯文本开始。</Text>
-                    {emptyVolumes().map(v=><Action label={"在空卷新建章节 · "+v} run={()=>edit(()=>{
-                      b().chapters.push({...chapter(b().chapters.length+1),volume:v});
-                      b().index=b().chapters.length-1;
-                      panel.set(false);
-                    })} />)}
+                    <Action
+                      label="富文本排版"
+                      run={() => {
+                        panel.set(false);
+                        typesetting.set(c());
+                      }}
+                    />
+                    <Text class="dark:text-[#faf7ef]">
+                      排版模式保存段落和标记。普通正文修改后重新排版会从纯文本开始。
+                    </Text>
+                    {emptyVolumes().map((v) => (
+                      <Action
+                        label={"在空卷新建章节 · " + v}
+                        run={() =>
+                          edit(() => {
+                            b().chapters.push({
+                              ...chapter(b().chapters.length + 1),
+                              volume: v,
+                            });
+                            b().index = b().chapters.length - 1;
+                            panel.set(false);
+                          })
+                        }
+                      />
+                    ))}
                     <Input
                       value={c().volume}
                       onChange={(e) =>
@@ -670,8 +838,21 @@ function App() {
                         }
                       }}
                     />
-                    <Text class="dark:text-[#faf7ef]">请选择已关闭且完整的 SQLite 独立副本。原库副本会保留在本机应用目录。</Text>
+                    <Text class="dark:text-[#faf7ef]">
+                      请选择已关闭且完整的 SQLite
+                      独立副本。原库副本会保留在本机应用目录。
+                    </Text>
                     <Action label="选择旧库或 JSON" run={pickLibrary} />
+                    <View class="flex-row gap-2">
+                      <Action
+                        label="导出易作单书 JSON"
+                        run={() => exportBook(false)}
+                      />
+                      <Action
+                        label="导出本书 TXT"
+                        run={() => exportBook(true)}
+                      />
+                    </View>
                     <Text class="dark:text-[#faf7ef]">{message()}</Text>
                     <View class="flex-row gap-2">
                       <Action
@@ -701,34 +882,79 @@ function App() {
                     />
                     <Text class="dark:text-[#faf7ef]">写作日历 · 每日新增</Text>
                     <View class="flex-row gap-3">
-                      <Action label="上月" run={()=>shift(-1)} />
-                      <Action label="本月" run={()=>month.set(new Date())} />
-                      <Action label="下月" run={()=>shift(1)} />
-                      <Action label={currentOnly()?"范围 · 本书":"范围 · 全部"} run={()=>currentOnly.set(!currentOnly())} />
+                      <Action label="上月" run={() => shift(-1)} />
+                      <Action label="本月" run={() => month.set(new Date())} />
+                      <Action label="下月" run={() => shift(1)} />
+                      <Action
+                        label={currentOnly() ? "范围 · 本书" : "范围 · 全部"}
+                        run={() => currentOnly.set(!currentOnly())}
+                      />
                     </View>
                     <Text class="dark:text-[#faf7ef]">{grid().title}</Text>
-                    <View class="flex-row">{"一二三四五六日".split("").map(day=><Text class="flex-1 dark:text-[#faf7ef]">{day}</Text>)}</View>
-                    {grid().weeks.map(week=><View class="flex-row">{week.map(d=><View class="flex-1">
-                      <Text class="dark:text-[#faf7ef]">{d?String(d):""}</Text>
-                      <Text class="text-xs text-[#548780]">{d && grid().totals[d-1]?"+"+grid().totals[d-1]:""}</Text>
-                    </View>)}</View>)}
+                    <View class="flex-row">
+                      {"一二三四五六日".split("").map((day) => (
+                        <Text class="flex-1 dark:text-[#faf7ef]">{day}</Text>
+                      ))}
+                    </View>
+                    {grid().weeks.map((week) => (
+                      <View class="flex-row">
+                        {week.map((d) => (
+                          <View class="flex-1">
+                            <Text class="dark:text-[#faf7ef]">
+                              {d ? String(d) : ""}
+                            </Text>
+                            <Text class="text-xs text-[#548780]">
+                              {d && grid().totals[d - 1]
+                                ? "+" + grid().totals[d - 1]
+                                : ""}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ))}
                     <Text class="dark:text-[#faf7ef]">{backupStatus()}</Text>
-                    <Action label="立即备份" run={()=>archive(true)} />
-                    <Input value={slotInput()} placeholder="备份编号 1–12" onChange={e=>slotInput.set(e.value)} />
+                    <Action label="立即备份" run={() => archive(true)} />
+                    <Input
+                      value={slotInput()}
+                      placeholder="备份编号 1–12"
+                      onChange={(e) => slotInput.set(e.value)}
+                    />
                     <Action label="读取文件备份" run={loadSlot} />
                     <Text class="dark:text-[#faf7ef]">{stats(data())}</Text>
-                    <Text class="dark:text-[#faf7ef]">工作流建书 · 仅向本机 Ollama 发送下方构思。请使用已下载的本地模型。</Text>
-                    <Input placeholder="本地模型名" value={model()} onChange={e=>model.set(e.value)} />
-                    <Input placeholder="新书构思" value={idea()} onChange={e=>idea.set(e.value)} />
+                    <Text class="dark:text-[#faf7ef]">
+                      工作流建书 · 仅向本机 Ollama
+                      发送下方构思。请使用已下载的本地模型。
+                    </Text>
+                    <Input
+                      placeholder="本地模型名"
+                      value={model()}
+                      onChange={(e) => model.set(e.value)}
+                    />
+                    <Input
+                      placeholder="新书构思"
+                      value={idea()}
+                      onChange={(e) => idea.set(e.value)}
+                    />
                     <Action label="生成书名和章纲" run={generate} />
                     <Text class="dark:text-[#faf7ef]">{workflowStatus()}</Text>
-                    {proposal()?<Action label="按章纲新建作品" run={adopt}/>:null}
+                    {proposal() ? (
+                      <Action label="按章纲新建作品" run={adopt} />
+                    ) : null}
                     <Text class="dark:text-[#faf7ef]">{rankTitle()}</Text>
                     <View class="flex-row gap-2">
-                      <Action label="读取男频" run={()=>loadRanks(false,1)} />
-                      <Action label="读取女频" run={()=>loadRanks(true,1)} />
-                      <Action label="上一页" run={()=>loadRanks(female(),rankPage()-1)} />
-                      <Action label="下一页" run={()=>loadRanks(female(),rankPage()+1)} />
+                      <Action
+                        label="读取男频"
+                        run={() => loadRanks(false, 1)}
+                      />
+                      <Action label="读取女频" run={() => loadRanks(true, 1)} />
+                      <Action
+                        label="上一页"
+                        run={() => loadRanks(female(), rankPage() - 1)}
+                      />
+                      <Action
+                        label="下一页"
+                        run={() => loadRanks(female(), rankPage() + 1)}
+                      />
                     </View>
                     <Text class="dark:text-[#faf7ef]">{ranks()}</Text>
                     <Text class="dark:text-[#faf7ef]">本地作品字数榜</Text>
@@ -814,14 +1040,27 @@ function App() {
                         />
                         <Action
                           label="恢复上版"
-                          run={()=>edit(()=>restore(c(),0))}
+                          run={() => edit(() => restore(c(), 0))}
                         />
                       </View>
                       <View class="flex-row items-center gap-2">
-                        <Input testID="versionIndex" class="flex-1 h-9 dark:text-[#faf7ef]" placeholder="版本序号，1 为最新" value={version()} onChange={e=>version.set(e.value)} />
-                        <Action label="恢复所选版本" run={()=>edit(()=>restore(c(),Number(version())-1))} />
+                        <Input
+                          testID="versionIndex"
+                          class="flex-1 h-9 dark:text-[#faf7ef]"
+                          placeholder="版本序号，1 为最新"
+                          value={version()}
+                          onChange={(e) => version.set(e.value)}
+                        />
+                        <Action
+                          label="恢复所选版本"
+                          run={() =>
+                            edit(() => restore(c(), Number(version()) - 1))
+                          }
+                        />
                       </View>
-                      <Text class="dark:text-[#faf7ef]">{c().history[Number(version())-1]?.slice(0,60)??""}</Text>
+                      <Text class="dark:text-[#faf7ef]">
+                        {c().history[Number(version()) - 1]?.slice(0, 60) ?? ""}
+                      </Text>
                     </View>
                   ) : null}
                   <Text class="text-xs text-[#81796d] dark:text-[#d8d6ca] mt-3 mb-3">

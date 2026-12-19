@@ -14,7 +14,7 @@ src='import {Application} from "nsh/desktop";\n'+(root/"App.tsx").read_text()
 src=src.replace("await atomic(mainPath, raw);","if(failOnce){failOnce=false;throw Error()} await atomic(mainPath, raw);")
 src=src.replace('  const key =','  let failOnce=false;\n  const key =')
 import socket,hashlib
-for phase in range(6):
+for phase in range(8):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         port=str(sock.getsockname()[1])
@@ -54,6 +54,15 @@ for phase in range(6):
 '''.replace("PHASE",str(phase))
     s=src.replace('      status.set("已恢复备份");','      status.set("已恢复备份");\n'+test)
     s=s.replace('status.set(raw == null ? "尚未写入" : "已保存");','status.set(raw == null ? "尚未写入" : "已保存");\n'+test)
+    if phase==6:
+        s=s.replace('await writeFile(path + ".tmp", raw);','''if(path===mainPath){
+          await writeFile(path+".tmp",raw.slice(0,Math.floor(raw.length/2)));
+          console.log("PARTIAL TEMP WRITTEN");
+          await new Promise(()=>{});
+        }
+        await writeFile(path + ".tmp", raw);''')
+        s=s.replace('if(phase!==1 && phase!==4)Application.quit();','if(phase!==6)Application.quit();')
+        s=s.replace('if(phase===4)edit', 'if(phase===6)edit(()=>write(b().chapters[0],b().chapters[0].body+"未完成写入"));if(phase===4)edit')
     (d/"App.tsx").write_text(s)
     log=d/f"{phase}.log"
     with log.open("w") as out:
@@ -62,9 +71,9 @@ for phase in range(6):
             for i in range(160):
                 if p.poll()!=None or "END " in log.read_text():break
                 time.sleep(.1)
-            if phase in (1,4):
+            if phase in (1,4,6):
                 child=subprocess.check_output(["pgrep","-P",str(p.pid)]).decode().split()
-                assert len(child)==1 and os.getpgid(int(child[0]))==p.pid and f"END {phase} 已保存" in log.read_text()
+                assert len(child)==1 and os.getpgid(int(child[0]))==p.pid and (("PARTIAL TEMP WRITTEN" if phase==6 else f"END {phase} 已保存") in log.read_text())
                 os.kill(int(child[0]),signal.SIGKILL)
             p.wait(timeout=4)
         finally:
@@ -74,6 +83,10 @@ for phase in range(6):
     if phase==0:assert "FAULT 保存失败" in log.read_text()
     main=next(d.glob("Library/**/inkboat-library.json")).read_bytes()
     backup=next(d.glob("Library/**/inkboat-recovery.json")).read_bytes()
+    if phase==6:
+        partial=next(d.glob("Library/**/inkboat-library.json.tmp")).read_bytes()
+        assert 0<len(partial)<len(main)
+        print("INTERRUPTED TEMP BYTES",len(partial),flush=True)
     assert main==backup
     expected=["稿"*10000]*210
     expected.insert(1,"尾")

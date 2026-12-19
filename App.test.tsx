@@ -166,13 +166,29 @@ for (const width of [900, 1280]) {
     expect(app.value("id:draft")).toBe("江");
   });
 }
-test("文件选择追加和统计范围切换", async()=>{
-  const app = await open("./App.tsx",{width:1100,height:800,platform:"macos"});
+test("文件选择追加和统计范围切换", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 800,
+    platform: "macos",
+  });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.press("工具");
-  const raw = JSON.stringify({index:0,books:[{name:"合成书",index:0,notes:"",chapters:[{title:"章",body:"合成",history:[]}]}]});
-  app.onPick(()=>[{name:"copy.json",data:new TextEncoder().encode(raw)}]);
+  const raw = JSON.stringify({
+    index: 0,
+    books: [
+      {
+        name: "合成书",
+        index: 0,
+        notes: "",
+        chapters: [{ title: "章", body: "合成", history: [] }],
+      },
+    ],
+  });
+  app.onPick(() => [
+    { name: "copy.json", data: new TextEncoder().encode(raw) },
+  ]);
   await app.press("选择旧库或 JSON");
   await app.waitFor("已解析，请点追加导入确认");
   await app.press("追加导入");
@@ -182,17 +198,21 @@ test("文件选择追加和统计范围切换", async()=>{
   await app.press("范围 · 全部");
   await app.waitFor("范围 · 本书");
 });
-test("原生富文本标题保存与重开",async()=>{
-  const app=await open("./App.tsx",{width:1100,height:800,platform:"macos"});
+test("原生富文本标题保存与重开", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 800,
+    platform: "macos",
+  });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("id:draft","甲\n乙");
+  await app.type("id:draft", "甲\n乙");
   await app.press("工具");
   await app.press("富文本排版");
   await app.press("标题");
   await app.press("完成排版");
   await app.waitFor("已保存");
-  const c=JSON.parse(app.storage()["library.v1"]).books[0].chapters[0];
+  const c = JSON.parse(app.storage()["library.v1"]).books[0].chapters[0];
   expect(c.body).toBe("甲\n乙");
   expect(c.formatted.doc.content[0].type).toBe("heading");
   await app.press("工具");
@@ -200,28 +220,34 @@ test("原生富文本标题保存与重开",async()=>{
   await app.press("完成排版");
   await app.waitFor("已保存");
 });
-test("排版快照按序号恢复、导出和重启",async()=>{
-  const app=await open("./App.tsx",{width:1100,height:800,platform:"macos"});
+test("排版快照按序号恢复、导出和重启", async () => {
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 800,
+    platform: "macos",
+  });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("id:draft","甲乙");
+  await app.type("id:draft", "甲乙");
   await app.press("工具");
   await app.press("富文本排版");
   await app.press("标题");
   await app.press("完成排版");
   await app.press("历史");
   await app.press("留存版本");
-  await app.type("id:draft","丙");
+  await app.type("id:draft", "丙");
   await app.press("留存版本");
-  await app.type("id:versionIndex","2");
+  await app.type("id:versionIndex", "2");
   await app.press("恢复所选版本");
   await app.waitFor("已保存");
   await app.press("工具");
   await app.press("导出 JSON");
-  const c=JSON.parse(app.value("id:transfer")!).books[0].chapters[0];
+  const c = JSON.parse(app.value("id:transfer")!).books[0].chapters[0];
   expect(c.body).toBe("甲乙");
+  expect(c.history.join("|")).toBe("甲乙丙|甲");
+  expect(c.formats.length).toBe(c.history.length);
   expect(c.rich.content[0].type).toBe("heading");
-  const next=await open("./App.tsx",{width:1100,storage:app.storage()});
+  const next = await open("./App.tsx", { width: 1100, storage: app.storage() });
   await next.waitFor("已保存");
   await next.press("继续写作");
   await next.press("工具");
@@ -229,22 +255,37 @@ test("排版快照按序号恢复、导出和重启",async()=>{
   await next.press("完成排版");
   await next.press("工具");
   await next.press("导出 JSON");
-  const restored=JSON.parse(next.value("id:transfer")!).books[0].chapters[0];
+  const restored = JSON.parse(next.value("id:transfer")!).books[0].chapters[0];
   expect(restored.body).toBe("甲乙");
+  expect(JSON.stringify(restored.history)).toBe(JSON.stringify(c.history));
   expect(restored.rich.content[0].type).toBe("heading");
 });
-test("无目录大稿失败提示与重试保护",async()=>{
-  const chapters=Array.from({length:210},(_,i)=>({title:"章"+i,body:"稿".repeat(10000),history:[]}));
-  const raw=JSON.stringify({index:0,books:[{name:"合成",index:0,notes:"",chapters}]});
-  const app=await open("./App.tsx",{width:1100,height:780,platform:"macos",storage:{"library.v1":raw}});
+test("无目录大稿失败提示与重试保护", async () => {
+  const chapters = Array.from({ length: 210 }, (_, i) => ({
+    title: "章" + i,
+    body: "稿".repeat(10000),
+    history: [],
+  }));
+  const raw = JSON.stringify({
+    index: 0,
+    books: [{ name: "合成", index: 0, notes: "", chapters }],
+  });
+  const app = await open("./App.tsx", {
+    width: 1100,
+    height: 780,
+    platform: "macos",
+    storage: { "library.v1": raw },
+  });
   await app.waitFor("已保存");
   await app.press("继续写作");
   await app.press("新建章节");
-  await app.type("id:draft","尾");
+  await app.type("id:draft", "尾");
   await app.waitFor("保存失败，请复制备份");
-  await app.waitFor("无文件目录，主库和副本共用 5 MB。请通过工具导出 JSON，退出前复制到安全位置。");
+  await app.waitFor(
+    "无文件目录，主库和副本共用 5 MB。请通过工具导出 JSON，退出前复制到安全位置。",
+  );
   await app.press("重试保存");
   await app.waitFor("保存失败，请复制备份");
-  expect(app.storage()["library.v1"]===raw).toBe(true);
+  expect(app.storage()["library.v1"] === raw).toBe(true);
   expect(app.value("id:draft")).toBe("尾");
 });
