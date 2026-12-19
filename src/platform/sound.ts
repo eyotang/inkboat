@@ -1,5 +1,5 @@
 import { Sound } from "nsh";
-export function clickWave() {
+export function clickWave(tone: number) {
   const a = new Uint8Array(844),
     v = new DataView(a.buffer);
   function tag(i: number, s: string) {
@@ -19,17 +19,27 @@ export function clickWave() {
   ])
     v.setUint32(i, n, true);
   for (let i = 0; i < 400; i++)
-    v.setInt16(44 + 2 * i, 6000 * Math.sin(i * 0.52) * Math.exp(-i / 65), true);
+    v.setInt16(
+      44 + 2 * i,
+      6000 *
+        Math.sin(i * [0, 0.52, 0.26, 0.89][tone]) *
+        Math.exp(-i / [1, 65, 110, 42][tone]),
+      true,
+    );
   return a;
 }
 
 export function createSound() {
+  let request = 0;
   let sound: Sound | undefined;
   return {
     play: () => sound?.play(),
-    toggle: async () => {
-      sound = sound ? undefined : await Sound.load(clickWave());
-      return !!sound;
+    set: async (tone: number) => {
+      const id = ++request;
+      sound = undefined;
+      if (!tone) return;
+      const next = await Sound.load(clickWave(tone));
+      if (request === id) sound = next;
     },
   };
 }

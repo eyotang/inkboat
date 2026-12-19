@@ -1,3 +1,5 @@
+import {Appearance} from "../settings/Appearance";
+import {Order} from "./Order";
 import {Writing} from "../settings/Writing";
 import type { ApplicationState } from "../state/application";
 import { View, Scroll, Text } from "nsh";
@@ -63,6 +65,7 @@ export function Tools(p: { app: ApplicationState }) {
           <Action label="章上移" run={() => p.app.manuscript.reorder(-1)} />
           <Action label="章下移" run={() => p.app.manuscript.reorder(1)} />
         </View>
+        <Order app={p.app}/>
         <Action label="切换打字音" run={p.app.toggleSound} />
         <Transfers app={p.app} />
         <Action
@@ -76,6 +79,7 @@ export function Tools(p: { app: ApplicationState }) {
             )
           }
         />
+        <Appearance app={p.app} />
         <Writing app={p.app} />
         <BackupSettings app={p.app} />
         <ModelTools app={p.app} />

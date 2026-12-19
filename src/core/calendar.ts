@@ -6,12 +6,14 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
   const first = (new Date(year, month, 1).getDay() + 6) % 7;
   const last = new Date(year, month + 1, 0).getDate();
   const totals = Array<number>(last).fill(0);
+  const models = Array<number>(last).fill(0);
   let ai = 0;
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
       totals.forEach((_, i) => {
         const key = prefix + String(i + 1).padStart(2, "0");
         totals[i] += c.days[key] ?? 0;
+        models[i] += c.aiDays?.[key] ?? 0;
         ai += c.aiDays?.[key] ?? 0;
       });
   const cells = [
@@ -33,21 +35,30 @@ export function monthGrid(data: Library, date: Date, current: boolean) {
       cells.slice(i * 7, i * 7 + 7),
     ),
     totals,
+    models,
     ai,
     other: totals.reduce((n, v) => n + v, 0) - ai,
   };
 }
 
-export function activity(data: Library, current: boolean, now = new Date()) {
+export function activity(
+  data: Library,
+  current: boolean,
+  now = new Date(),
+  range: 7 | 15 | 30 = 7,
+) {
+  const aiDays = new Map<string, number>();
   const days = new Map<string, number>();
   for (const b of current ? [data.books[data.index]] : data.books)
     for (const c of b.chapters)
-      for (const [key, n] of Object.entries(c.days))
+      for (const [key, n] of Object.entries(c.days)) {
+        aiDays.set(key, (aiDays.get(key) ?? 0) + (c.aiDays?.[key] ?? 0));
         days.set(key, (days.get(key) ?? 0) + n);
-  const value = (ago: number) => {
+      }
+  const value = (ago: number, series = days) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
     return (
-      days.get(
+      series.get(
         [
           d.getFullYear(),
           String(d.getMonth() + 1).padStart(2, "0"),
@@ -59,6 +70,21 @@ export function activity(data: Library, current: boolean, now = new Date()) {
   let streak = 0;
   while (streak < days.size && value(streak) > 0) streak++;
   const week = Array.from({ length: 7 }, (_, i) => value(6 - i));
-  const max = Math.max(1, ...week);
-  return { today: value(0), streak, week, max };
+  const series = Array.from({ length: range }, (_, i) => {
+    const ago = range - 1 - i;
+    const ai = value(ago, aiDays),
+      total = value(ago);
+    return { ai, other: total - ai, total };
+  });
+  const max = Math.max(1, ...series.map((x) => x.total));
+  return {
+    today: value(0),
+    todayAI: value(0, aiDays),
+    streak,
+    week,
+    max,
+    series,
+    ai: series.reduce((s, r) => s + r.ai, 0),
+    other: series.reduce((s, r) => s + r.other, 0),
+  };
 }

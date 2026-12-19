@@ -35,10 +35,15 @@ export const book = (n: number) => ({
 export const defaults = {
   fontSize: 19,
   lineHeight: 34,
+  theme: "system" as "system" | "light" | "dark",
+  tone: 0,
+  spaces: false,
   terms: "",
   minutes: 10,
   copies: 12,
   daily: 2000,
+  modelDaily: 1000,
+  otherDaily: 1000,
   monthly: 60000,
 };
 export const initial = () => ({
@@ -62,6 +67,17 @@ export function decode(raw: string | null | undefined): Library {
   prefs.fontSize ??= defaults.fontSize;
   prefs.lineHeight ??= defaults.lineHeight;
   prefs.terms ??= "";
+  prefs.modelDaily ??= defaults.modelDaily;
+  prefs.otherDaily ??= defaults.otherDaily;
+  prefs.theme ??= "system";
+  prefs.tone ??= 0;
+  prefs.spaces ??= false;
+  if (
+    !["system", "light", "dark"].includes(prefs.theme) ||
+    ![0, 1, 2, 3].includes(prefs.tone) ||
+    typeof prefs.spaces !== "boolean"
+  )
+    throw Error("外观设置异常");
   if (
     !Number.isInteger(prefs.fontSize) ||
     prefs.fontSize < 12 ||
@@ -75,7 +91,9 @@ export function decode(raw: string | null | undefined): Library {
   const { minutes, copies, daily, monthly } = data.preferences;
   if (
     ![10, 20, 30].includes(minutes) ||
-    ![copies, daily, monthly].every((v) => Number.isSafeInteger(v) && v > 0) ||
+    ![copies, daily, monthly, prefs.modelDaily, prefs.otherDaily].every(
+      (v) => Number.isSafeInteger(v) && v > 0,
+    ) ||
     copies > 100
   )
     throw Error("设置异常");

@@ -11,6 +11,7 @@ import { Typeset } from "./Typeset";
 import { Tools } from "../overlays/Tools";
 export function Workspace(p: { app: ApplicationState }) {
   const { focus } = p.app.desk;
+  const words=(text:string)=>p.app.desk.prefs().spaces?Array.from(text).length:count(text);
   const nav = p.app.navigation;
   cleanup(keymap.bind({
     "mod+s": () => {
@@ -30,7 +31,7 @@ export function Workspace(p: { app: ApplicationState }) {
   return (
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
       {p.app.session.conflict() || (!ready() && status().includes("副本")) ? <Recovery app={p.app}/> : null}
-      {focus() ? <Action label="退出专注" run={()=>focus.set(false)} /> : <Toolbar app={p.app} />}
+      {focus() ? <Action label="退出专注" run={()=>{p.app.appearance.exit();focus.set(false)}} /> : <Toolbar app={p.app} />}
       {!hasFiles && failed() && ready() ? (
         <Text class="bg-[#a42f23] p-2 text-white">
           无文件目录，主库和副本共用 5 MB。请通过工具导出
@@ -73,7 +74,7 @@ export function Workspace(p: { app: ApplicationState }) {
               )}
               <View class="flex-row items-center">
                 <Text class="text-xs text-[#827c70] dark:text-[#d8d6ca]">
-                  本章 {count(c().body)} 字 · 全书 {b().chapters.reduce((n, x) => n + count(x.body), 0)} 字
+                  本章 {words(c().body)} 字 · 全书 {b().chapters.reduce((n, x) => n + words(x.body), 0)} 字
                 </Text>
                 <View class="flex-1" />
               </View>

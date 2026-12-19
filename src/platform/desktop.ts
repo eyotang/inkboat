@@ -1,13 +1,18 @@
 import { createHash } from "crypto";
 import process from "process";
 import { readFile, writeFile, rename, mkdir } from "fs/promises";
-import { Picker, Storage } from "nsh";
-import { revealPath } from "nsh/desktop";
+import { Picker, Storage, setColorScheme } from "nsh";
+import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
   fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,
   storage: Storage,
+  scheme: setColorScheme,
+  window: () => {
+    const win = currentWindow();
+    return { mode: () => win.state()?.mode ?? "normal", set: (mode) => win.setMode(mode) };
+  },
   minute: 60000,
   readText: (path) => readFile(path, "utf8"),
   readBytes: (path) => readFile(path),

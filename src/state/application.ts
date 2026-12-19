@@ -1,3 +1,5 @@
+import { createAppearance } from "./appearance";
+import { createOrder } from "./order";
 import { createManuscript } from "./manuscript";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
@@ -16,24 +18,18 @@ export function createApplication(disk: Desktop, services: Services) {
   const backups = createBackups(session, navigation, disk);
   const assistant = createAssistant(session, navigation, services.runLocal);
   const charts = createCharts(disk, services.qimao);
-  async function toggleSound() {
-    try {
-      navigation.message.set(
-        (await services.sound.toggle()) ? "音效开启" : "音效关闭",
-      );
-    } catch {
-      navigation.message.set("无法加载音效");
-    }
-  }
+  const appearance = createAppearance(session, disk, services.sound);
   return {
     session,
+    order: createOrder(session),
     catalog: createCatalog(session, disk),
     navigation,
     exchange,
     backups,
     assistant,
     charts,
-    toggleSound,
+    appearance,
+    toggleSound: appearance.toggleSound,
     desk: createDesk(session, navigation),
     manuscript: createManuscript(session, navigation, services.sound.play),
   };

@@ -11,7 +11,10 @@ export interface Disk {
   readText(path: string): Promise<string>;
   readBytes(path: string): Promise<Uint8Array>;
 }
+type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  scheme(theme: "system" | "light" | "dark"): void;
+  window(): { mode(): Mode; set(mode: Mode): void };
   pick(): Promise<
     | {
         name: string;

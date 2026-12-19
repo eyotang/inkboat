@@ -1,12 +1,17 @@
+import { Trend } from "./Trend";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";
-import { Input } from "nsh/base";
+import { Input, Button } from "nsh/base";
 import { Action, dark } from "../ui/Action";
 import { stats } from "../core/tools";
 export function BackupSettings(p: { app: ApplicationState }) {
   const { data, b, edit } = p.app.session;
   const {
     month,
+    selected,
+    chooseDay,
+    aiInput,
+    otherInput,
     currentOnly,
     grid,
     shift,
@@ -23,6 +28,7 @@ export function BackupSettings(p: { app: ApplicationState }) {
   } = p.app.backups;
   return (
     <View class="gap-3">
+      <Trend app={p.app} />
 
       <Text class="dark:text-[#faf7ef]">写作日历 · 每日新增</Text>
       <View class="flex-row gap-3">
@@ -47,12 +53,18 @@ export function BackupSettings(p: { app: ApplicationState }) {
       {grid().weeks.map((week) => (
         <View class="flex-row">
           {week.map((d) => (
-            <View class="flex-1">
+            <Button
+              class="flex-1"
+              testID={"calendar-" + d}
+              onPress={() => {
+                if (d) chooseDay(d);
+              }}
+            >
               <Text class="dark:text-[#faf7ef]">{d ? String(d) : ""}</Text>
               <Text class="text-xs text-[#548780]">
                 {d && grid().totals[d - 1] ? "+" + grid().totals[d - 1] : ""}
               </Text>
-            </View>
+            </Button>
           ))}
         </View>
       ))}
@@ -61,19 +73,27 @@ export function BackupSettings(p: { app: ApplicationState }) {
         天 · 所选月 {grid().totals.reduce((a, b) => a + b, 0)} /
         {prefs().monthly} 字
       </Text>
-      <Text class="dark:text-[#faf7ef]">近七日新增（最右为今日）</Text>
-      <View class="flex-row items-end gap-2">
-        {progress().week.map((n) => (
-          <View class="flex-1">
-            <Text class="dark:text-[#faf7ef] text-xs">{n}</Text>
-            <View
-              class="bg-[#548780]"
-              style={{
-                height: Math.max(1, (64 * n) / progress().max),
-              }}
-            />
-          </View>
-        ))}
+      <Text class="dark:text-[#faf7ef]">{selected()}</Text>
+      <Text class="dark:text-[#faf7ef]">
+        所选月 · 其他输入 {grid().other} /{" "}
+        {grid().totals.length * prefs().otherDaily} · 模型采纳 {grid().ai} /{" "}
+        {grid().totals.length * prefs().modelDaily}
+      </Text>
+      <View class="flex-row gap-2">
+        <Input
+          class="flex-1 h-9"
+          testID="otherDaily"
+          placeholder="其他输入日目标"
+          value={otherInput()}
+          onChange={(e) => otherInput.set(e.value)}
+        />
+        <Input
+          class="flex-1 h-9"
+          testID="aiDaily"
+          placeholder="模型采纳日目标"
+          value={aiInput()}
+          onChange={(e) => aiInput.set(e.value)}
+        />
       </View>
       <View class="flex-row gap-2">
         <Input
@@ -121,7 +141,9 @@ export function BackupSettings(p: { app: ApplicationState }) {
         onChange={(e) => slotInput.set(e.value)}
       />
       <Action label="读取文件备份" run={loadSlot} />
-      <Text class="dark:text-[#faf7ef]">{stats(data())}</Text>
+      <Text class="dark:text-[#faf7ef]">
+        {stats(currentOnly() ? { ...data(), books: [b()] } : data())}
+      </Text>
     </View>
   );
 }
