@@ -31,7 +31,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                 value={m.query()}
                 change={(value) => m.query.set(value)}
               />
-              {!m.global()?<Action label="新建卡片" run={m.add}/>:null}
+              {!m.global()||m.shared()?<Action label="新建卡片" run={m.add}/>:null}
               <Action
                 label={m.removed() ? "返回在用" : "查看废稿"}
                 run={() => m.removed.set(!m.removed())}
@@ -43,10 +43,11 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
           {m.global()?"全库":"本书"} · {m.kind()} · {m.results().length} 条
         </Text>
         {m.kind()==="灵感"&&!m.editing()?<Action label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
+        {m.kind()==="提示词"&&!m.editing()?<Action label={m.shared()?"本书提示词":"全局提示词"} run={()=>{m.query.set("");m.removed.set(false);m.global.set(!m.global())}}/>:null}
         {compact()?<Text class="text-xs dark:text-white">下滑查看标签与速存</Text>:null}
         </View>
         </View>
-        {m.active()&&(m.global()||m.active()?.syncJot)?<Text class="dark:text-white">正在编辑 · {m.source(m.active()!)}{m.active()?.syncJot?" · 同步至速记，移至废稿会解除关联":""}</Text>:null}
+        {m.active()&&!m.shared()&&(m.global()||m.active()?.syncJot)?<Text class="dark:text-white">正在编辑 · {m.source(m.active()!)}{m.active()?.syncJot?" · 同步至速记，移至废稿会解除关联":""}</Text>:null}
         {m.kind()==="灵感"&&!m.editing()&&!m.removed()?<Sparks app={p.app}/>:null}
         {m.editing() ? (
           <View class="gap-1">
@@ -102,7 +103,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
           <View class="gap-1" style={{paddingBottom: compact() && m.results().length ? height()%40 : 0}}>
             {m.results().map((card) => (
               <Action
-                label={(m.global()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
+                label={(m.global()&&!m.shared()?m.source(card)+" · ":"")+(card.title || "未命名卡片")}
                 run={() => m.selected.set(card)}
               />
             ))}

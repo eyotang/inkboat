@@ -1,9 +1,11 @@
+import type { Card } from "./cards.ts";
 type Owner = { localBookId: number };
 type Library = {
   lastBookId: number;
   books: Owner[];
   trash: { book: Owner; position: number }[];
   groupNames: string[];
+  prompts?: Card[];
   index: number;
 };
 const all = (library: Library) => [
@@ -36,6 +38,16 @@ export function identify(library: Library) {
 export function appendLibrary(target: Library, source: Library) {
   const incoming = all(source);
   for (const owner of incoming) owner.localBookId = 0;
+  if (source.prompts?.length) {
+    const items = (target.prompts ??= []);
+    const key = (c: Card) => JSON.stringify([c.title, c.content, c.removed]);
+    const existing = new Set(items.map(key));
+    for (const card of source.prompts)
+      if (!existing.has(key(card))) {
+        items.push({ ...card });
+        existing.add(key(card));
+      }
+  }
   target.index = target.books.length;
   target.books.push(...source.books);
   target.trash.push(...source.trash);

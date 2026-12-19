@@ -71,6 +71,7 @@ export const initial = () => ({
   lastBookId:1,
   books: [{...book(1),localBookId:1}],
   groupNames:[] as string[],
+  prompts:[] as Card[],
   trash: [] as { book: ReturnType<typeof book>; position: number }[],
   index: 0,
   preferences: { ...defaults },
@@ -85,6 +86,9 @@ export function decode(raw: string | null | undefined): Library {
     !data.books[data.index]
   )
     throw Error("作品索引异常");
+  data.prompts??=[];
+  validateCards(data.prompts);
+  if(data.prompts.some(c=>c.kind!=="提示词"||c.node!==undefined||c.links!==undefined))throw Error("全局提示词异常");
   data.groupNames??=[]
   if(!Array.isArray(data.groupNames)||data.groupNames.some(g=>typeof g!=="string"||!g.trim())||new Set(data.groupNames).size!==data.groupNames.length)throw Error("分组目录异常")
   data.preferences ??= { ...defaults };

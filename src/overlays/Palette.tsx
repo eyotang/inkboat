@@ -29,6 +29,7 @@ export function Palette(p: { app: ApplicationState }) {
     } else if (row.title === "灵感素材" || row.title === "提示词管理") {
       nav.typesetting.set(null);
       app.cards.show(row.title === "灵感素材" ? "灵感" : "提示词");
+      if(row.title==="提示词管理")app.cards.global.set(true);
     } else if (row.title === "模型管理" || row.title === "工作流建书") {
       nav.typesetting.set(null);
       nav.enter();

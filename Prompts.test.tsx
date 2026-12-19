@@ -1,0 +1,38 @@
+import { test, open, expect } from "nsh/test";
+test("全局提示词跨书重开，废稿恢复与填入不发送", async () => {
+  const opts = { width: 1120, height: 820, platform: "macos" as const };
+  let a = await open("./App.tsx", opts);
+  const show = async () => {
+    await a.keyboard.press("mod+k");
+    await a.type("id:globalQuery", "提示词管理");
+    await a.keyboard.press("enter");
+  };
+  await a.waitFor("尚未写入");
+  await show();
+  await a.press("新建卡片");
+  await a.type("id:cardTitle", "通用检查");
+  await a.type("id:cardContent", "分析人物动机");
+  await a.press("返回列表");
+  await a.press("书架");
+  await a.press("新建作品");
+  await a.waitFor("已保存");
+  const data = JSON.parse(a.storage()["library.v1"]);
+  expect(data.prompts.length).toBe(1);
+  expect(data.books[0].cards.length).toBe(0);
+  a = await open("./App.tsx", { ...opts, storage: a.storage() });
+  await a.waitFor("已保存");
+  await show();
+  await a.press("本书提示词");
+  expect(a.shows("通用检查")).toBe(false);
+  await a.press("全局提示词");
+  await a.press("通用检查");
+  await a.press("移至废稿");
+  await a.press("查看废稿");
+  await a.press("通用检查");
+  await a.press("恢复卡片");
+  await a.press("返回在用");
+  await a.press("通用检查");
+  await a.press("填入模型草稿");
+  expect(a.value("id:modelDraft")).toBe("分析人物动机");
+  expect(a.requests().length).toBe(0);
+});

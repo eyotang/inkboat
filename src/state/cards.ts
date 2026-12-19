@@ -19,11 +19,12 @@ export function createCards(
     query = signal(""),
     removed = signal(false);
   const global = signal(false);
+  const shared = () => global() && kind() === "提示词";
   const owner = () =>
     global() ? data().books.find((x) => x.cards.includes(selected()!)) : b();
   const selected = signal<Card | null>(null);
   const active = () =>
-    owner()?.cards.find(
+    (shared() ? data().prompts : owner()?.cards)?.find(
       (x) => x === selected() && x.kind === kind() && x.removed === removed(),
     );
   const editing = computed<boolean>(() => !!active());
@@ -51,7 +52,11 @@ export function createCards(
     sparkOpen = signal(false);
   const matches = () =>
     findCards(
-      global() ? data().books.flatMap((x) => x.cards) : b().cards,
+      shared()
+        ? data().prompts
+        : global()
+          ? data().books.flatMap((x) => x.cards)
+          : b().cards,
       kind(),
       query(),
       removed(),
@@ -80,7 +85,7 @@ export function createCards(
   function add() {
     edit(() => {
       const card = { kind: kind(), title: "", content: "", removed: false };
-      b().cards.push(card);
+      (shared() ? data().prompts : b().cards).push(card);
       selected.set(card);
       query.set("");
       removed.set(false);
@@ -106,7 +111,10 @@ export function createCards(
   }
   function move(step: 1 | -1) {
     const card = active();
-    if (card) edit(() => shiftCard(owner()!.cards, card, step));
+    if (card)
+      edit(() =>
+        shiftCard(shared() ? data().prompts : owner()!.cards, card, step),
+      );
   }
   function compose(text: string, selection = false) {
     if (!selection) assistant.selection.reset();
@@ -125,6 +133,7 @@ export function createCards(
     tag,
     tags,
     sparkOpen,
+    shared,
     global,
     source,
     synced,
