@@ -39,6 +39,17 @@ export function recoverHistory(raw: string) {
   }
   return { rows, skipped: entries.length - rows.length };
 }
+function calendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return (
+    day <=
+    [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+  );
+}
 export function readHistory(raw: string): Sample[] {
   const value = JSON.parse(raw);
   if (!Array.isArray(value) || value.length > 14) throw Error();
@@ -46,7 +57,7 @@ export function readHistory(raw: string): Sample[] {
   for (const sample of value) {
     if (
       !sample ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(sample.day) ||
+      !calendarDate(sample.day) ||
       days.has(sample.day) ||
       !Array.isArray(sample.rows) ||
       !sample.rows.length ||
@@ -76,8 +87,12 @@ export function combine(pages: RankingRow[][]) {
   return rows;
 }
 export function record(history: Sample[], today: Sample) {
+  if (!calendarDate(today.day)) throw Error("采样日期无效");
   validateRows(today.rows);
-  const samples = [today, ...history.filter((x) => x.day !== today.day)]
+  const samples = [
+    today,
+    ...history.filter((x) => calendarDate(x.day) && x.day !== today.day),
+  ]
     .sort((a, b) => b.day.localeCompare(a.day))
     .slice(0, 14);
   const prior = samples.find((x) => x.day < today.day);

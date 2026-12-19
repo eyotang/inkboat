@@ -25,6 +25,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     female = signal(false);
   const chart = signal<Chart>(1);
   const combined = signal(false);
+  const notice = signal("");
   const preview = signal("");
   const currentRows = signal<RankingRow[]>([]);
   async function exportRanks() {
@@ -59,6 +60,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
   }
   function rejectSample() {
     preview.set("");
+    notice.set("");
     currentRows.set([]);
     ranks.set("榜单数据异常，请重新读取");
   }
@@ -84,6 +86,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
       day = dayKey(new Date());
     const path = dataDir + "/rank-" + kind + "-" + Number(girl) + "-0.json";
     preview.set("");
+    notice.set("");
     currentRows.set([]);
     combined.set(true);
     rankTitle.set(
@@ -114,9 +117,9 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
       const result = record(history, { day, rows });
       validateRows(rows);
       currentRows.set(rows);
+      if (skipped) notice.set("已跳过 " + skipped + " 份无效旧样本");
       ranks.set(
-        (skipped ? "已跳过 " + skipped + " 份无效旧样本\n" : "") +
-          result.summary +
+        result.summary +
           "\n" +
           summarize(rows, result.prior?.rows ?? [], true) +
           (dataDir ? "" : "\n当前环境不保存跨日样本"),
@@ -138,6 +141,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
     combined.set(false);
     chart.set(kind);
     preview.set("");
+    notice.set("");
     currentRows.set([]);
     female.set(girl);
     rankPage.set(page);
@@ -179,6 +183,7 @@ export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
   }
 
   return {
+    notice,
     collect,
     combined,
     ranks,

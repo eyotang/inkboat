@@ -47,6 +47,7 @@ export function Charts(p: { app: ApplicationState }) {
         <Action label="确认本机解读" run={()=>{const brief=p.app.charts.consume();if(!brief)return;p.app.assistant.generate("榜单解读",brief)}}/>
         <Action label="取消解读" run={()=>preview.set("")}/>
       </View>:null}
+      {p.app.charts.notice()?<Text class="text-[#9b361c] dark:text-[#ffc4aa]">{p.app.charts.notice()}</Text>:null}
       <Text class="dark:text-[#faf7ef]">{ranks()}</Text>
       <Text class="dark:text-[#faf7ef]">本地作品字数榜</Text>
       <Text class="dark:text-[#faf7ef]">{ranking(data())}</Text>
