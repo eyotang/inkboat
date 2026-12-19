@@ -4,6 +4,7 @@ export interface StoragePort {
   removeItem(key: string): Promise<void>;
 }
 export interface Disk {
+  fingerprint(raw: string): string;
   dataDir: string | null;
   storage: StoragePort;
   atomic(path: string, data: string | Uint8Array): Promise<void>;

@@ -1,9 +1,11 @@
+import { createHash } from "crypto";
 import process from "process";
 import { readFile, writeFile, rename, mkdir } from "fs/promises";
 import { Picker, Storage } from "nsh";
 import { revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,
   storage: Storage,
   minute: 60000,

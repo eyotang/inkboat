@@ -6,7 +6,7 @@ const rules = {
   core: [],
   persistence: ["core"],
   exchange: ["core", "vendor"],
-  platform: ["persistence", "nsh", "fs", "process"],
+  platform: ["persistence", "nsh", "fs", "process", "crypto"],
   services: ["core"],
   state: ["core", "persistence", "exchange", "nsh"],
   ui: ["nsh"],

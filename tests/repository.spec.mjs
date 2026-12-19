@@ -6,6 +6,7 @@ function fixture(fault = () => {}, dataDir = "/test") {
   const files = new Map(),
     events = [];
   const disk = {
+    fingerprint: (raw) => raw,
     dataDir,
     storage: {
       getItem: async (k) => files.get(k) ?? null,
@@ -112,4 +113,62 @@ test("copy failure remains visible when restore pointer subsequently fails", asy
   assert.equal(result.primary, "saved");
   assert.equal(result.copy, "failed");
   assert.equal(events.at(-1), "已保存 · 副本写入失败");
+});
+test("不同但有效且没有修订证据时禁止覆盖，切换前复核并双存档", async () => {
+  const { repo, files } = fixture();
+  files.set("library.v1", "@file");
+  const path = "/test/inkboat-recovery.json";
+  files.set(repo.mainPath, old);
+  files.set(path, raw);
+  const { conflict } = await repo.load();
+  assert.deepEqual(conflict, { main: old, backup: raw });
+  assert.equal(files.get(path), raw);
+  files.set(path, old);
+  await assert.rejects(
+    repo.resolveConflict(conflict, "backup", () => assert.fail()),
+    /变化/,
+  );
+  files.set(path, raw);
+  const other = await repo.resolveConflict(conflict, "backup", (data) =>
+    assert.deepEqual(data, updated),
+  );
+  assert.equal(files.get(other), old);
+  assert.equal(files.get(repo.mainPath), raw);
+  assert.equal(files.get(path), raw);
+});
+test("副本失败不重试，冷启动核验写前摘要后修复，两次失败仍保留旧副本", async () => {
+  let broken = false;
+  const { files, repo } = fixture((k) => {
+    if (broken && k.endsWith("recovery.json")) throw Error();
+  });
+  repo.save(old);
+  await repo.drain();
+  broken = true;
+  repo.save(raw);
+  await repo.drain();
+  const prior = await repo.readCopy();
+  for (let i = 0; i < 2; i++) {
+    const result = await repo.load();
+    assert.match(result.status, /副本写入失败/);
+    assert.equal(await repo.readCopy(), prior);
+  }
+  broken = false;
+  assert.equal((await repo.load()).status, "已保存");
+  assert.equal(files.get(repo.mainPath), raw);
+  assert.equal(await repo.readCopy(), raw);
+});
+test("主文件损坏时以唯一有效副本修复，双损坏不修改", async () => {
+  const { files, repo } = fixture();
+  files.set("library.v1", "@file");
+  files.set("library.v1.backup", "@file");
+  files.set(repo.mainPath, "{");
+  const path = "/test/inkboat-recovery.json";
+  files.set(path, raw);
+  assert.equal((await repo.load()).status, "已恢复备份");
+  assert.equal(files.get(repo.mainPath), raw);
+  files.set(repo.mainPath, "{");
+  files.set(path, "!");
+  await assert.rejects(repo.load());
+  assert.equal(files.get(repo.mainPath), "{");
+  assert.equal(files.get(path), "!");
 });

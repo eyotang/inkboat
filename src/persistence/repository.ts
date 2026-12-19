@@ -1,9 +1,11 @@
+import { createIntegrity } from "./integrity.ts";
 import { decode, type Library } from "../core/library.ts";
 import type { Disk } from "./ports.ts";
 
 const key = "library.v1",
   backupKey = key + ".backup",
   journal = "zip.restore.pending";
+export type Conflict = { main: string; backup: string };
 export class UnsavedRevision extends Error {}
 type Outcome = {
   primary: "empty" | "saved" | "failed";
@@ -12,6 +14,7 @@ type Outcome = {
 };
 export function createRepository(disk: Disk, report: (status: string) => void) {
   const { dataDir, storage, readText, atomic } = disk;
+  const integrity = createIntegrity(disk);
   const mainPath = dataDir + "/inkboat-library.json",
     backupPath = dataDir + "/inkboat-recovery.json";
   let primary = Promise.resolve(),
@@ -31,13 +34,22 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     };
   }
   const current = () => revision;
+  async function readRecord(value: string | null, path: string) {
+    if (!dataDir || (value !== null && value !== "@file")) return value;
+    try {
+      return (await readText(path)) ?? null;
+    } catch (error) {
+      if ((error as { code?: string }).code === "ENOENT") return null;
+      throw error;
+    }
+  }
   async function readCopy() {
-    const copy = await storage.getItem(backupKey);
-    return copy === "@file" && dataDir ? readText(backupPath) : copy;
+    return readRecord(await storage.getItem(backupKey), backupPath);
   }
   async function saveCopy(raw: string, id: number) {
     if (!dataDir) return storage.setItem(backupKey, raw);
     await atomic(backupPath, raw);
+    integrity.remember(raw);
     if (id !== revision) return;
     await storage.setItem(backupKey, "@file");
     if (
@@ -55,16 +67,23 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       /^before-restore-\d+\.json$/.test(previous.slice(dataDir!.length + 1))
         ? previous
         : "";
-    let raw = await storage.getItem(key),
-      data: Library;
+    const pointer = await storage.getItem(key);
+    const raw = await readRecord(pointer, mainPath);
+    const copy = await readCopy();
+    let data: Library;
     try {
-      if (raw === "@file") raw = await readText(mainPath);
-      if (raw == null && (await readCopy()) != null) throw Error();
+      if (
+        raw == null &&
+        (pointer === "@file" ||
+          copy !== null ||
+          (await storage.getItem(backupKey)) === "@file")
+      )
+        throw Error();
       data = decode(raw);
     } catch {
-      const copy = await readCopy();
       if (!copy) throw Error("无可用副本");
       data = decode(copy);
+      if (dataDir) integrity.remember(copy);
       outcome = { ...saved("saved"), status: "已恢复备份" };
       if (dataDir)
         try {
@@ -80,12 +99,33 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       return { data, previousPath, status: outcome.status };
     }
     if (raw != null) outcome = saved("unchecked");
-    if (dataDir && raw != null && (await storage.getItem(journal)) === "1") {
-      try {
-        await saveCopy(raw, revision);
+    if (dataDir && raw != null) {
+      report("正在核对主文件与副本");
+      if (pointer === null) await storage.setItem(key, "@file");
+      const state = await integrity.inspect(raw, copy);
+      if (state === "conflict") {
+        return {
+          data,
+          previousPath,
+          status: "主副内容冲突，已禁止写入",
+          conflict: { main: raw, backup: copy! },
+        };
+      }
+      if (state === "repair") {
+        report("副本与主文件不一致，正在修复，请勿退出");
+        try {
+          await saveCopy(raw, revision);
+          if ((await readCopy()) !== raw) throw Error("副本校验失败");
+          outcome = saved("saved");
+        } catch {
+          outcome = saved("failed");
+        }
+      } else {
         outcome = saved("saved");
-      } catch {
-        outcome = saved("failed");
+        if ((await storage.getItem(backupKey)) === null)
+          await storage.setItem(backupKey, "@file");
+        if ((await storage.getItem(journal)) === "1")
+          await storage.removeItem(journal);
       }
     }
     return { data, previousPath, status: outcome.status };
@@ -98,6 +138,9 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       .then(async () => {
         if (id !== revision) return;
         if (!dataDir) return storage.setItem(key, raw);
+        await pending;
+        if (id !== revision) return;
+        await integrity.prepare(raw);
         await atomic(mainPath, raw);
         await storage.setItem(key, "@file");
       })
@@ -165,6 +208,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         await atomic(mainPath, before);
       await storage.setItem(key, "@file");
       if (safety) await storage.setItem("zip.previous", safety);
+      await integrity.prepare(raw);
       await storage.setItem(journal, "1");
       try {
         await atomic(mainPath, raw);
@@ -186,6 +230,39 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     }
     report(outcome.status);
   }
-  return { load, save, current, commit, snapshot, drain, readCopy, mainPath };
+  async function resolveConflict(
+    conflict: Conflict,
+    choice: keyof Conflict,
+    publish: (data: Library) => void,
+  ) {
+    const { main, backup } = conflict;
+    const selected = decode(conflict[choice]);
+    const other = choice === "main" ? backup : main;
+    if (!dataDir) throw Error();
+    const safety = await snapshot(other);
+    const retained = safety.replace("before-restore-", "conflict-choice-");
+    await atomic(retained, conflict[choice]);
+    if ((await readText(retained)) !== conflict[choice])
+      throw Error("冲突副本校验失败");
+    const current = await storage.getItem(key);
+    if (
+      (current === "@file" ? await readText(mainPath) : current) !== main ||
+      (await readCopy()) !== backup
+    )
+      throw Error("冲突期间文件已变化");
+    await commit(main, conflict[choice], safety, () => publish(selected));
+    return safety;
+  }
+  return {
+    resolveConflict,
+    load,
+    save,
+    current,
+    commit,
+    snapshot,
+    drain,
+    readCopy,
+    mainPath,
+  };
 }
 export type Repository = ReturnType<typeof createRepository>;

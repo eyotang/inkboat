@@ -1,6 +1,6 @@
 import { signal } from "nsh";
 import { initial, chapter, book } from "../core/library";
-import { createRepository } from "../persistence/repository";
+import { createRepository, type Conflict } from "../persistence/repository";
 import type { Disk } from "../persistence/ports";
 export function createSession(disk: Disk) {
   const data = signal(initial()),
@@ -25,13 +25,34 @@ export function createSession(disk: Disk) {
   const failed = () => status().includes("失败") || status().includes("禁止");
 
   const repo = createRepository(disk, (value) => status.set(value));
+  const conflict = signal<Conflict | null>(null);
+  const resolving = signal(false);
+  async function resolve(choice: keyof Conflict) {
+    const pair = conflict();
+    if (!pair || resolving()) return;
+    resolving.set(true);
+    try {
+      previousPath.set(
+        await repo.resolveConflict(pair, choice, (selected) =>
+          data.set(selected),
+        ),
+      );
+      conflict.set(null);
+      ready.set(true);
+    } catch {
+      status.set("保留冲突文件失败，已禁止写入。请检查空间及文件内容后重试");
+    } finally {
+      resolving.set(false);
+    }
+  }
   const previousPath = signal("");
   async function load() {
     try {
       const loaded = await repo.load();
       data.set(loaded.data);
       previousPath.set(loaded.previousPath);
-      ready.set(true);
+      conflict.set(loaded.conflict ?? null);
+      ready.set(!loaded.conflict);
       status.set(loaded.status);
     } catch {
       status.set("读取失败，已禁止写入");
@@ -57,6 +78,9 @@ export function createSession(disk: Disk) {
     repo.save(JSON.stringify(data()));
   }
   return {
+    conflict,
+    resolve,
+    resolving,
     data,
     b,
     c,

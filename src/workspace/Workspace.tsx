@@ -1,3 +1,4 @@
+import {Recovery} from "../overlays/Recovery";
 import type { ApplicationState } from "../state/application";
 import { View, Text, windowSize, cleanup, keymap } from "nsh";
 import { Action, dark } from "../ui/Action";
@@ -28,6 +29,7 @@ export function Workspace(p: { app: ApplicationState }) {
     p.app.navigation;
   return (
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
+      {p.app.session.conflict() || (!ready() && status().includes("副本")) ? <Recovery app={p.app}/> : null}
       {focus() ? <Action label="退出专注" run={()=>focus.set(false)} /> : <Toolbar app={p.app} />}
       {!hasFiles && failed() && ready() ? (
         <Text class="bg-[#a42f23] p-2 text-white">

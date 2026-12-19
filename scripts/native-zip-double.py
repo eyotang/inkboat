@@ -19,7 +19,7 @@ for phase in ("seed","discard","cold","retry","saved","secondary","restore","fin
       await desktop.atomic(path,raw);
     };
     disk.storage.setItem=async(k,v)=>{
-      if(armed&&k==="library.v1"&&(phase!=="secondary"||!ready())){
+      if(armed&&k==="library.v1"&&(phase!=="secondary"||status()==="正在提交恢复")){
         log("FAIL POINTER",status());
         throw Error("pointer");
       }
