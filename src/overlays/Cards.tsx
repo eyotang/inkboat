@@ -1,3 +1,4 @@
+import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
 import { Scroll, View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -23,6 +24,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
         </Text>
         {m.kind()==="灵感"&&!m.editing()?<Action label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
         {m.active()&&(m.global()||m.active()?.syncJot)?<Text class="dark:text-white">正在编辑 · {m.source(m.active()!)}{m.active()?.syncJot?" · 同步至速记，移至废稿会解除关联":""}</Text>:null}
+        {m.kind()==="灵感"&&!m.editing()&&!m.removed()?<Sparks app={p.app}/>:null}
         {m.editing() ? (
           <View class="gap-1">
             {m.removed() ? (
@@ -65,7 +67,7 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
                 label={m.removed() ? "恢复卡片" : "移至废稿"}
                 run={m.toggle}
               />
-              {!m.removed() && m.kind() === "提示词" ? (
+              {!m.removed() && (m.kind() === "提示词"||m.kind()==="灵感") ? (
                 <Action
                   label="填入模型草稿"
                   run={() => m.compose(m.active()?.content ?? "")}

@@ -1,5 +1,11 @@
 import { signal, computed } from "nsh";
-import { findCards, shiftCard, type Card, type Kind } from "../core/cards";
+import {
+  tagOf,
+  findCards,
+  shiftCard,
+  type Card,
+  type Kind,
+} from "../core/cards";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 import type { createAssistant } from "./assistant";
@@ -33,6 +39,7 @@ export function createCards(
         syncJot: true,
         title: "灵感速记",
         kind: "灵感",
+        tag: tagOf(b().jot),
         content: b().jot,
         removed: false,
       });
@@ -40,14 +47,28 @@ export function createCards(
   }
   const source = (card: Card) =>
     data().books.find((x) => x.cards.includes(card))?.name;
-  const results = () =>
+  const tag = signal(""),
+    sparkOpen = signal(false);
+  const matches = () =>
     findCards(
       global() ? data().books.flatMap((x) => x.cards) : b().cards,
       kind(),
       query(),
       removed(),
     );
+  const results = () =>
+    matches().filter((c) => !tag() || tagOf(c.content) === tag());
+  const tags = () =>
+    Array.from(
+      new Set(
+        matches()
+          .map((c) => tagOf(c.content))
+          .filter(Boolean),
+      ),
+    );
   function show(value: Kind) {
+    tag.set("");
+    sparkOpen.set(false);
     global.set(false);
     nav.enter();
     nav.section.set("参考");
@@ -70,6 +91,7 @@ export function createCards(
     if (!card || card.removed) return;
     edit(() => {
       card[key] = value;
+      if (card.kind === "灵感") card.tag = tagOf(card.content);
       if (card.syncJot && key === "content") owner()!.jot = value;
     });
   }
@@ -100,6 +122,9 @@ export function createCards(
     else compose(assistant.selection.capture(), true);
   }
   return {
+    tag,
+    tags,
+    sparkOpen,
     global,
     source,
     synced,

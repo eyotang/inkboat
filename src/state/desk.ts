@@ -1,3 +1,4 @@
+import { tagOf } from "../core/cards";
 import { signal } from "nsh";
 import { scan } from "../core/desk";
 import type { Session } from "./session";
@@ -44,7 +45,10 @@ export function createDesk({ b, c, data, edit }: Session, nav: Navigation) {
       edit(() => {
         b().jot = v;
         const linked = b().cards.find((x) => x.syncJot);
-        if (linked) linked.content = v;
+        if (linked) {
+          linked.content = v;
+          linked.tag = tagOf(v);
+        }
       }),
     terms: (v: string) =>
       edit(() => {

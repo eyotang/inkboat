@@ -10,6 +10,7 @@ export const kinds = [
 ] as const;
 export type Kind = (typeof kinds)[number];
 export type Card = {
+  tag?: string;
   syncJot?: boolean;
   node?: number;
   links?: { to: number; label: string }[];
@@ -89,4 +90,16 @@ export function shiftCard(cards: Card[], card: Card, step: -1 | 1) {
     [cards[i], cards[j]] = [cards[j], cards[i]];
     return;
   }
+}
+
+export function tagOf(text: string) {
+  return text.match(/(?:^|\s)#([^#\s]+)(?=\s|$)/u)?.[1] ?? "";
+}
+export function syncTags(cards: Card[]) {
+  for (const c of cards)
+    if (c.kind === "灵感") {
+      const tag = tagOf(c.content);
+      if (tag) c.tag = tag;
+      else delete c.tag;
+    }
 }

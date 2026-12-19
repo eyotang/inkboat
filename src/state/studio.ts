@@ -1,3 +1,4 @@
+import {tagOf} from "../core/cards";
 import { signal, effect } from "nsh";
 import { breakdown, dialogue } from "../core/studio";
 import { digest } from "../exchange/archive";
@@ -176,6 +177,7 @@ export function createStudio(
     if (!b().runs.includes(r) || r.applied) return;
     edit(() => {
       b().cards.push({
+        tag:r.turn?tagOf(r.output):undefined,
         kind: r.turn ? "灵感" : "参考",
         title: r.turn?.question.slice(0, 32) || r.task,
         content: r.output,

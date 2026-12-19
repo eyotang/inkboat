@@ -1,3 +1,4 @@
+import {createSparks} from "./sparks";
 import {createPlans} from "./plans";
 import {createPalette} from "./palette";
 import { createModels } from "./models";
@@ -41,6 +42,7 @@ export function createApplication(disk: Desktop, services: Services) {
   return {
     session,
     palette:createPalette(session),
+    sparks:createSparks(session,services.runLocal,assistant.model),
     plans:createPlans(session,navigation,services.runLocal,assistant.model),
     models: createModels(disk, services.models, assistant),
     cover: createCover(session, services.cover),

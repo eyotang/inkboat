@@ -4,7 +4,7 @@ import {identify} from "./identity.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
-import { type Card, validateCards } from "./cards.ts";
+import { type Card, syncTags,validateCards } from "./cards.ts";
 export interface DocumentNode {
   type: string;
   attrs?: Record<string, unknown>;
@@ -170,7 +170,7 @@ export function decode(raw: string | null | undefined): Library {
     )
       throw Error("章节索引异常");
     b.cards ??= [];
-    validateCards(b.cards);
+    validateCards(b.cards);syncTags(b.cards);
     b.jot ??= "";
     const synced=b.cards.filter(x=>x.syncJot)
     if(synced.length>1||synced.some(x=>x.removed||x.content!==b.jot))throw Error("速记关联异常")
