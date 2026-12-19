@@ -1,3 +1,4 @@
+import {createSkills} from "./skills";
 import { signal, computed } from "nsh";
 import type { Session } from "./session";
 import { describe } from "../core/character";
@@ -5,9 +6,11 @@ import { cardLabels, type Card } from "../core/cards";
 export const fields = ["记忆", "故事状态", "技能指令"] as const;
 type Key = (typeof fields)[number];
 export function createContext(
-  { b, edit, ready,provenance }: Session,
+  session: Session,
   invalidate: () => void,
 ) {
+  const {b,edit,ready,provenance}=session;
+  const skills=createSkills(session,invalidate);
   const file = signal<{ name: string; content: string } | null>(null);
   const open = signal(false),
     selected = signal<Key[]>([]),
@@ -56,6 +59,8 @@ export function createContext(
   }
   function attach(text: string) {
     const input: Record<string, unknown> = {};
+    const skill=skills.active();
+    if(skill)input.技能={名称:skill.name,正文:skill.body};
     if (file()) input.文件 = file();
     for (const k of selected()) if (value(k).trim()) input[k] = value(k);
     const refs = cards()
@@ -72,14 +77,16 @@ export function createContext(
   }
   function consume() {
     const prior = {
+      skill: skills.active(),
       query: query(),
       keys: selected(),
       cards: resources(),
       file: file(),
       open: open(),
     };
-    reset();
+    reset(false);
     return () => {
+      skills.restore(prior.skill);
       query.set(prior.query);
       selected.set(prior.keys);
       resources.set(prior.cards);
@@ -87,7 +94,8 @@ export function createContext(
       open.set(prior.open);
     };
   }
-  function reset() {
+  function reset(all=true) {
+    if(all)skills.reset();else skills.clear();
     query.set("");
     file.set(null);
     selected.set([]);
@@ -95,6 +103,7 @@ export function createContext(
     open.set(false);
   }
   return {
+    skills,
     query,
     visible,
     labels,

@@ -1,3 +1,5 @@
+import {Input} from "nsh/base";
+import {Skills} from "./Skills";
 import {Context} from "./Context";
 import { Threads } from "./Threads";
 import type { ApplicationState } from "../state/application";
@@ -37,7 +39,11 @@ export function Studio(p: { app: ApplicationState }) {
           <View class="flex-row flex-wrap gap-2">
             <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
             <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
+            <Action label="导出拆书 Markdown" run={m.report.save}/>
           </View>
+          {m.report.status()?<View><Text class="dark:text-white">{m.report.status()}</Text>
+          {m.report.raw()?<Input testID="reportMarkdown" readonly multiline class="h-20 text-[#282621] bg-white" value={m.report.raw()}/>:null}
+          <Action label="收起导出结果" run={m.report.close}/></View>:null}
           <Text class="dark:text-[#faf7ef]">
             写作对话 · 预览最近六轮和新问题，确认后问题和回答存入本书
           </Text>
@@ -53,6 +59,7 @@ export function Studio(p: { app: ApplicationState }) {
             ))}
           </View>
           <Threads app={p.app}/>
+          <Skills app={p.app}/>
           <Context app={p.app}/>
           <Field
             testID="studioQuestion"
@@ -63,6 +70,13 @@ export function Studio(p: { app: ApplicationState }) {
               m.cancel();
             }}
           />
+          {m.question().startsWith("/") ? <View class="gap-1">
+            {m.context.skills.list().filter(s=>s.enabled&&s.name.includes(m.question().slice(1).split(/\s/)[0])).map(s=>
+              <Action label={"使用 /"+s.name} run={()=>{
+                m.context.skills.choose(s);
+                m.question.set(m.question().replace(/^\/\S*\s*/,""));
+              }}/>)}
+          </View>:null}
           <Action label="预览对话输入" run={() => m.prepare("写作对话")} />
           <Text class="dark:text-[#faf7ef]">{m.message()}</Text>
           {m.preview() && !m.busy() ? (

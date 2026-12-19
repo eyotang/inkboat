@@ -57,6 +57,11 @@ test("TXT 拆解重启后只发送剩余章节，完整汇总仅含报告", asyn
   await next.press("预览全书汇总");
   await next.press("确认本机生成");
   await next.waitFor("全书小结");
+  await next.press("导出拆书 Markdown");
+  const md=next.value("id:reportMarkdown")!;
+  for(const value of ["报告甲","报告乙","全书小结","2 / 2"])expect(md.includes(value)).toBe(true);
+  expect(md.includes("合成甲")||md.includes("合成乙")).toBe(false);
+  expect(next.requests().length).toBe(2);
   const summary = next.requests()[1].body!;
   expect(
     summary.includes("报告甲") &&

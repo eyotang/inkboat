@@ -1,3 +1,5 @@
+import {studyPlan} from "../core/report";
+import {createReport} from "./report";
 import { IncompleteReply } from "../core/writing";
 import { createContext } from "./context";
 import { createThreads } from "./threads";
@@ -48,7 +50,9 @@ export function createStudio(
   const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
   const directory = createThreads(session, busy, select, threadId);
   const context = createContext(session, () => preview.set(null));
+  const report=createReport(disk,()=>plan().markdown());
   function reset() {
+    report.close();
     context.reset();
     preview.set(null);
     question.set("");
@@ -105,30 +109,7 @@ export function createStudio(
     reset();
     message.set("已另建拆解作品，原文件不变");
   }
-  function plan() {
-    const reports = new Map<string, string>();
-    for (const r of b().runs)
-      if (r.study && r.task === "拆解" && !reports.has(r.study))
-        reports.set(r.study, r.output);
-    let left: { text: string } | undefined;
-    const items = b()
-      .chapters.filter((c) => c.body.trim())
-      .map((c) => {
-        const text = JSON.stringify({ 章题: c.title, 正文: c.body });
-        const output = reports.get(hash(text));
-        if (!output && !left) left = { text };
-        return { title: c.title, output };
-      });
-
-    return {
-      left,
-      count: items.length,
-      done: items.filter((x) => x.output).length,
-      summary: JSON.stringify(
-        items.map((x) => ({ 章题: x.title, 拆解: x.output })),
-      ),
-    };
-  }
+  function plan(){return studyPlan(b(),hash)}
   function prepare(task: Mode) {
     preview.set(null);
     message.set("");
@@ -246,6 +227,7 @@ export function createStudio(
     });
   }
   return {
+    report,
     context,
     directory,
     opened,

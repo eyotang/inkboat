@@ -1,0 +1,43 @@
+import { signal } from "nsh";
+import type { Desktop } from "../persistence/ports";
+export function createReport(disk: Desktop, read: () => string) {
+  const raw = signal(""),
+    status = signal("");
+  let revision = 0;
+  function close() {
+    revision++;
+    raw.set("");
+    status.set("");
+  }
+  async function save() {
+    close();
+    const task = revision;
+    const text = read();
+    if (!text) {
+      status.set("暂无有效拆解，请先拆解章节");
+      return;
+    }
+    if (!disk.dataDir) {
+      raw.set(text);
+      status.set("无文件目录，请全选复制并另存为 .md");
+      return;
+    }
+    const path = disk.dataDir + "/study-" + Date.now() + "-" + task + ".md";
+    status.set("正在写入拆书报告");
+    try {
+      await disk.atomic(path, text);
+      if ((await disk.readText(path)) !== text) throw Error();
+      if (task !== revision) return;
+      status.set("已导出拆书报告 " + path);
+      try {
+        await disk.reveal(path);
+      } catch {}
+    } catch {
+      if (task === revision) {
+        raw.set(text);
+        status.set("导出未确认，请复制报告或重试");
+      }
+    }
+  }
+  return { raw, status, save, close };
+}

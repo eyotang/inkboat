@@ -208,8 +208,10 @@ export function createExchange(
   };
   async function saveZip(all = false) {
     if (!ready() || zipBusy || !dataDir) return;
-    if((all?data().books:archiveScope(data())).some(book=>provenance.pending(book).length)){
-      zipMessage.set("导出已阻止 · 请先核对旧卡来源。原稿与原 ZIP 已保留。");return;
+    const issues=(all?data().books:archiveScope(data())).map(book=>provenance.issue(book)).filter(Boolean);
+    if(issues.length){
+      const mapping=issues.find(issue=>issue.includes("时间线连线目标映射不完整"));
+      zipMessage.set("导出已阻止 · 请先核对旧卡来源。原稿与原 ZIP 已保留。"+(mapping??""));return;
     }
     const warn=(all?data().books:archiveScope(data())).some(book=>needsRoleNotice(book.cards));
     const notice=warn?"包含角色废稿或双向关系。砚舟会将废稿显示为在用角色，每对角色只显示一条无向关系。原 ZIP 中的砚舟扩展保留废稿状态和反向文字，砚舟另存可能丢失扩展，删除角色会清除关联，重建关系会丢失反向文字，请保留此包。如需兼容砚舟，请先恢复废稿角色并整理为单条连线。":"";

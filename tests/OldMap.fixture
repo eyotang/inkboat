@@ -1,0 +1,18 @@
+import {open,test,expect} from "nsh/test";
+import {archiveCases} from "./TimelineData";
+import {importArchive,digest} from "./src/exchange/archive";
+for(const mode of ["partialSwap","partialOther","missing"] as const)test("旧库导出原因 "+mode,async()=>{
+const data=importArchive(new Uint8Array(archiveCases.plain),"old").data;
+const file=new Uint8Array(archiveCases[mode==="missing"?"plain":mode]);
+const source=digest(file);data.books[0].archive!.source=source;
+const raw=JSON.stringify(data);
+const storage:Record<string,string>={"qa/inkboat-library.json":raw,"qa/inkboat-recovery.json":raw,"library.v1":"@file","library.v1.backup":"@file"};
+if(mode!=="missing")storage["qa/source-"+source+".zip"]=JSON.stringify(Array.from(file));
+const a=await open("./ZipHost.tsx",{width:1100,height:990,platform:"macos",storage});
+await a.waitFor("已保存");await a.press("继续写作");await a.press("工具");await a.press("导出同批 ZIP");await a.wait(120);
+const text=a.texts().find(t=>t.includes("导出已阻止"))??"";
+console.log(mode,text);expect(text.includes("核对旧卡来源")).toBe(true);
+expect(text.includes("时间线连线目标映射不完整")).toBe(mode!=="missing");
+expect(text.includes("对照原 ZIP")).toBe(mode!=="missing");
+expect(a.requests().length).toBe(0);expect(Object.keys(a.storage()).some(k=>k.startsWith("qa/inkboat-"))).toBe(false);
+});

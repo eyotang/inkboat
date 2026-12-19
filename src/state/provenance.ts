@@ -72,9 +72,10 @@ export function createProvenance(disk: Disk, data: () => Library) {
             reason.set(book, "作品、卡片编号或分组与原包不符");
           }
         }
-      } catch {
+      } catch (error) {
+        const mapping=error instanceof Error && error.message.startsWith("时间线连线目标映射不完整");
         for (const book of books)
-          reason.set(book, "原 ZIP 缺失、校验失败或含异书分组");
+          reason.set(book, mapping?"本批时间线连线目标映射不完整，请对照原 ZIP 核查事件、连线文字和目标，在隔离库校正后再追加":"原 ZIP 缺失、校验失败或含异书分组");
       }
     }
     epoch.set(epoch() + 1);

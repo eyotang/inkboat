@@ -1,3 +1,4 @@
+import {validateSkills,type Skill} from "./skills.ts";
 
 import {validatePlans,type Plan} from "./plans.ts";
 import {identify} from "./identity.ts";
@@ -41,6 +42,7 @@ export const book = (n: number) => ({
   name: "作品 " + n,
   notes: "",
   jot: "",
+  skills: [] as Skill[],
   agentContext: {记忆:"",故事状态:"",技能指令:""},
   cards: [] as Card[],
   plans: [] as Plan[],
@@ -177,6 +179,8 @@ export function decode(raw: string | null | undefined): Library {
       (b.chapters.length ? !b.chapters[b.index] : b.index !== 0)
     )
       throw Error("章节索引异常");
+    if(b.skills===undefined)b.skills=[];
+    validateSkills(b.skills);
     b.agentContext ??= {记忆:"",故事状态:"",技能指令:""};
     if([b.agentContext.记忆,b.agentContext.故事状态,b.agentContext.技能指令].some(v=>typeof v!=="string"))throw Error("对话参考异常");
     b.cards ??= [];
