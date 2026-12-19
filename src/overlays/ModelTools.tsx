@@ -8,7 +8,7 @@ export function ModelTools(p: { app: ApplicationState }) {
   const {
     model,
     idea,
-    workflowStatus,
+    totals,workflowStatus,
     proposal,
     activeRun,
     review,
@@ -68,7 +68,7 @@ export function ModelTools(p: { app: ApplicationState }) {
         </View>
       ) : null}
       <Text class="dark:text-[#faf7ef]">
-        本书工作流历史 · 输入 / 输出 token
+        本书工作流历史 · 输入 / 输出 token 合计 {totals().input} / {totals().output}
       </Text>
       {(b().runs ?? []).map((r) => (
         <Action

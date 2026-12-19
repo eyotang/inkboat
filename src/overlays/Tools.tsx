@@ -1,3 +1,4 @@
+import {Overview} from "../settings/Overview";
 import {Appearance} from "../settings/Appearance";
 import {Order} from "./Order";
 import {Writing} from "../settings/Writing";
@@ -23,6 +24,7 @@ export function Tools(p: { app: ApplicationState }) {
   return (
     <Scroll class="flex-1">
       <View class="gap-3">
+        <Overview app={p.app}/>
         <Text class="dark:text-[#faf7ef]">当前章所属卷 · 同名归组</Text>
         <Action
           label="富文本排版"

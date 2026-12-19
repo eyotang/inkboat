@@ -1,0 +1,96 @@
+import { open, test, expect } from "nsh/test";
+test("榜单解读仅发送确认的公开数据，换页作废，重启保留历史用量", async () => {
+  const app = await open("./App.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+    network: {
+      "GET https://www.qimao.com/*": {
+        body: JSON.stringify({
+          data: {
+            table_data: [
+              {
+                book_id: 1,
+                title: "孤帆",
+                author: "作者甲",
+                category2_name: "历史",
+                number: 12,
+              },
+            ],
+          },
+        }),
+      },
+      "POST http://127.0.0.1:11434/api/generate": {
+        body: JSON.stringify({
+          response: "样本有限",
+          prompt_eval_count: 18,
+          eval_count: 5,
+        }),
+      },
+    },
+  });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "私密正文");
+  await app.press("工具");
+  await app.type("id:localModel", "fixture");
+  await app.type("id:modelDraft", "私密草稿");
+  await app.press("读取女频");
+  await app.waitFor("预览本页解读数据");
+  await app.press("预览本页解读数据");
+  await app.press("下一页");
+  await app.waitFor("预览本页解读数据");
+  expect(app.shows("确认本机解读")).toBe(false);
+  await app.press("预览本页解读数据");
+  await app.press("取消解读");
+  expect(app.requests().length).toBe(2);
+  await app.press("预览本页解读数据");
+  await app.press("确认本机解读");
+  await app.waitFor("样本有限");
+  expect(app.requests().length).toBe(3);
+  const body = app.requests()[2].body ?? "";
+  expect(
+    body.includes("孤帆") &&
+      body.includes("第 2 页") &&
+      !body.includes("私密") &&
+      !body.includes("作者甲"),
+  ).toBe(true);
+  expect(app.value("id:modelDraft")).toBe("私密草稿");
+  await app.waitFor("已保存");
+  const next = await open("./App.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 900,
+    storage: app.storage(),
+  });
+  await next.waitFor("已保存");
+  await next.press("继续写作");
+  expect(next.value("id:draft")).toBe("私密正文");
+  await next.press("工具");
+  await next.waitFor("本书工作流历史 · 输入 / 输出 token 合计 18 / 5");
+  expect(next.requests().length).toBe(0);
+});
+test("菜单隐藏重开后可恢复，快捷润色只预览选区", async () => {
+  const opts = { platform: "macos" as const, width: 1100, height: 900 };
+  const app = await open("./App.tsx", opts);
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "云散雨停");
+  await app.press("工具");
+  await app.press("隐藏替换入口");
+  await app.press("开启快捷润色");
+  await app.waitFor("已保存");
+  const next = await open("./App.tsx", { ...opts, storage: app.storage() });
+  await next.waitFor("已保存");
+  await next.press("继续写作");
+  expect(next.shows("替换")).toBe(false);
+  await next.press("工具");
+  await next.press("显示替换入口");
+  await next.press("工具");
+  await next.press("替换");
+  await next.type("id:find", "雨停");
+  await next.press("找下一处");
+  await next.press("润色选区 · 先预览");
+  expect(next.value("id:modelDraft")).toBe("雨停");
+  expect(next.requests().length).toBe(0);
+});

@@ -9,7 +9,7 @@ export function createSelection({ c, edit, b, ready }: Session) {
     start: number;
     end: number;
   };
-  let range: Range | null = null;
+  const range = signal<Range | null>(null);
   const draft = signal<Range | null>(null);
   const attached = new WeakMap<Run, Range>();
   const valid = (r: Range | null | undefined) =>
@@ -22,17 +22,17 @@ export function createSelection({ c, edit, b, ready }: Session) {
       ? r
       : null;
   function mark({ start, end }: { start: number; end: number }) {
-    range = {
+    range.set({
       chapter: c(),
       body: c().body,
       start: Math.min(start, end),
       end: Math.max(start, end),
-    };
+    });
   }
   function next(word: string) {
     if (!word) return;
     const body = c().body;
-    let i = body.indexOf(word, valid(range)?.end ?? 0);
+    let i = body.indexOf(word, valid(range())?.end ?? 0);
     if (i === -1) i = body.indexOf(word);
     if (i < 0) return;
     const found = { start: i, end: i + word.length };
@@ -40,7 +40,7 @@ export function createSelection({ c, edit, b, ready }: Session) {
     return found;
   }
   function capture() {
-    const r = valid(range);
+    const r = valid(range());
     draft.set(r);
     return r ? r.body.slice(r.start, r.end) : c().body;
   }
@@ -73,6 +73,7 @@ export function createSelection({ c, edit, b, ready }: Session) {
     return true;
   }
   return {
+    selected: () => !!valid(range()),
     mark,
     next,
     capture,

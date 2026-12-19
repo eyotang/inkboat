@@ -10,7 +10,7 @@ export function Charts(p: { app: ApplicationState }) {
     rankTitle,
     rankPage,
     female,
-    currentRows,
+    preview,prepare,currentRows,
     exportRanks,
     loadRanks,
   } = p.app.charts;
@@ -38,6 +38,13 @@ export function Charts(p: { app: ApplicationState }) {
           <Action label="本页 CSV" run={exportRanks} />
         ) : null}
       </View>
+      {currentRows().length?<Action label="预览本页解读数据" run={prepare}/>:null}
+      {preview()?<View class="gap-2">
+        <Text class="dark:text-[#faf7ef]">确认后仅向上方填写的本机模型发送以下榜单数据和分析指令，结果存入本书工作流历史。</Text>
+        <Text class="dark:text-[#faf7ef]">{preview()}</Text>
+        <Action label="确认本机解读" run={()=>{const brief=preview();if(!brief)return;preview.set("");p.app.assistant.generate("榜单解读",brief)}}/>
+        <Action label="取消解读" run={()=>preview.set("")}/>
+      </View>:null}
       <Text class="dark:text-[#faf7ef]">{ranks()}</Text>
       <Text class="dark:text-[#faf7ef]">本地作品字数榜</Text>
       <Text class="dark:text-[#faf7ef]">{ranking(data())}</Text>

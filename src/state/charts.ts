@@ -2,22 +2,21 @@ import type { Services } from "./ports";
 import { signal } from "nsh";
 import {
   charts,
+  rankBrief,
   summarize,
   rankCsv,
   type Chart,
   type RankingRow,
 } from "../core/charts";
 import type { Desktop } from "../persistence/ports";
-export function createCharts(
-  disk: Desktop,
-  qimao: Services["qimao"],
-) {
+export function createCharts(disk: Desktop, qimao: Services["qimao"]) {
   const { dataDir, atomic } = disk;
   const ranks = signal(""),
     rankTitle = signal("七猫大热榜"),
     rankPage = signal(1),
     female = signal(false);
   const chart = signal<Chart>(1);
+  const preview = signal("");
   const currentRows = signal<RankingRow[]>([]);
   async function exportRanks() {
     if (!dataDir || !currentRows().length) return;
@@ -44,6 +43,7 @@ export function createCharts(
   async function loadRanks(girl: boolean, page: number, kind: Chart = chart()) {
     if (page < 1 || page > 5) return;
     chart.set(kind);
+    preview.set("");
     currentRows.set([]);
     female.set(girl);
     rankPage.set(page);
@@ -89,6 +89,11 @@ export function createCharts(
     female,
     chart,
     currentRows,
+    preview,
+    prepare: () =>
+      preview.set(
+        currentRows().length ? rankBrief(rankTitle(), currentRows()) : "",
+      ),
     exportRanks,
     loadRanks,
   };

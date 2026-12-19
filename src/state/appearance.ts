@@ -12,12 +12,12 @@ export function createAppearance(
   const win = desktop.window();
   let previous: ReturnType<typeof win.mode> | undefined;
   let tone = -1;
-  let theme:string|undefined;
+  let theme: string | undefined;
   effect(() => {
     if (!ready()) return;
-    if(theme!==prefs().theme){
+    if (theme !== prefs().theme) {
       desktop.scheme(prefs().theme);
-      theme=prefs().theme;
+      theme = prefs().theme;
     }
     const next = prefs().tone;
     if (next !== tone) {
@@ -38,6 +38,16 @@ export function createAppearance(
   }
   return {
     message,
+    menus: ["设定", "替换", "历史"],
+    shown: (index: number) => !(prefs().hiddenMenus & (1 << index)),
+    toggleMenu: (index: number) =>
+      edit(() => {
+        prefs().hiddenMenus ^= 1 << index;
+      }),
+    polish: () =>
+      edit(() => {
+        prefs().quickPolish = !prefs().quickPolish;
+      }),
     selectTone,
     toggleSound: () => selectTone(prefs().tone ? 0 : 1),
     theme: (theme: ReturnType<typeof prefs>["theme"]) =>

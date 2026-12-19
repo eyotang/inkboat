@@ -40,6 +40,8 @@ export const defaults = {
   theme: "system" as "system" | "light" | "dark",
   tone: 0,
   spaces: false,
+  hiddenMenus: 0,
+  quickPolish: false,
   terms: "",
   minutes: 10,
   copies: 12,
@@ -74,6 +76,9 @@ export function decode(raw: string | null | undefined): Library {
   prefs.theme ??= "system";
   prefs.tone ??= 0;
   prefs.spaces ??= false;
+  prefs.hiddenMenus ??= 0;
+  prefs.quickPolish ??= false;
+  if (!Number.isInteger(prefs.hiddenMenus) || prefs.hiddenMenus<0 || prefs.hiddenMenus>7 || typeof prefs.quickPolish!=="boolean") throw Error("菜单设置异常");
   if (
     !["system", "light", "dark"].includes(prefs.theme) ||
     ![0, 1, 2, 3].includes(prefs.tone) ||

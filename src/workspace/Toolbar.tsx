@@ -69,9 +69,7 @@ export function Toolbar(p: { app: ApplicationState }) {
         />
       ) : (
         <View class="flex-row gap-2">
-          <Action label="设定" run={() => toggle("设定")} />
-          <Action label="替换" run={() => toggle("替换")} />
-          <Action label="历史" run={() => toggle("历史")} />
+          {p.app.appearance.menus.map((name,i)=>p.app.appearance.shown(i)?<Action label={name} run={()=>toggle(name)}/>:null)}
           <Action
             label="工具"
             run={() => {

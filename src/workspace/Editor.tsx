@@ -164,6 +164,7 @@ export function Editor(p: { app: ApplicationState }) {
           }
         />
       </View>
+      {p.app.desk.prefs().quickPolish && p.app.assistant.selection.selected() && section()!=="模型草稿"?<Action label="润色选区 · 先预览" run={()=>{if(p.app.assistant.selection.selected())p.app.cards.shortcut(false)}}/>:null}
       {p.app.suggestion.valid()&&!section()?<Suggestion app={p.app}/>:null}
       <Input
         class="flex-1"

@@ -1,7 +1,7 @@
 import { createSelection } from "./selection";
 import type { Services } from "./ports";
 import { signal } from "nsh";
-import { parseOutline, type Run, type Task } from "../core/writing";
+import { usage, parseOutline, type Run, type Task } from "../core/writing";
 import { snapshot, book, chapter, write } from "../core/library";
 
 import type { Session } from "./session";
@@ -46,15 +46,19 @@ export function createAssistant(
       workflowStatus.set("无法解析保存的章纲");
     }
   }
-  async function generate(task: Task = "章纲") {
+  async function generate(task: Task = "章纲", brief = "") {
     if (generating || !ready()) return;
     generating = true;
     const owner = b();
-    const target = selection.target(idea());
+    const target = task === "榜单解读" ? null : selection.target(idea());
     review(null);
     workflowStatus.set("生成中");
     try {
-      const result = await runLocal(model(), idea(), task);
+      const result = await runLocal(
+        model(),
+        task === "榜单解读" ? brief : idea(),
+        task,
+      );
       if (task === "章纲") parseOutline(result.output);
       if (!ready() || !data().books.includes(owner)) throw Error();
       edit(() => {
@@ -115,6 +119,7 @@ export function createAssistant(
   return {
     model,
     idea,
+    totals: () => usage(b().runs),
     workflowStatus: () =>
       activeRun() && !b().runs.includes(activeRun()!) ? "" : workflowStatus(),
     proposal: () =>

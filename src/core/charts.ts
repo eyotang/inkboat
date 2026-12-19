@@ -50,3 +50,14 @@ export function rankCsv(rows: RankingRow[]) {
       .join("\r\n")
   );
 }
+export function rankBrief(title: string, rows: RankingRow[]) {
+  return JSON.stringify({
+    榜单: title,
+    条目: rows.map(({ title, category, value }, index) => ({
+      本页序号: index + 1,
+      书名: title,
+      分类: category,
+      指标: value,
+    })),
+  });
+}
