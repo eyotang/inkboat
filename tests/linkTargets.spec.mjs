@@ -52,3 +52,20 @@ test("无目标标识旧包按原顺序读取", () => {
     { to: 3, label: "结局" },
   ]);
 });
+test("局部映射缺失不按位置猜配，旧版已追加数据也禁止重导固化", () => {
+  for (const mode of ["swap", "other"]) {
+    const d = fixture();
+    const cards = timelineCards(d, "1", 0);
+    const a = d.timelineEvents[0];
+    delete a.inkboatLinkTargets;
+    if (mode === "swap") a.relatedEventIds.reverse();
+    else a.relatedEventIds[0] = String(d.timelineEvents[3].id);
+    const before = JSON.stringify(d);
+    assert.throws(() => timelineCards(d, "1", 0), /映射不完整/);
+    assert.throws(
+      () => saveEvents(d, "1", cards, true, () => 900),
+      /映射不完整/,
+    );
+    assert.equal(JSON.stringify(d), before);
+  }
+});

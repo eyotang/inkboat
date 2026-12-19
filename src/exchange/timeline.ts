@@ -31,6 +31,9 @@ export function timelineCards(
     }
     nodes.set(e.id, offset + i + 1);
   });
+  // Positional labels are only safe for wholly unkeyed legacy documents.
+  const keyed =
+    byKey.size > 0 || events.some((e) => e.inkboatLinkTargets !== undefined);
   return events.map((e) => {
     const related = e.relatedEventIds ?? [],
       labels = e.inkboatLinkLabels;
@@ -42,6 +45,14 @@ export function timelineCards(
     )
       throw Error("时间线连线标签异常");
     const targets = e.inkboatLinkTargets;
+    if (
+      keyed &&
+      targets === undefined &&
+      labels?.some((s: string) => s !== "关联")
+    )
+      throw Error(
+        "时间线连线目标映射不完整，请保留原 ZIP，核对事件和连线文字后重试",
+      );
     const indexes = new Map<number, number>();
     if (targets !== undefined) {
       if (
@@ -87,6 +98,7 @@ export function saveEvents(
   original: boolean,
   allocate: () => number,
 ) {
+  if (original) timelineCards(doc, bookId, 0);
   const events = cards.filter((c) => c.kind === "时间线");
   if (!events.length) return false;
   const prior: Row[] = doc.timelineEvents ?? [],
