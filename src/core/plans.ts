@@ -17,13 +17,14 @@ export const plan = () => ({
   settings: "",
   created: false,
 });
-export type Plan = ReturnType<typeof plan>;
+export type Plan = ReturnType<typeof plan> & { details?: string };
 export function validatePlans(rows: Plan[]) {
   if (
     !Array.isArray(rows) ||
     rows.some(
       (row) =>
         !row ||
+        (row.details !== undefined && typeof row.details !== "string") ||
         !Number.isInteger(row.step) ||
         !steps[row.step] ||
         Object.entries(plan()).some(
@@ -54,5 +55,13 @@ export function planInput(p: Plan) {
     "读者 " + p.reader,
     "类型 " + p.genre,
     ...(p.step === 3 ? ["大纲 " + p.outline] : []),
+  ].join("\n");
+}
+
+export function detailInput(p: Plan) {
+  return [
+    "请按章题逐章写细纲，每章写出人物目标、冲突与转折。",
+    planInput(p),
+    "故事设定 " + p.settings,
   ].join("\n");
 }

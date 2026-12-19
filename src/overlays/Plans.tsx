@@ -15,7 +15,7 @@ const fields = [
     ["model", "本次本机模型"],
   ],
   [["outline", "首行书名，其后每行一个章题"]],
-  [["settings", "人物、背景与故事设定"]],
+  [["settings", "人物、背景与故事设定"],["details","章节细纲（可选，建书后保存在大纲卡）"]],
 ] as const;
 export function Plans(p: { app: ApplicationState }) {
   const m = p.app.plans;
@@ -51,11 +51,11 @@ export function Plans(p: { app: ApplicationState }) {
               {fields[step()].map(([key, title]) => (
                 <Input
                   class={
-                    ["outline", "settings", "idea"].includes(key)
+                    ["outline", "settings", "details", "idea"].includes(key)
                       ? "h-28 dark:text-white"
                       : "h-9 dark:text-white"
                   }
-                  multiline={["outline", "settings", "idea"].includes(key)}
+                  multiline={["outline", "settings", "details", "idea"].includes(key)}
                   testID={"plan-" + key}
                   placeholder={title}
                   value={m.active()?.[key] ?? ""}
@@ -65,10 +65,11 @@ export function Plans(p: { app: ApplicationState }) {
               {(m.active()?.step ?? 0) >= 2 ? (
                 <Action label="预览本步生成输入" run={m.prepare} />
               ) : null}
+              {step()===3 ? <Action label="预览后台细纲输入" run={m.previewDetails}/> : null}
               {m.preview() ? (
                 <View>
                   <Text class="dark:text-white">{m.preview()}</Text>
-                  <Action label="确认发送到本机模型" run={m.generate} />
+                  <Action label="确认发送到本机模型" run={m.confirm} />
                 </View>
               ) : null}
               <View class="flex-row flex-wrap gap-3">

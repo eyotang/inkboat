@@ -45,15 +45,52 @@ test("四步暂存、重开生成确认、建书、续写重开", async () => {
   expect(a.requests()[0].body!.includes("奇幻")).toBe(true);
   await a.press("下一步");
   await a.type("id:plan-settings", "合成设定");
+  await a.press("预览后台细纲输入");
+  expect(a.requests().length).toBe(1);
+  await a.press("确认发送到本机模型");
+  await a.waitFor("细纲已填入，可修改");
+  expect(a.requests()[1].body!.includes("合成设定")).toBe(true);
   await a.press("按方案建书并编辑");
   await a.type("id:draft", "松涛");
   await a.waitFor("已保存");
   const rows = JSON.parse(a.storage()["library.v1"]).books;
   expect(rows[0].plans[0].created).toBe(true);
+  expect(rows[0].runs.length).toBe(2);
+  expect(rows[0].runs[1].applied).toBe(true);
+  expect(rows[1].runs.length).toBe(0);
+  expect(rows[1].cards[0].content).toBe("潮汐\n渡口\n归来");
   expect(rows[1].notes).toBe("合成设定");
   expect(rows[1].chapters[1].title).toBe("归来");
   const next = await open("./App.tsx", { ...opts, storage: a.storage() });
   await next.waitFor("已保存");
   await next.press("继续写作");
   expect(next.value("id:draft")).toBe("松涛");
+});
+test("连续输入后无目标退格仍作用在当前建书字段", async () => {
+  const a = await open("./App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.keyboard.press("mod+k");
+  await a.type("id:globalQuery", "工作流建书");
+  await a.keyboard.press("enter");
+  await a.press("新建工作流草稿");
+  for (const [key, value] of [
+    ["direction", "冒险"],
+    ["idea", "孤岛"],
+    ["platform", "连载"],
+    ["reader", "青年"],
+    ["genre", "奇幻"],
+    ["model", "fixture"],
+    ["outline", "海风\n渡口"],
+    ["settings", "海港"],
+    ["details", "遇险"],
+  ]) {
+    const id = "id:plan-" + key;
+    await a.type(id, value + "测试");
+    await a.keyboard.press("backspace");
+    await a.keyboard.press("backspace");
+    console.log(key, a.value(id));
+    expect(a.value(id)).toBe(value);
+    if (["idea", "model", "outline"].includes(key)) await a.press("下一步");
+  }
+  expect(a.requests().length).toBe(0);
 });
