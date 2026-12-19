@@ -37,3 +37,57 @@ test("非法重名或空技能拒绝载入", () => {
   ])
     assert.throws(() => validateSkills(list));
 });
+import { claimStudy } from "../src/core/report.ts";
+test("同卷和跨卷同题同文独立记账、换序重开及重拆", () => {
+  for (const volume of ["卷一", "卷二"]) {
+    let book = {
+      name: "海",
+      chapters: [
+        { title: "空", body: " " },
+        { title: "同", body: "同文", volume: "卷一" },
+        { title: "同", body: "同文", volume },
+      ],
+      runs: [],
+    };
+    const plan = () => studyPlan(book, (x) => x);
+    const record = (output) => {
+      const { chapter, text } = plan().left;
+      book.runs.unshift({
+        task: "拆解",
+        study: text,
+        studyId: claimStudy(book, chapter),
+        output,
+      });
+    };
+    record("甲解析");
+    book = JSON.parse(JSON.stringify(book));
+    assert.equal(plan().done, 1);
+    assert.match(plan().markdown(), /2. 同\n\n甲解析/);
+    record("乙解析");
+    assert.equal(plan().done, 2);
+    book.runs.unshift({
+      task: "全书报告",
+      study: plan().summaryKey,
+      output: "旧汇总",
+    });
+    assert.match(plan().markdown(), /旧汇总/);
+    book.chapters.reverse();
+    assert.match(plan().markdown(), /1. 同\n\n乙解析/);
+    for (const key of ["title", "body"]) {
+      book.chapters[0][key] += "改";
+      assert.equal(plan().done, 1);
+      assert.doesNotMatch(plan().markdown(), /旧汇总|乙解析/);
+      record("乙解析");
+      assert.equal(plan().done, 2);
+      assert.doesNotMatch(plan().markdown(), /旧汇总/);
+    }
+  }
+});
+test("旧拆解记录仅在唯一章匹配时兼容", () => {
+  const b = { name: "海", chapters: [{ title: "同", body: "正文" }], runs: [] };
+  const plan = () => studyPlan(b, (x) => x);
+  b.runs.push({ task: "拆解", study: plan().left.text, output: "旧报告" });
+  assert.equal(plan().done, 1);
+  b.chapters.push({ ...b.chapters[0] });
+  assert.equal(plan().done, 0);
+});

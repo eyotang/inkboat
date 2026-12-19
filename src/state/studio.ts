@@ -1,4 +1,4 @@
-import {studyPlan} from "../core/report";
+import {studyPlan,claimStudy} from "../core/report";
 import {createReport} from "./report";
 import { IncompleteReply } from "../core/writing";
 import { createContext } from "./context";
@@ -30,6 +30,8 @@ export function createStudio(
   const staged = signal<Book | null>(null);
   const preview = signal<{
     owner: Book;
+    source?:{title:string;body:string;studyId?:number};
+    summaryKey?:string;
     model:string;
     task: Mode;
     text: string;
@@ -114,6 +116,7 @@ export function createStudio(
     preview.set(null);
     message.set("");
     let text = "";
+    let source,summaryKey;
     if (task === "写作对话") {
       if (!question().trim()) {
         message.set("请先输入本轮问题");
@@ -134,6 +137,7 @@ export function createStudio(
         message.set("逐章拆解已完成，可汇总报告");
         return;
       }
+      if(task==="拆解")source=x.left!.chapter;else summaryKey=x.summaryKey;
       text = task === "拆解" ? x.left!.text : x.summary;
       message.set("已拆解 " + x.done + " / " + x.count + " 章");
     }
@@ -142,7 +146,7 @@ export function createStudio(
       return;
     }
     preview.set({
-      owner: b(),
+      source,summaryKey,owner: b(),
       model:model(task),
       task,
       text,
@@ -158,7 +162,7 @@ export function createStudio(
       return;
     }
     prepare(p.task);
-    if (preview()?.model !== p.model || preview()?.text !== p.text || preview()?.thread !== p.thread) {
+    if (preview()?.source!==p.source||preview()?.summaryKey!==p.summaryKey||preview()?.model !== p.model || preview()?.text !== p.text || preview()?.thread !== p.thread) {
       message.set("输入已变化，请重新核对");
       return;
     }
@@ -181,8 +185,12 @@ export function createStudio(
           group: p.owner.runs.find((x) => x.turn?.thread === p.thread)?.turn
             ?.group,
         };
-      else r.study = hash(p.text);
-      edit(() => p.owner.runs.unshift(r));
+      else r.study = p.summaryKey??hash(p.text);
+      if(p.source && (!p.owner.chapters.includes(p.source as Book["chapters"][number]) || JSON.stringify({章题:p.source.title,正文:p.source.body})!==p.text))throw Error();
+      edit(() => {
+        if(p.source)r.studyId=claimStudy(p.owner,p.source);
+        p.owner.runs.unshift(r);
+      });
       if (
         p.owner === b() &&
         threadId() === p.thread &&

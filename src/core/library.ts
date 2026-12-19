@@ -15,6 +15,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
+  ...({} as {studyId?:number}),
   listen:0,
   bookmark:-1,
   step:null as Step|null,
@@ -197,6 +198,7 @@ export function decode(raw: string | null | undefined): Library {
         (r) =>
           !r ||
           (r.turn!==undefined&&(!r.turn||(r.turn.group!==undefined&&typeof r.turn.group!=="string")||(r.turn.removed!==undefined&&typeof r.turn.removed!=="boolean")||typeof r.turn.thread!=="string"||typeof r.turn.question!=="string"||r.task!=="写作对话"))||
+          (r.studyId!==undefined&&(!Number.isSafeInteger(r.studyId)||r.studyId<1||r.task!=="拆解"||!r.study))||
           (r.study!==undefined&&(typeof r.study!=="string"||!/^([a-f0-9]{64})$/.test(r.study)))||
           typeof r.task !== "string" ||
           typeof r.output !== "string" ||
@@ -206,7 +208,12 @@ export function decode(raw: string | null | undefined): Library {
     )
       throw Error("工作流记录异常");
     validateSteps(b);
+    const studyIds=new Set<number>();
     for (const c of b.chapters) {
+      if(c.studyId!==undefined){
+        if(!Number.isSafeInteger(c.studyId)||c.studyId<1||studyIds.has(c.studyId))throw Error("拆解章节编号异常");
+        studyIds.add(c.studyId);
+      }
       c.listen??=0;
       if(!Number.isSafeInteger(c.listen)||c.listen<0)throw Error("听书断点异常");
       c.bookmark??=-1;

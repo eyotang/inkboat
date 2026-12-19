@@ -19,6 +19,7 @@ export type Task = keyof typeof tasks;
 export type Run = {
   stepId?:string;
   study?:string;
+  studyId?:number;
   turn?:{thread:string;question:string;group?:string;removed?:boolean};
   task: Task;
   model: string;

@@ -59,7 +59,7 @@ for phase in range(2):
     (d/"App.tsx").write_text(src.replace(trigger,probe))
     view="src/workspace/Typeset.tsx"
     marker="cleanup(() => session.dispose());"
-    (d/view).write_text('import {Application} from "nsh/desktop"; import {snapshot,restore} from "../core/library";'+(root/view).read_text().replace(marker,marker+actions))
+    (d/view).write_text('import {Application} from "nsh/desktop"; import {snapshot,restore,write} from "../core/library";'+(root/view).read_text().replace(marker,marker+actions))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         port=str(sock.getsockname()[1])
@@ -72,7 +72,13 @@ for phase in range(2):
         if window.isdecimal():
             result=subprocess.run(["screencapture","-x","-o","-l",window,root/"evidence/refactor-window.png"])
             print("WINDOW",window,"CAPTURE",result.returncode,flush=True)
-    log=p.communicate(timeout=15)[0]
+    try:
+        log=p.communicate(timeout=12)[0]
+    except subprocess.TimeoutExpired as error:
+        print((error.output or b"").decode(errors="replace"),flush=True)
+        if p.poll() is None and os.getpgid(p.pid)==p.pid:os.killpg(p.pid,15)
+        p.wait()
+        raise
     print(log,flush=True)
     c=json.loads(next(d.glob("Library/**/inkboat-library.json")).read_text())["books"][0]["chapters"][0]
     marks=[mark["type"] for block in c["rich"]["content"] for run in block["content"] for mark in run.get("marks",[])]
