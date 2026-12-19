@@ -1,3 +1,4 @@
+import { importArchive, exportArchive, archiveScope, digest } from "./archive";
 import { outline } from "./workflow";
 import {
   RichEditor,
@@ -306,6 +307,121 @@ function App() {
       message.set("导出失败");
     }
   }
+  const staged = signal<ReturnType<typeof importArchive> | null>(null);
+  const confirmReplace = signal(false);
+  const zipMessage = signal("");
+  const archivePath = (hash: string) => {
+    if (!process.dataDir || !/^[0-9a-f]{64}$/.test(hash)) throw Error();
+    return process.dataDir + "/source-" + hash + ".zip";
+  };
+  let zipBusy = false;
+  async function stageZip() {
+    if (!ready() || zipBusy) return;
+    zipBusy = true;
+    staged.set(null);
+    confirmReplace.set(false);
+    zipMessage.set("");
+    try {
+      const [picked] = await Picker.pickFiles();
+      if (!picked) return;
+      if (!picked.file || !process.dataDir) throw Error();
+      const bytes = new Uint8Array(await picked.file.arrayBuffer());
+      const parsed = importArchive(bytes, Date.now() + "-" + Math.random());
+      const path = archivePath(parsed.source);
+      await atomic(path, bytes);
+      if (digest(await readFile(path)) !== parsed.source) throw Error();
+      staged.set(parsed);
+      zipMessage.set(
+        "校验通过 · " +
+          parsed.data.books.length +
+          " 部作品 · " +
+          parsed.entries +
+          " 个文件",
+      );
+    } catch {
+      zipMessage.set(
+        "未恢复。请检查文件目录、包版本、校验清单、附件和正文冲突。",
+      );
+    } finally {
+      zipBusy = false;
+    }
+  }
+  async function restoreZip(replaceAll: boolean) {
+    const pick = staged();
+    if (!pick || !ready() || zipBusy || !process.dataDir) return;
+    if (replaceAll && !confirmReplace()) {
+      confirmReplace.set(true);
+      return;
+    }
+    zipBusy = true;
+    let safety = "";
+    try {
+      const before = JSON.stringify(data()),
+        id = revision;
+      const archive = await readFile(archivePath(pick.source));
+      if (digest(archive) !== pick.source) throw Error();
+      if (replaceAll) {
+        safety = process.dataDir + "/before-restore-" + Date.now() + ".json";
+        await atomic(safety, before);
+        if ((await readFile(safety, "utf8")) !== before) throw Error();
+      }
+      if (id !== revision) throw Error();
+      const next = decode(before);
+      next.index = replaceAll ? 0 : next.books.length;
+      next.books = replaceAll
+        ? pick.data.books
+        : next.books.concat(pick.data.books);
+      const raw = JSON.stringify(next);
+      ready.set(false);
+      await primary;
+      await pending;
+      await atomic(mainPath, raw);
+      await Storage.setItem(key, "@file");
+      data.set(next);
+      const applied = ++revision;
+      staged.set(null);
+      confirmReplace.set(false);
+      status.set("已保存");
+      try {
+        await saveCopy(raw, applied);
+      } catch {
+        status.set("已保存 · 副本写入失败");
+      }
+      zipMessage.set(
+        "作品已恢复" + (safety ? "，原库快照 " + safety : "，原有作品已保留"),
+      );
+    } catch {
+      zipMessage.set("恢复未完成，请检查文件及可用空间后重试");
+    } finally {
+      ready.set(true);
+      zipBusy = false;
+    }
+  }
+  async function saveZip() {
+    if (!ready() || zipBusy || !process.dataDir) return;
+    zipBusy = true;
+    try {
+      const copy = decode(JSON.stringify(data()));
+      const source = copy.books[copy.index].archive?.source;
+      const bytes = exportArchive(
+        copy,
+        source ? await readFile(archivePath(source)) : undefined,
+      );
+      const path = process.dataDir + "/inkboat-" + Date.now() + ".zip";
+      await atomic(path, bytes);
+      if (digest(await readFile(path)) !== digest(bytes)) throw Error();
+      zipMessage.set(
+        "已导出 " + archiveScope(copy).length + " 部作品 · " + path,
+      );
+      try {
+        await revealPath(path);
+      } catch {}
+    } catch {
+      zipMessage.set("导出失败，检查原包是否完整、可用空间及作品关联");
+    } finally {
+      zipBusy = false;
+    }
+  }
   let importing = false;
   async function pickLibrary() {
     if (!ready() || importing) return;
@@ -355,7 +471,7 @@ function App() {
   const mainPath = process.dataDir + "/inkboat-library.json";
   const timedPath = (slot: number) =>
     process.dataDir + "/inkboat-auto-" + slot + ".json";
-  async function atomic(path: string, raw: string) {
+  async function atomic(path: string, raw: string | Uint8Array) {
     await mkdir(process.dataDir!, { recursive: true });
     await writeFile(path + ".tmp", raw);
     await rename(path + ".tmp", path);
@@ -909,6 +1025,45 @@ function App() {
                       请选择已关闭且完整的 SQLite
                       独立副本。原库副本会保留在本机应用目录。
                     </Text>
+                    <Text class="dark:text-[#faf7ef]">
+                      易作 ZIP ·
+                      仅本机。原包会保存在应用目录，附件和设置随同批作品导出，可能包含私密密钥。导入不启用配置。
+                    </Text>
+                    <View class="flex-row gap-2">
+                      <Action label="选择易作 ZIP" run={stageZip} />
+                      <Action
+                        label={
+                          b().archive ? "导出同批 ZIP" : "导出本地作品 ZIP"
+                        }
+                        run={saveZip}
+                      />
+                    </View>
+                    <Text class="dark:text-[#faf7ef]">{zipMessage()}</Text>
+                    {staged() ? (
+                      <View class="gap-1">
+                        <Action
+                          label="追加包内作品"
+                          run={() => restoreZip(false)}
+                        />
+                        <Action
+                          label={
+                            confirmReplace()
+                              ? "确认覆盖全部作品并留存原库"
+                              : "覆盖恢复作品"
+                          }
+                          run={() => restoreZip(true)}
+                        />
+                        <Action
+                          label="取消恢复"
+                          run={() => {
+                            if (!zipBusy) {
+                              staged.set(null);
+                              zipMessage.set("");
+                            }
+                          }}
+                        />
+                      </View>
+                    ) : null}
                     <Action label="选择旧库或 JSON" run={pickLibrary} />
                     <View class="flex-row gap-2">
                       <Action

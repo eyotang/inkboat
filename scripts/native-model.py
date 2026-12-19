@@ -16,9 +16,9 @@ class Fixture(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps({"response":"合成书\n序幕\n终章"}).encode())
 with HTTPServer(("127.0.0.1",11434),Fixture) as http:
     threading.Thread(target=http.serve_forever,daemon=True).start()
-    for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts"):
+    for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts","archive.ts"):
         shutil.copy(root/f,d)
-    shutil.copytree(root/"assets",d/"assets")
+    shutil.copytree(root/"assets",d/"assets");shutil.copytree(root/"vendor",d/"vendor")
     config=json.loads((root/"nsh.json").read_text())
     config["id"]="local.inkboat.model"+str(time.time_ns())
     config["capabilities"]["application"]=True

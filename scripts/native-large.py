@@ -3,9 +3,9 @@ import pathlib, tempfile, shutil, os, subprocess, time, json, signal
 root=pathlib.Path(__file__).resolve().parent.parent
 d=pathlib.Path(tempfile.mkdtemp(prefix="large-",dir=root/".tools"))
 print(d,flush=True)
-for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts"):
+for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts","archive.ts"):
     shutil.copy(root/f,d)
-shutil.copytree(root/"assets",d/"assets")
+shutil.copytree(root/"assets",d/"assets");shutil.copytree(root/"vendor",d/"vendor")
 config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.synthetic"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})

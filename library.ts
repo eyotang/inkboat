@@ -11,6 +11,7 @@ export const chapter = (n: number) => ({
   history: [] as string[],
 });
 export const book = (n: number) => ({
+  archive: null as null | { source: string; batch: string },
   name: "作品 " + n,
   notes: "",
   volumeNames: [] as string[],
