@@ -1,5 +1,5 @@
 import type { ApplicationState } from "../state/application";
-import { Input } from "nsh/base";
+import {Field} from "../ui/Field";
 import { View, Text } from "nsh";
 import { Action } from "../ui/Action";
 export function Studio(p: { app: ApplicationState }) {
@@ -47,12 +47,12 @@ export function Studio(p: { app: ApplicationState }) {
               />
             ))}
           </View>
-          <Input
+          <Field
             testID="studioQuestion"
             placeholder="本轮问题"
             value={m.question()}
-            onChange={(e) => {
-              m.question.set(e.value);
+            change={(value) => {
+              m.question.set(value);
               m.cancel();
             }}
           />

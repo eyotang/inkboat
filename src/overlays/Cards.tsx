@@ -1,3 +1,4 @@
+import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
 import { Scroll, View, Text } from "nsh";
@@ -78,12 +79,11 @@ export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) 
         ) : (
           <View class="gap-1">
             <View class="flex-row items-center gap-3">
-              <Input
-                class="flex-1 h-9"
+              <Field grow
                 testID="cardQuery"
                 placeholder="查标题或内容"
                 value={m.query()}
-                onChange={(e) => m.query.set(e.value)}
+                change={(value) => m.query.set(value)}
               />
               {!m.global()?<Action label="新建卡片" run={m.add}/>:null}
               <Action
