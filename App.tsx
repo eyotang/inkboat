@@ -32,6 +32,13 @@ function Action(p: { label: string; run: () => void }) {
     </Button>
   );
 }
+function splitTitle(title: string) {
+  const match =
+    /^(第[零〇一二三四五六七八九十百千万两0-9]+章)[ 　]+(.*)$/u.exec(title);
+  return match
+    ? { number: match[1], name: match[2] }
+    : { number: "", name: title };
+}
 function App() {
   const key = "library.v1";
   const data = signal(initial()),
@@ -68,6 +75,7 @@ function App() {
 
   let sound: Sound | undefined;
   let revision = 0;
+  let completion: number | undefined;
   function append() {
     if (!ready()) return;
     try {
@@ -117,7 +125,7 @@ function App() {
         return;
       }
       ready.set(true);
-      status.set("本地写作");
+      status.set(raw == null ? "尚未写入" : "已保存");
     })
     .catch(() => status.set("读取失败，已禁止写入"));
   function edit(change: () => void) {
@@ -125,18 +133,24 @@ function App() {
     change();
     data.set({ ...data() });
     const id = ++revision;
+    clearTimeout(completion);
     if (!failed()) status.set("保存中");
     const raw = JSON.stringify(data());
     Storage.setItem(key, raw).then(
       () => {
         if (id === revision) {
-          status.set("已保存");
+          completion = setTimeout(() => {
+            if (id === revision) status.set("已保存");
+          }, 220);
           pending = pending
             .then(async () => {
               if (id === revision) await saveCopy(raw, id);
             })
             .catch(() => {
-              if (id === revision) status.set("已保存 · 副本写入失败");
+              if (id === revision) {
+                clearTimeout(completion);
+                status.set("已保存 · 副本写入失败");
+              }
             });
         }
       },
@@ -311,7 +325,11 @@ function App() {
                       </Text>
                     ) : null}
                     <Button
-                      tooltip={<Tooltip><Text>{row().item.title}</Text></Tooltip>}
+                      tooltip={
+                        <Tooltip>
+                          <Text>{row().item.title}</Text>
+                        </Tooltip>
+                      }
                       class="py-3"
                       onPress={() => {
                         edit(() => {
@@ -322,17 +340,31 @@ function App() {
                         panel.set(false);
                       }}
                     >
-                      <Text
-                        style={{
-                          fontSize: 14,
-                          lineHeight: 23,
-                          color: row().i === b().index ? "#ae3624" : "#514d44",
-                        }}
-                      >
-                        {row().item.title.length > 15
-                          ? row().item.title.slice(0, 15) + "…"
-                          : row().item.title}
-                      </Text>
+                      <View class="flex-row gap-2">
+                        {splitTitle(row().item.title).number ? (
+                          <Text
+                            style={{
+                              fontSize: 14,
+                              lineHeight: 23,
+                              color:
+                                row().i === b().index ? "#ae3624" : "#514d44",
+                            }}
+                          >
+                            {splitTitle(row().item.title).number}
+                          </Text>
+                        ) : null}
+                        <Text
+                          class="flex-1"
+                          style={{
+                            fontSize: 14,
+                            lineHeight: 23,
+                            color:
+                              row().i === b().index ? "#ae3624" : "#514d44",
+                          }}
+                        >
+                          {splitTitle(row().item.title).name}
+                        </Text>
+                      </View>
                     </Button>
                   </View>
                 )}
@@ -466,6 +498,16 @@ function App() {
                           })
                         }
                       />
+                      <Text>完整章题</Text>
+                      <Input
+                        placeholder="含章号的章题"
+                        value={c().title}
+                        onChange={(e) =>
+                          edit(() => {
+                            c().title = e.value;
+                          })
+                        }
+                      />
                       <Text>作品设定</Text>
                       <Input
                         class="h-24 bg-white p-2"
@@ -483,13 +525,16 @@ function App() {
                   {section() === "替换" ? (
                     <View class="gap-2">
                       <Input
+                        class="h-9 border-b border-[#aaa397]"
+                        testID="find"
                         placeholder="查找正文"
                         value={query()}
                         onChange={(e) => query.set(e.value)}
                       />
                       <View class="flex-row gap-2 items-center flex-wrap">
                         <Input
-                          class="w-28"
+                          class="flex-1 h-9 border-b border-[#aaa397]"
+                          testID="replacement"
                           placeholder="替换为"
                           value={replacement()}
                           onChange={(e) => replacement.set(e.value)}
@@ -530,23 +575,42 @@ function App() {
                   <Text class="text-xs text-[#81796d] mt-3 mb-3">
                     {b().name}　 /　 {c().volume}
                   </Text>
-                  <Input
-                    style={{
-                      fontFamily: "Songti SC",
-                      fontSize: wide() ? 26 : 21,
-                      color: "#211e19",
-                      height: 68,
-                      lineHeight: 33,
-                    }}
-                    multiline
-                    placeholder="章节名"
-                    value={c().title}
-                    onChange={(e) =>
-                      edit(() => {
-                        c().title = e.value;
-                      })
-                    }
-                  />
+                  <View class="flex-row gap-4">
+                    {splitTitle(c().title).number ? (
+                      <Text
+                        style={{
+                          fontFamily: "Songti SC",
+                          fontSize: wide() ? 26 : 21,
+                          lineHeight: 33,
+                          color: "#211e19",
+                        }}
+                      >
+                        {splitTitle(c().title).number}
+                      </Text>
+                    ) : null}
+                    <Input
+                      style={{
+                        flex: 1,
+                        fontFamily: "Songti SC",
+                        fontSize: wide() ? 26 : 21,
+                        color: "#211e19",
+                        height: 68,
+                        lineHeight: 33,
+                      }}
+                      multiline
+                      testID="chapterTitle"
+                      placeholder="章节名"
+                      value={splitTitle(c().title).name}
+                      onChange={(e) =>
+                        edit(() => {
+                          const prefix = splitTitle(c().title).number;
+                          c().title = prefix
+                            ? prefix + "　" + e.value
+                            : e.value;
+                        })
+                      }
+                    />
+                  </View>
                   <Input
                     class="flex-1"
                     style={{ fontSize: 19, lineHeight: 34, color: "#282621" }}

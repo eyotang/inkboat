@@ -5,7 +5,7 @@ test("写作和切换章节", async () => {
     height: 760,
     platform: "macos",
   });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "春风");
   await app.waitFor("已保存");
@@ -20,7 +20,7 @@ test("替换后恢复", async () => {
     height: 760,
     platform: "macos",
   });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "春风");
   await app.press("替换");
@@ -38,7 +38,7 @@ test("作品隔离", async () => {
     height: 760,
     platform: "macos",
   });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "旧稿");
   await app.press("书架");
@@ -55,7 +55,7 @@ test("窄窗导航与版本恢复", async () => {
     height: 760,
     platform: "macos",
   });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "一");
   await app.press("目录");
@@ -69,7 +69,7 @@ test("窄窗导航与版本恢复", async () => {
 });
 test("冷启动和主数据损坏恢复", async () => {
   const app = await open("./App.tsx", { width: 1100 });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "重启稿");
   await app.waitFor("已保存");
@@ -107,7 +107,7 @@ test("无主记录时读副本，双损坏锁写", async () => {
 });
 test("非法备份不替换作品", async () => {
   const app = await open("./App.tsx", { width: 1000, height: 800 });
-  await app.waitFor("本地写作");
+  await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("text:开始写作", "仍在");
   const before = app.storage()["library.v1"];
@@ -135,7 +135,7 @@ test("百万字书库载入和编辑", async () => {
     platform: "macos",
     storage,
   });
-  await app.waitFor("本地写作");
+  await app.waitFor("已保存");
   await app.press("继续写作");
   await app.press("新建章节");
   await app.type("text:开始写作", "尾");
@@ -154,7 +154,7 @@ for (const width of [900, 1280]) {
       height: 760,
       platform: "macos",
     });
-    await app.waitFor("本地写作");
+    await app.waitFor("尚未写入");
     await app.press("继续写作");
     await app.compose("id:draft", "jiang");
     expect(app.value("id:draft")).toBe("");
