@@ -150,3 +150,23 @@ test("长书架小窗首屏留出常用工具，历史确认和排版收尾始�
     console.log(width, "首屏与确认通过");
   }
 });
+test("默认窗排版命令分组，撤销重做与完成同排，正文可退出引用", async () => {
+  const app = await open("./App.tsx", { ...options, width: 1216, height: 780 });
+  await app.waitFor("尚未写入");
+  await app.press("继续写作");
+  await app.type("id:draft", "灯塔\n晚风");
+  await app.press("排版");
+  const row = (label: string) => app.layout(label)!.y;
+  console.log("两组排版控件纵坐标", ["撤销", "重做", "完成排版", "粗体", "编号"].map(row));
+  expect(row("撤销")).toBe(row("重做"));
+  expect(Math.abs(row("重做") - row("完成排版")) < 3).toBe(true);
+  expect(row("粗体")).toBe(row("编号"));
+  expect(row("重做") < row("粗体")).toBe(true);
+  await app.press("引用");
+  await app.press("正文");
+  await app.press("完成排版");
+  await app.wait(360);
+  const c = JSON.parse(app.storage()["library.v1"]).books[0].chapters[0];
+  expect(c.body).toBe("灯塔\n晚风");
+  expect(c.formatted.doc.content[0].type).toBe("paragraph");
+});

@@ -1,3 +1,4 @@
+import { inputTracker } from "../core/inputSource";
 import { History } from "./History";
 import { Paper, Pulse } from "./Paper";
 import { Ghost } from "./Ghost";
@@ -13,15 +14,7 @@ import { Action, dark } from "../ui/Action";
 import { splitTitle } from "../core/library";
 export function Editor(p: { app: ApplicationState }) {
   let mounted = true;
-  let pending: {
-    chapter: ReturnType<ApplicationState["session"]["c"]>;
-    before: string;
-    source: "key" | "paste";
-  } | null = null;
-  function mark(source: "key" | "paste") {
-    if (!acceptsInput()) return;
-    pending = { chapter: c(), before: c().body, source };
-  }
+  const input = inputTracker();
   const acceptsInput = () => mounted && p.app.session.ready();
   const copilot = p.app.copilot;
   cleanup(() => {
@@ -227,16 +220,17 @@ export function Editor(p: { app: ApplicationState }) {
             onLayout={(e) => copilot.frame.set(e.bounds.size)}
             onFocus={() => copilot.focus(true)}
             onBlur={() => {
-              pending = null;
+              input.reset();
               copilot.focus(false);
             }}
             onPaste={(e) => {
-              if (e.text) mark("paste");
+              if (acceptsInput()) input.paste(c(), e.text);
             }}
             onKeyPress={(e) => {
               if (/^(Arrow|Escape|Left|Right|Up|Down)/i.test(e.key))
                 copilot.cancel();
-              else if (e.key !== "Backspace") mark("key");
+              else if (acceptsInput() && e.key !== "Backspace")
+                input.key(c(), e.key);
             }}
             onCompositionChange={(e) => {
               if (acceptsInput()) {
@@ -261,12 +255,7 @@ export function Editor(p: { app: ApplicationState }) {
             onChange={(e) => {
               if (!acceptsInput()) return;
               const source =
-                pending?.chapter === c() && pending.before === c().body
-                  ? pending.source
-                  : p.app.closing.composing()
-                    ? "key"
-                    : undefined;
-              pending = null;
+                input.take(c()) ?? (p.app.closing.composing() ? "key" : undefined);
               p.app.manuscript.input(e.value, source);
               p.app.challenge.input();
               if (source === "key" && !p.app.closing.composing())

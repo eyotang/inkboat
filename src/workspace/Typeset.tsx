@@ -3,6 +3,7 @@ import {
   RichEditor,
   createRichEditor,
   StarterKit,
+  clearNodes,
   toggleWrap,
   toggleList,
   setTextSelection,
@@ -55,6 +56,11 @@ export function Typeset(p: {
   }
   function active(name: string, level?: number) {
     revision();
+    if (
+      name === "paragraph" &&
+      (session.isActive("blockquote") || session.isActive("listItem"))
+    )
+      return false;
     return session.isActive(name, level ? { level } : undefined);
   }
   cleanup(() => session.dispose());
@@ -91,7 +97,8 @@ export function Typeset(p: {
     ["编号", "orderedList"],
   ] as const;
   function apply(name: string, level?: number) {
-    if (name === "heading" || name === "paragraph") {
+    if (name === "paragraph") session.run(clearNodes());
+    else if (name === "heading") {
       session.run({
         command: "setBlockType",
         name,
@@ -106,28 +113,12 @@ export function Typeset(p: {
   }
   return (
     <View class="flex-1 gap-3">
-      <Text class="text-sm text-[#736a5d] dark:text-[#c3d2ce] line-clamp-1">
-        {target.volume}　/　{target.title}　·　排版
-      </Text>
-      <View class="flex-row items-start gap-2 p-2 rounded-lg bg-[#f1efe7] dark:bg-[#1e3535]">
-        <View class="flex-1 flex-row flex-wrap gap-1 items-center">
-          {commands.map(([label, name, level]) => (
-            <Button
-              class={
-                active(name, level)
-                  ? "px-1 py-2 rounded-md bg-[#d9e7de] dark:bg-[#365c53]"
-                  : "px-1 py-2 rounded-md hover:bg-[#e5e1d8] dark:hover:bg-[#2e4b49]"
-              }
-              onPress={() => apply(name, level)}
-            >
-              <Text class="text-sm text-[#334a43] dark:text-[#e3f3ec]">
-                {label}
-              </Text>
-            </Button>
-          ))}
-          <Action label="撤销" run={() => session.run({ command: "undo" })} />
-          <Action label="重做" run={() => session.run({ command: "redo" })} />
-        </View>
+      <View class="flex-row items-center gap-2">
+        <Text class="flex-1 text-sm text-[#736a5d] dark:text-[#c3d2ce] line-clamp-1">
+          {target.volume}　/　{target.title}　·　排版
+        </Text>
+        <Action label="撤销" run={() => session.run({ command: "undo" })} />
+        <Action label="重做" run={() => session.run({ command: "redo" })} />
         <Button
           class="rounded-md px-3 py-2 bg-[#24534a] dark:bg-[#386f64]"
           onPress={() => {
@@ -137,6 +128,22 @@ export function Typeset(p: {
         >
           <Text class="text-sm text-white">完成排版</Text>
         </Button>
+      </View>
+      <View class="flex-row flex-wrap items-center gap-1 p-2 rounded-lg bg-[#f1efe7] dark:bg-[#1e3535]">
+        {commands.map(([label, name, level]) => (
+          <Button
+            class={
+              active(name, level)
+                ? "px-1 py-2 rounded-md bg-[#d9e7de] dark:bg-[#365c53]"
+                : "px-1 py-2 rounded-md hover:bg-[#e5e1d8] dark:hover:bg-[#2e4b49]"
+            }
+            onPress={() => apply(name, level)}
+          >
+            <Text class="text-sm text-[#334a43] dark:text-[#e3f3ec]">
+              {label}
+            </Text>
+          </Button>
+        ))}
       </View>
       <RichEditor
         class="flex-1"
