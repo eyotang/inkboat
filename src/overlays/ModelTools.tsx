@@ -11,7 +11,7 @@ export function ModelTools(p: { app: ApplicationState }) {
   const { b } = p.app.session;
   const {
     model,
-    idea,
+    idea, temperature,
     totals,workflowStatus,
     proposal,
     activeRun,
@@ -41,8 +41,12 @@ export function ModelTools(p: { app: ApplicationState }) {
         multiline
         class="h-24 dark:text-[#faf7ef]"
         value={idea()}
-        onChange={(e) => idea.set(e.value)}
+        onChange={(e) => idea.set(e.value, temperature())}
       />
+      {temperature() !== undefined ? <View class="flex-row items-center flex-wrap gap-2">
+        <Text class="text-sm dark:text-white">仅「自定义」使用场景温度 {temperature()}</Text>
+        <Action label="改用模型默认温度" run={() => idea.set(idea())} />
+      </View> : null}
       <Action label={p.app.suggestion.running()?"停止续写":"生成流式续写"} run={()=>p.app.suggestion.running()?p.app.suggestion.discard():p.app.suggestion.generate()}/>
       <Text class="dark:text-[#faf7ef]">{p.app.suggestion.message()}</Text>
       {p.app.suggestion.running()?<Text class="dark:text-[#faf7ef]">{p.app.suggestion.text()}</Text>:null}

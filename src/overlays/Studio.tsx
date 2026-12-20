@@ -3,7 +3,7 @@ import {BookTools} from "./BookTools";
 import {Revision} from "./Revision";
 import {Queue} from "./Queue";
 import {Breakdown} from "./Breakdown";
-import {Input} from "nsh/base";
+import { StudyReport } from "./StudyReport";
 import {Skills} from "./Skills";
 import {Context} from "./Context";
 import { Threads } from "./Threads";
@@ -52,14 +52,7 @@ export function Studio(p: { app: ApplicationState }) {
               <Action label="另建拆解作品" run={m.add} />
             </View>
           ) : null}
-          <View class="flex-row flex-wrap gap-2">
-            <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
-            <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
-            <Action label="导出拆书 Markdown" run={m.report.save}/>
-          </View>
-          {m.report.status()?<View><Text class="dark:text-white">{m.report.status()}</Text>
-          {m.report.raw()?<Input testID="reportMarkdown" readonly multiline class="h-20 text-[#282621] bg-white" value={m.report.raw()}/>:null}
-          <Action label="收起导出结果" run={m.report.close}/></View>:null}
+          <StudyReport app={p.app}/>
           </View> : null}
           <Text class="dark:text-[#faf7ef]">
             写作对话 · 预览最近六轮和新问题，确认后问题和回答存入本书

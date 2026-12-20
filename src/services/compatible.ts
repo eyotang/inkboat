@@ -10,15 +10,17 @@ export function localModel(model: string) {
     throw Error("模型名无效");
   return {compatible,name};
 }
-export function generation(model: string, prompt: string, stream: boolean) {
+export function generation(model: string, prompt: string, stream: boolean, temperature?: number) {
+  if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2))
+    throw Error("模型采样温度无效");
   const {compatible,name}=localModel(model);
   return {
     compatible,
     url: root + (compatible ? "/v1/chat/completions" : "/api/generate"),
     body: JSON.stringify(
       compatible
-        ? { model: name, messages: [{ role: "user", content: prompt }], stream }
-        : { model: name, stream, prompt },
+        ? { model: name, messages: [{ role: "user", content: prompt }], stream, temperature }
+        : { model: name, stream, prompt, options: temperature === undefined ? undefined : {temperature} },
     ),
   };
 }

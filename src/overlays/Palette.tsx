@@ -1,3 +1,4 @@
+import { PromptScenes } from "./PromptScenes";
 import { launch } from "./launch";
 import { HomeNote } from "./HomeNote";
 import { MyBooks } from "./MyBooks";
@@ -10,6 +11,7 @@ import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { Charts } from "./Charts";
 import { BackupSettings } from "../settings/BackupSettings";
+import { StudyPage } from "./StudyPage";
 import { Studio } from "./Studio";
 export function Palette(p: { app: ApplicationState }) {
   const app = p.app;
@@ -54,6 +56,10 @@ export function Palette(p: { app: ApplicationState }) {
             <BackupSettings app={app} />
           ) : m.detail() === "榜单风向" ? (
             <Charts app={app} />
+          ) : m.detail() === "竞品拆书" ? (
+            <StudyPage app={app} />
+          ) : m.detail() === "提示词管理" ? (
+            <PromptScenes app={app} />
           ) : (
             <Studio app={app} />
           )}

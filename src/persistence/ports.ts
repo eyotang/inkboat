@@ -39,6 +39,7 @@ export interface Desktop extends Disk {
     | {
         name: string;
         file: {
+          size?: number;
           text(): Promise<string>;
           arrayBuffer(): Promise<ArrayBuffer>;
         } | null;

@@ -12,7 +12,7 @@ export interface Services {
     chunk: (value: string) => void,
     signal: AbortSignal,
   ): Promise<Run>;
-  runLocal(model: string, idea: string, task: Task): Promise<Run>;
+  runLocal(model: string, idea: string, task: Task, options?: {temperature: number}): Promise<Run>;
   qimao(girl: boolean, page: number, chart: Chart): Promise<RankingRow[]>;
   sound: { play(): void; set(value: number): Promise<void> };
 }

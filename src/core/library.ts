@@ -1,3 +1,4 @@
+import { validatePromptEdits, type PromptEdits } from "./prompts/catalog.ts";
 import {verifyNotes,chapterFields,bookFields,type Notes} from "./journal.ts";
 import {validateSkills,type Skill} from "./skills.ts";
 
@@ -38,6 +39,7 @@ export const chapter = (n: number) => ({
   history: [] as string[],
 });
 export const book = (n: number) => ({
+  ...({} as { studySource?: boolean }),
   localBookId: 0,
   originalGroup: "",
   groupOverride: null as null | string,
@@ -84,6 +86,7 @@ export const initial = () => ({
   books: [{...book(1),localBookId:1}],
   groupNames:[] as string[],
   prompts:[] as Card[],
+  promptEdits: {} as PromptEdits,
   trash: [] as { book: ReturnType<typeof book>; position: number }[],
   index: 0,
   preferences: { ...defaults },
@@ -98,6 +101,8 @@ export function decode(raw: string | null | undefined): Library {
     !data.books[data.index]
   )
     throw Error("作品索引异常");
+  data.promptEdits ??= {};
+  validatePromptEdits(data.promptEdits);
   data.prompts??=[];
   validateCards(data.prompts);
   if(data.prompts.some(c=>c.kind!=="提示词"||c.node!==undefined||c.links!==undefined))throw Error("全局提示词异常");
@@ -182,6 +187,7 @@ export function decode(raw: string | null | undefined): Library {
       (b.volumeNames !== undefined &&
         (!Array.isArray(b.volumeNames) ||
           b.volumeNames.some((v) => typeof v !== "string"))) ||
+      (b.studySource !== undefined && typeof b.studySource !== "boolean") ||
       typeof b.name !== "string" ||
       typeof b.notes !== "string" ||
       !Array.isArray(b.chapters) ||

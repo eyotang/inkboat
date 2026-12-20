@@ -18,13 +18,17 @@ export function createAssistant(
     workflowStatus = signal("");
   // Prompt drafts stay in memory and are scoped to their book.
   const drafts = new WeakMap<ReturnType<typeof b>, string>();
+  const temperatures = new WeakMap<ReturnType<typeof b>, number>();
+  const temperature = () => { revision(); return temperatures.get(b()); };
   const idea = Object.assign(
     () => {
       revision();
       return drafts.get(b()) ?? "";
     },
     {
-      set: (value: string) => {
+      set: (value: string, sampling?: number) => {
+        if (sampling === undefined || !value) temperatures.delete(b());
+        else temperatures.set(b(), sampling);
         drafts.set(b(), value);
         revision.set(revision() + 1);
       },
@@ -79,10 +83,12 @@ export function createAssistant(
     review(null);
     workflowStatus.set("生成中");
     try {
+      const sampling = task === "自定义" ? temperature() : undefined;
       const result = await runLocal(
         model(),
         task === "榜单解读" ? brief : idea(),
         task,
+        sampling === undefined ? undefined : { temperature: sampling },
       );
       if (task === "章纲") parseOutline(result.output);
       if (!ready() || !data().books.includes(owner)) throw Error();
@@ -152,6 +158,7 @@ export function createAssistant(
   return {
     model,
     idea,
+    temperature,
     totals: () => usage(b().runs),
     workflowStatus: () => (selected() && !activeRun() ? "" : workflowStatus()),
     proposal: () =>

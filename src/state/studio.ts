@@ -9,7 +9,7 @@ import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
 import { signal, effect } from "nsh";
-import { readDocument } from "../exchange/documents";
+import { readDocument, documentLimit, documentLimitTip } from "../exchange/documents";
 import { dialogue } from "../core/studio";
 import { digest } from "../exchange/archive";
 import type { Session } from "./session";
@@ -33,6 +33,7 @@ export function createStudio(
     question = signal(""),
     thread = signal("");
   const staged = signal<Book | null>(null);
+  const studyFile = signal<Book | null>(null);
   const preview = signal<{
     owner: Book;
     source?:{title:string;body:string;studyId?:number};
@@ -62,7 +63,9 @@ export function createStudio(
   const journal=createJournal(session,disk);
   const breakdown=createBreakdown(session,disk,run,model,busy);
   const report=createReport(disk,()=>plan().markdown());
+  let pickId = 0;
   function reset() {
+    pickId++;
     agent.cancel();
     breakdown.reset();
     journal.reset();report.close();
@@ -71,17 +74,19 @@ export function createStudio(
     question.set("");
     message.set("");
     staged.set(null);
+    studyFile.set(null);
     thread.set("");
   }
   let current: Book | undefined;
-  effect(() => {
+  function syncOwner() {
     if (current !== b()) {
       current = b();
       directory.reset();
       reset();
       opened.set(false);
     }
-  });
+  }
+  effect(syncOwner);
   function toggle() {
     reset();
     opened.set(!opened());
@@ -91,37 +96,65 @@ export function createStudio(
     thread.set(id);
     directory.group.set("");
   }
-  async function pick() {
+  function discardFile() {
+    pickId++;
+    studyFile.set(null);
+    message.set("");
+  }
+  async function pick(forStudy = false) {
     if (busy() || !ready()) return;
     agent.cancel();
     busy.set(true);
-    const source = b();
-    staged.set(null);
-    context.file.set(null);
+    const source = b(), ticket = ++pickId;
+    const destination = forStudy ? studyFile : staged;
+    destination.set(null);
+    if (!forStudy) context.file.set(null);
     preview.set(null);
     message.set("");
     try {
       const file = await disk.pick();
-      if (!file?.file) return;
-      const project = readDocument(
-        file.name,
-        new Uint8Array(await file.file.arrayBuffer()),
-      );
-      if (ready() && source === b()) staged.set(project);
-    } catch {
-      message.set("文档无法读取，请检查 UTF-8 文本、DOCX 或 EPUB");
+      if (!file?.file || ticket !== pickId) return;
+      if ((file.file.size ?? 0) > documentLimit) throw Error(documentLimitTip);
+      const bytes = new Uint8Array(await file.file.arrayBuffer());
+      if (ticket !== pickId || !ready() || source !== b()) return;
+      destination.set(readDocument(file.name, bytes));
+    } catch (error) {
+      if (ticket !== pickId) return;
+      if (error instanceof Error && error.message === documentLimitTip) {
+        message.set(documentLimitTip);
+        return;
+      }
+      message.set("文档无法读取，请检查 UTF-8、带 BOM 的 UTF-16 文本、DOCX 或 EPUB");
     } finally {
       busy.set(false);
     }
   }
-  function add() {
-    const value = staged();
-    if (!value || !ready() || failed()) return;
+  function add(continueStudy = false) {
+    const value = continueStudy ? studyFile() : staged();
+    if (!value || !ready() || failed() || busy()) return;
+    reset();
     edit(() => {
+      value.studySource = true;
       data().index = data().books.push(value) - 1;
     });
-    reset();
+    if (continueStudy) openStudy(value);
     message.set("已另建拆解作品，原文件不变");
+  }
+  function openStudy(owner: Book) {
+    const index = data().books.indexOf(owner);
+    if (index < 0 || !ready() || failed() || busy()) return;
+    if (owner !== b()) edit(() => { data().index = index; });
+    // Both synchronous and batched hosts must clear the previous book first.
+    syncOwner();
+    cancel();
+    opened.set(true);
+    breakdown.show();
+  }
+  function studyBooks() {
+    return data().books.filter(owner =>
+      owner.studySource || owner.studyNotes || owner.runs.some(r => r.study) ||
+      owner.chapters.some(c => c.studyNotes || c.studyWork || c.pace)
+    );
   }
   function plan(){return studyPlan(b(),hash)}
   function prepare(task: Mode) {
@@ -256,6 +289,10 @@ export function createStudio(
     opened,
     toggle,
     staged,
+    studyFile,
+    discardFile,
+    studyBooks,
+    openStudy,
     attachFile: () => {
       agent.cancel();
       preview.set(null);

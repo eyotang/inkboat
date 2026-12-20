@@ -152,12 +152,12 @@ export function createCards(
         shiftCard(shared() ? data().prompts : owner()!.cards, card, step),
       );
   }
-  function compose(text: string, selection = false) {
+  function compose(text: string, selection = false, temperature?: number) {
     if (!selection) assistant.selection.reset();
     if (!ready()) return;
     nav.enter();
     assistant.review(null);
-    assistant.idea.set(text);
+    assistant.idea.set(text, temperature);
     nav.section.set("模型草稿");
   }
   function shortcut(word: boolean) {

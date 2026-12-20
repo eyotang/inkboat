@@ -31,9 +31,10 @@ for (const file of [
     assert(!/\b(Storage|Picker|process)\b/.test(code), file + " accesses host");
   if (layer !== "services")
     assert(!/\bfetch\b/.test(code), file + " accesses network");
+  // JSON examples embedded in a prompt can contain a "from": "..." property.
   const deps = [];
   for (const [, spec] of code.matchAll(
-    /\b(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
+    /\b(?:from(?!["']\s*:)\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
   )) {
     const path = spec.startsWith(".") ? join(dirname(file), spec) : spec;
     const target = path.split("/")[path.startsWith("src/") ? 1 : 0];

@@ -7,7 +7,7 @@ const features = [
   ["榜单风向", "rank bangdanfengxiang bdfx bangdan"],
   [
     "竞品拆书",
-    "breakdown jingpinchaishu jpcs chaishu 结构化拆书 拆解工作台 章节卡 全书报告 节奏对比 项目交换 拆书 ZIP",
+    "breakdown jingpinchaishu jpcs chaishu 结构化拆书 拆解工作台 拆书历史 章节卡 全书报告 节奏对比 项目交换 拆书 ZIP",
   ],
   ["灵感素材", "inspiration linggansucai lgsc linggan"],
   ["灵感速记", "quick note suji"],
@@ -17,7 +17,7 @@ const features = [
   ["备份与恢复", "backup beifen 导入 导出 恢复 同步"],
   ["设置", "settings shezhi 菜单管理 外观 快捷"],
   ["模型管理", "models moxingguanli mxgl moxing"],
-  ["提示词管理", "prompts tishici"],
+  ["提示词管理", "prompts tishici 场景提示词"],
   ["问题反馈", "feedback wentifankui wtfk fankui"],
   ["检查更新", "update jianchagengxin"],
   ["微信机器人", "weixin wechat bot"],

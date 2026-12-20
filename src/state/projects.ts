@@ -51,6 +51,7 @@ export function createProjects(
     if (!staged().includes(project) || busy() || !ready() || failed()) return;
     reset();
     edit(() => {
+      project.studySource = true;
       data().index = data().books.push(project) - 1;
     });
   }

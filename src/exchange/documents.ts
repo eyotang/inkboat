@@ -1,9 +1,14 @@
 import { unpackFiles } from "./archive.ts";
 import { breakdown } from "../core/studio.ts";
 
-function text(bytes: Uint8Array) {
-  if (!bytes || bytes.length > 32 * 1024 * 1024) throw Error("文件异常");
-  const value = new TextDecoder().decode(bytes);
+export const documentLimit = 50 * 1024 * 1024;
+export const documentLimitTip = "文件超过 50 MB，请拆成较小文件再试";
+function text(bytes: Uint8Array, limit = 32 * 1024 * 1024) {
+  if (!bytes || bytes.length > limit) throw Error("文件异常");
+  const encoding =
+    bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" :
+    bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+  const value = new TextDecoder(encoding, { fatal: true }).decode(bytes);
   if (/[\u0000\uFFFD]/u.test(value)) throw Error("编码不支持");
   return value;
 }
@@ -110,11 +115,12 @@ function epub(files: Record<string, Uint8Array>) {
 export function readDocument(name: string, bytes: Uint8Array) {
   const ext = name.match(/\.(txt|md|markdown|docx|epub)$/i)?.[1]?.toLowerCase();
   if (!ext) throw Error("文件格式不支持");
+  if (bytes.length > documentLimit) throw Error(documentLimitTip);
   let body = "";
   if (ext === "docx" || ext === "epub") {
     const files = unpackFiles(bytes);
     body =
       ext === "docx" ? word(markup(files["word/document.xml"])) : epub(files);
-  } else body = text(bytes);
-  return breakdown(name.slice(0, -ext.length) + "txt", body);
+  } else body = text(bytes, documentLimit);
+  return breakdown(name.slice(0, -ext.length) + "txt", body, ext);
 }

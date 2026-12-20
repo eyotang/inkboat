@@ -16,6 +16,11 @@ export function launch(
     app.desk.focus.set(false);
     nav.leave();
     if (app.catalog.open()) app.catalog.toggle();
+  } else if (title === "提示词管理" && (fromHome || palette.text().includes("场景"))) {
+    if (!palette.visible()) palette.toggle();
+    palette.fromHome.set(fromHome);
+    palette.detail.set(title);
+    return;
   } else if (
     title === "灵感素材" ||
     title === "提示词管理" ||
