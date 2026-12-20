@@ -22,6 +22,9 @@ export function Models(p: { app: ApplicationState }) {
         label={expanded() ? "收起场景模型" : "场景模型"}
         run={() => expanded.set(!expanded())}
       />
+      <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">仅限普通正文。开启后在章末停笔会自动向本机模型发送末尾最多 260 个字符。Tab 采纳，Esc 放弃。切章或离开作品即关闭。</Text>
+      <Action label={p.app.copilot.enabled()?"关闭本章行内续写":"仅本章开启行内续写"} run={p.app.copilot.toggle}/>
+      <Text class="dark:text-white">{p.app.copilot.message()}</Text>
       {expanded() ? (
         <View class="gap-2">
           <Text class="dark:text-white">

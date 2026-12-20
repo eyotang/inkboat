@@ -105,6 +105,7 @@ export function createAssistant(
     const run = activeRun();
     if (
       !run ||
+      run.revision ||
       run.stepId ||
       run.applied ||
       !b().runs?.includes(run) ||

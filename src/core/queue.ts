@@ -1,5 +1,28 @@
 import type { Run } from "./writing.ts";
-export type Step = { title: string; volume: string; key: string };
+export type Step = {
+  title: string;
+  volume: string;
+  key: string;
+  goal?: string;
+  order?: number;
+};
+export function goalText(goal: unknown): goal is string {
+  return (
+    typeof goal === "string" &&
+    !!goal.trim() &&
+    !/[\r\n]/.test(goal) &&
+    goal.length <= 200
+  );
+}
+export function batchGoals(rows: unknown) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 20)
+    throw Error("连写需要 1 至 20 章");
+  return rows.map((row) => {
+    if (!row || Object.keys(row).length !== 1 || !goalText(row.goal))
+      throw Error("每章目标限一行 200 字");
+    return row.goal.trim();
+  });
+}
 export function blank(c: Chapter) {
   return !c.body && !c.formatted && !c.rich;
 }
@@ -16,8 +39,13 @@ export function enqueue(owner: Book) {
     if (blank(c) && !c.step)
       c.step = { title: c.title, volume: c.volume, key: "" };
 }
-export function brief(c: Chapter) {
-  return JSON.stringify({ 卷: c.volume, 章题: c.title });
+export function brief(c: Chapter, previous?: string) {
+  return JSON.stringify({
+    卷: c.volume,
+    章题: c.title,
+    目标: c.step?.goal,
+    上章末尾: previous,
+  });
 }
 export function result(owner: Book, c: Chapter) {
   const key = c.step?.key;
@@ -27,6 +55,7 @@ export function result(owner: Book, c: Chapter) {
 }
 export function validateSteps(owner: Book) {
   const keys = new Set<string>();
+  const orders = new Set<number>();
   for (const r of owner.runs) {
     if (r.stepId === undefined) continue;
     if (
@@ -40,7 +69,19 @@ export function validateSteps(owner: Book) {
   }
   for (const c of owner.chapters) {
     if (c?.step == null) continue;
-    const { title, volume, key } = c.step;
+    const { title, volume, key, goal, order } = c.step;
+    if (goal !== undefined || order !== undefined) {
+      if (
+        !goalText(goal) ||
+        order === undefined ||
+        !Number.isInteger(order) ||
+        order < 1 ||
+        order > 20 ||
+        orders.has(order)
+      )
+        throw Error("连写目标异常");
+      orders.add(order);
+    }
     if (
       typeof title !== "string" ||
       typeof volume !== "string" ||

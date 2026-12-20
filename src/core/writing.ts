@@ -17,6 +17,8 @@ export const tasks = {
 };
 export type Task = keyof typeof tasks;
 export type Run = {
+  batchGoals?:string[];
+  revision?: {key:number;base:string;title:string;verbatim?:boolean;declined?:boolean};
   stepId?:string;
   study?:string;
   studyPart?:boolean;

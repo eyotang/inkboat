@@ -1,13 +1,17 @@
 // Same loopback allowlist as the default native endpoint. Never infer an external URL from a model name.
 export const prefix = "[v1] ";
 export const root = "http://127.0.0.1:11434";
-export function generation(model: string, prompt: string, stream: boolean) {
+export function localModel(model: string) {
   const compatible = model.trim().startsWith(prefix);
   const name = compatible
     ? model.trim().slice(prefix.length).trim()
     : model.trim();
   if (!name || name === "[v1]" || /cloud|[\r\n]/i.test(name))
     throw Error("模型名无效");
+  return {compatible,name};
+}
+export function generation(model: string, prompt: string, stream: boolean) {
+  const {compatible,name}=localModel(model);
   return {
     compatible,
     url: root + (compatible ? "/v1/chat/completions" : "/api/generate"),

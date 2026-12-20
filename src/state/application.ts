@@ -1,4 +1,5 @@
 import {createSparks} from "./sparks";
+import {createCopilot} from "./copilot";
 import {createPlans} from "./plans";
 import {createPalette} from "./palette";
 import { createModels } from "./models";
@@ -41,9 +42,13 @@ export function createApplication(disk: Desktop, services: Services) {
   const cards = createCards(session, navigation, assistant);
   const charts = createCharts(disk, services.qimao);
   const appearance = createAppearance(session, disk, services.sound);
+  const palette=createPalette(session);
+  const suggestion=createSuggestion(session,navigation,assistant,services.streamLocal);
+  const copilot=createCopilot(session,navigation,assistant.model,
+    ()=>palette.visible()||closing.composing()||!!closing.warning()||suggestion.running()||suggestion.valid(), services.streamLocal);
   return {
     session,
-    palette:createPalette(session),
+    palette,copilot,suggestion,
     sparks:createSparks(session,services.runLocal,assistant.model),
     plans:createPlans(session,navigation,services.runLocal,models.scenes.plan.resolve),
     models,
@@ -54,7 +59,7 @@ export function createApplication(disk: Desktop, services: Services) {
       else closing.cancel();
     },
     panes: createPanes(disk, session, navigation),
-    studio: createStudio(session, disk, services.runLocal, task=>task==="写作对话"?models.scenes.chat.resolve():models.scenes.analysis.resolve()),
+    studio: createStudio(session, disk, services.runLocal, task=>task==="写作对话"?models.scenes.chat.resolve():models.scenes.analysis.resolve(),services.toolChat),
     fonts: createFonts(disk),
     cache: createCache(disk),
     challenge: createChallenge(session, navigation),
@@ -74,12 +79,6 @@ export function createApplication(disk: Desktop, services: Services) {
     assistant,
     queue: createQueue(session, services.runLocal, assistant.model),
     charts,
-    suggestion: createSuggestion(
-      session,
-      navigation,
-      assistant,
-      services.streamLocal,
-    ),
     cards,
     relations: createRelations(session, cards),
     appearance,

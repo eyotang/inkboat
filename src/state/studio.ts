@@ -1,4 +1,5 @@
 import {createJournal} from "./journal";
+import {createBookAgent} from "./bookAgent";
 import {createBreakdown} from "./breakdown";
 import {historyText} from "../core/analysis";
 import {studyPlan,claimStudy} from "../core/report";
@@ -23,6 +24,7 @@ export function createStudio(
   disk: Desktop,
   run: Services["runLocal"],
   model: (task:Mode) => string,
+  toolChat?:Services["toolChat"],
 ) {
   const { data, b, ready, edit, failed } = session;
   const opened = signal(false),
@@ -54,11 +56,14 @@ export function createStudio(
   const history = () => turns().filter((r) => r.turn?.thread === threadId());
   const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
   const directory = createThreads(session, busy, select, threadId);
-  const context = createContext(session, () => preview.set(null));
+  const context = createContext(session, cancel);
+  const agent=createBookAgent(session,context,()=>model("写作对话"),toolChat,question,thread,threadId,busy,message);
+  function cancel(){agent.cancel();preview.set(null)}
   const journal=createJournal(session,disk);
   const breakdown=createBreakdown(session,disk,run,model,busy);
   const report=createReport(disk,()=>plan().markdown());
   function reset() {
+    agent.cancel();
     breakdown.reset();
     journal.reset();report.close();
     context.reset();
@@ -88,6 +93,7 @@ export function createStudio(
   }
   async function pick() {
     if (busy() || !ready()) return;
+    agent.cancel();
     busy.set(true);
     const source = b();
     staged.set(null);
@@ -119,6 +125,7 @@ export function createStudio(
   }
   function plan(){return studyPlan(b(),hash)}
   function prepare(task: Mode) {
+    agent.cancel();
     preview.set(null);
     message.set("");
     let text = "";
@@ -228,7 +235,7 @@ export function createStudio(
     }
   }
   function retain(r: Run) {
-    if (!b().runs.includes(r) || r.applied || r.turn?.removed) return;
+    if (!b().runs.includes(r) || r.applied || r.turn?.removed || r.revision) return;
     edit(() => {
       b().cards.push({
         tag: r.turn ? tagOf(r.output) : undefined,
@@ -241,6 +248,8 @@ export function createStudio(
     });
   }
   return {
+    agent,
+    previewTools:()=>{preview.set(null);agent.prepare()},
     journal,report,breakdown,historyText,
     context,
     directory,
@@ -248,6 +257,7 @@ export function createStudio(
     toggle,
     staged,
     attachFile: () => {
+      agent.cancel();
       preview.set(null);
       const project = staged();
       if (!project || context.file()) {
@@ -274,7 +284,7 @@ export function createStudio(
     threadId,
     newThread: () => select(unusedThread()),
     preview: () => (preview()?.owner === b() ? preview() : null),
-    cancel: () => preview.set(null),
+    cancel,
     retain,
     reports: () => b().runs.filter((r) => r.study),
   };

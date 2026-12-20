@@ -6,7 +6,7 @@ import {identify} from "./identity.ts";
 import {homeItems,type Feature} from "./palette.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
-import {type Step,validateSteps} from "./queue.ts";
+import {type Step,validateSteps,goalText} from "./queue.ts";
 import {type StudyWork,validateStudyWork} from "./studyCheckpoint.ts";
 import { type Card, syncTags,validateCards } from "./cards.ts";
 export interface DocumentNode {
@@ -18,6 +18,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
+  ...({} as {agentKey?:number}),
   ...({} as {studyId?:number;studyNotes?:Notes;pace?:number;studyWork?:StudyWork}),
   listen:0,
   bookmark:-1,
@@ -206,6 +207,13 @@ export function decode(raw: string | null | undefined): Library {
       b.runs.some(
         (r) =>
           !r ||
+          (r.batchGoals!==undefined&&(!r.turn||!Array.isArray(r.batchGoals)||!r.batchGoals.length||r.batchGoals.length>20||!r.batchGoals.every(goalText)))||
+          (r.revision!==undefined&&(!r.turn||!r.revision||!Number.isSafeInteger(r.revision.key)||r.revision.key<1||
+            typeof r.revision.base!=="string"||!/^[0-9a-f]{64}$/.test(r.revision.base)||
+            typeof r.revision.title!=="string"||!r.revision.title.trim()||r.revision.title.length>120||
+            (r.revision.verbatim!==undefined&&(typeof r.revision.verbatim!=="boolean"||(r.revision.verbatim&&!r.turn.question?.includes(r.output))))||
+            (r.revision.declined!==undefined&&typeof r.revision.declined!=="boolean")||
+            typeof r.output!=="string"||!r.output.trim()||r.output.length>12000))||
           (r.turn!==undefined&&(!r.turn||(r.turn.group!==undefined&&typeof r.turn.group!=="string")||(r.turn.removed!==undefined&&typeof r.turn.removed!=="boolean")||typeof r.turn.thread!=="string"||typeof r.turn.question!=="string"||r.task!=="写作对话"))||
           (r.studyId!==undefined&&(!Number.isSafeInteger(r.studyId)||r.studyId<1||r.task!=="拆解"||!r.study))||
           (r.studyPart!==undefined&&(typeof r.studyPart!=="boolean"||r.task!=="全书报告"||!r.study))||
@@ -219,7 +227,12 @@ export function decode(raw: string | null | undefined): Library {
       throw Error("工作流记录异常");
     validateSteps(b);
     const studyIds=new Set<number>();
+    const agentKeys=new Set<number>();
     for (const c of b.chapters) {
+      if(c.agentKey!==undefined){
+        if(!Number.isSafeInteger(c.agentKey)||c.agentKey<1||agentKeys.has(c.agentKey))throw Error("改稿章节编号异常");
+        agentKeys.add(c.agentKey);
+      }
       verifyNotes(c.studyNotes,chapterFields,c.pace);
       validateStudyWork(c.studyWork);
       if(c.studyId!==undefined){

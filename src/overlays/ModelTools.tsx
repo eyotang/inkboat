@@ -67,6 +67,7 @@ export function ModelTools(p: { app: ApplicationState }) {
       {proposal() ? <Action label="按章纲新建作品" run={adopt} /> : null}
       {activeRun() &&
       !activeRun()?.stepId &&
+      !activeRun()?.revision &&
       !activeRun()?.applied &&
       !proposal() &&
       b().runs?.includes(activeRun()!) ? (
@@ -90,7 +91,7 @@ export function ModelTools(p: { app: ApplicationState }) {
             r.inputTokens +
             " / " +
             r.outputTokens +
-            (r.applied ? " 已采纳" : " 待查看") +
+            (r.applied ? " 已采纳" : r.revision?.declined?" 已放弃":r.revision?" 在 Agent 写作中审阅":" 待查看") +
             " · " +
             new Date(r.time).toLocaleString()
           }

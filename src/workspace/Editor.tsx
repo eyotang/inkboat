@@ -1,4 +1,5 @@
 import {Paper,Pulse} from "./Paper";
+import {Ghost} from "./Ghost";
 import {Suggestion} from "../overlays/Suggestion";
 import {Cards} from "../overlays/Cards";
 import {ModelTools} from "../overlays/ModelTools";
@@ -17,7 +18,8 @@ export function Editor(p: { app: ApplicationState }) {
     pending={chapter:c(),before:c().body,source};
   }
   const acceptsInput = () => mounted && p.app.session.ready();
-  cleanup(()=>{mounted=false;p.app.closing.composing.set(false)})
+  const copilot=p.app.copilot;
+  cleanup(()=>{mounted=false;copilot.focus(false);p.app.closing.composing.set(false)})
   let draft: {focus():void;setSelection(start:number,end:number):void}|undefined;
   const { b, c } = p.app.session;
   const {
@@ -177,6 +179,10 @@ export function Editor(p: { app: ApplicationState }) {
       </View>
       {p.app.desk.prefs().quickPolish && p.app.assistant.selection.selected() && section()!=="模型草稿"?<Action label="润色选区 · 先预览" run={()=>{if(p.app.assistant.selection.selected())p.app.cards.shortcut(false)}}/>:null}
       {p.app.suggestion.valid()&&!section()?<Suggestion app={p.app}/>:null}
+      {copilot.enabled()&&!section()?<View class="flex-row items-center">
+        <Text class="flex-1 text-xs text-[#47675f] dark:text-[#bfd6ce]">{copilot.ghost()?"Tab 采纳 · Esc 放弃":copilot.message()||"本章行内续写 · 章末停笔触发"}</Text>
+        <Action label="关闭行内续写" run={copilot.toggle}/>
+      </View>:null}
       {p.app.challenge.remaining()>=0?<Text class="bg-[#923d24] text-white p-2">{p.app.challenge.remaining()?"停笔警告 · "+p.app.challenge.remaining():"本轮挑战结束 · 继续输入重新开始"}</Text>:null}
       {c().bookmark>=0?<Action label="回到本章标记" run={()=>{const at=Math.min(c().bookmark,c().body.length);draft?.focus();draft?.setSelection(at,at)}}/>:null}
       <View class="flex-1 overflow-hidden">
@@ -192,20 +198,26 @@ export function Editor(p: { app: ApplicationState }) {
         multiline
         testID="draft"
         ref={(ref)=>{draft=ref}}
-        onBlur={()=>{pending=null}}
+        onLayout={(e)=>copilot.frame.set(e.bounds.size)}
+        onFocus={()=>copilot.focus(true)}
+        onBlur={()=>{pending=null;copilot.focus(false)}}
         onPaste={e=>{if(e.text)mark("paste")}}
-        onKeyPress={e=>{if(e.key!=="Backspace")mark("key")}}
-        onCompositionChange={(e)=>{if(acceptsInput())p.app.closing.composing.set(e.composing)}}
-        onSelectionChange={(e)=>{if(!acceptsInput())return;p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
-        onCaretMove={(e)=>p.app.paper.pulse(e.bounds.origin.x,e.bounds.origin.y,e.bounds.size.height)}
+        onKeyPress={e=>{if(/^(Arrow|Escape|Left|Right|Up|Down)/i.test(e.key))copilot.cancel();else if(e.key!=="Backspace")mark("key")}}
+        onCompositionChange={(e)=>{if(acceptsInput()){p.app.closing.composing.set(e.composing);if(e.composing)copilot.cancel()}}}
+        onSelectionChange={(e)=>{if(!acceptsInput())return;copilot.selection(e.start,e.end);p.app.assistant.selection.mark(e);p.app.paper.mark(e.start)}}
+        onCaretMove={(e)=>{const {x,y}=e.bounds.origin,height=e.bounds.size.height;
+          if(copilot.enabled())copilot.point.set({x,y,height});
+          p.app.paper.pulse(x,y,height)}}
         placeholder="开始写作"
         value={c().body}
         onChange={(e) =>
           {if(!acceptsInput())return;const source=pending?.chapter===c()&&pending.before===c().body?pending.source:p.app.closing.composing()?"key":undefined;
-          pending=null;p.app.manuscript.input(e.value,source);p.app.challenge.input()}
+          pending=null;p.app.manuscript.input(e.value,source);p.app.challenge.input();
+          if(source==="key"&&!p.app.closing.composing())copilot.schedule();else copilot.cancel()}
         }
       />
       <Pulse app={p.app}/>
+      {copilot.ghost()?<Ghost app={p.app} move={offset=>draft?.setSelection(offset,offset)}/>:null}
       </View>
     </View>
   );

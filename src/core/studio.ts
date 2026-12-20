@@ -27,7 +27,7 @@ export function breakdown(name: string, text: string) {
 }
 export function dialogue(runs: Run[], thread: string, question: string) {
   const history = runs
-    .filter((r) => r.turn?.thread === thread && !r.turn.removed)
+    .filter((r) => r.turn?.thread === thread && !r.turn.removed && !r.revision)
     .slice(0, 6)
     .reverse()
     .map((r) => ({ 提问: r.turn!.question, 回答: r.output }));
