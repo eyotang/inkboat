@@ -1,8 +1,9 @@
-import {bookLabel} from "../core/identity";
-import type {Profile} from "../core/character";
+import { bookLabel } from "../core/identity";
+import type { Profile } from "../core/character";
 import { signal, computed } from "nsh";
 import {
-  cardLabels,tagOf,
+  cardLabels,
+  tagOf,
   findCards,
   shiftCard,
   type Card,
@@ -13,7 +14,7 @@ import type { Navigation } from "./navigation";
 import type { createAssistant } from "./assistant";
 
 export function createCards(
-  { b, data, edit, ready,provenance }: Session,
+  { b, data, edit, ready, provenance }: Session,
   nav: Navigation,
   assistant: ReturnType<typeof createAssistant>,
 ) {
@@ -31,6 +32,27 @@ export function createCards(
     );
   const editing = computed<boolean>(() => !!active());
   const synced = () => b().cards.find((x) => x.syncJot);
+  function saveNote() {
+    const content = b().jot;
+    if (!content.trim() || !ready()) return;
+    const tag = tagOf(content);
+    const subject = content
+      .replace(/(^|\s)#[^#\s]+(?=\s|$)/u, " ")
+      .trim()
+      .split(/\r?\n/)[0];
+    const title = Array.from(subject || tag || "灵感速记")
+      .slice(0, 24)
+      .join("");
+    edit(() => {
+      const link = synced();
+      if (link) {
+        delete link.syncJot;
+        if (!link.title || link.title === "灵感速记") link.title = title;
+      } else
+        b().cards.push({ kind: "灵感", title, content, tag, removed: false });
+      b().jot = "";
+    });
+  }
   function sync() {
     edit(() => {
       const link = synced();
@@ -48,9 +70,9 @@ export function createCards(
       });
     });
   }
-  const source = (card: Card) =>{
-    const item=data().books.find((x)=>x.cards.includes(card));
-    return item && bookLabel(data(),item);
+  const source = (card: Card) => {
+    const item = data().books.find((x) => x.cards.includes(card));
+    return item && bookLabel(data(), item);
   };
   const tag = signal(""),
     sparkOpen = signal(false);
@@ -65,7 +87,16 @@ export function createCards(
       query(),
       removed(),
     );
-  const labels=computed<Map<Card,string>>(()=>cardLabels((shared()?data().prompts:global()?data().books.flatMap(x=>x.cards):b().cards).filter(c=>c.kind===kind()&&c.removed===removed())));
+  const labels = computed<Map<Card, string>>(() =>
+    cardLabels(
+      (shared()
+        ? data().prompts
+        : global()
+          ? data().books.flatMap((x) => x.cards)
+          : b().cards
+      ).filter((c) => c.kind === kind() && c.removed === removed()),
+    ),
+  );
   const results = () =>
     matches().filter((c) => !tag() || tagOf(c.content) === tag());
   const tags = () =>
@@ -136,27 +167,39 @@ export function createCards(
   }
   return {
     tag,
-    tags,labels,
-    editEvent(key:keyof import("../core/dates").EventFields,value:string){
-      const card=active();
-      if(!card||card.removed||card.kind!=="时间线")return;
-      edit(()=>{card.event={...card.event,[key]:value}});
+    tags,
+    labels,
+    editEvent(key: keyof import("../core/dates").EventFields, value: string) {
+      const card = active();
+      if (!card || card.removed || card.kind !== "时间线") return;
+      edit(() => {
+        card.event = { ...card.event, [key]: value };
+      });
     },
-    world(change:Partial<import("../core/world").World>){
-      const card=active();
-      if(!card||card.removed||card.kind!=="设定")return;
-      edit(()=>provenance.updateGroup(b(),card,()=>{card.world={type:5,...card.world,...change}}));
+    world(change: Partial<import("../core/world").World>) {
+      const card = active();
+      if (!card || card.removed || card.kind !== "设定") return;
+      edit(() =>
+        provenance.updateGroup(b(), card, () => {
+          card.world = { type: 5, ...card.world, ...change };
+        }),
+      );
     },
-    profile(change:Profile){
-      const card=active();
-      if(!card||card.removed||card.kind!=="角色")return;
-      edit(()=>provenance.updateGroup(b(),card,()=>{card.character={...card.character,...change}}));
+    profile(change: Profile) {
+      const card = active();
+      if (!card || card.removed || card.kind !== "角色") return;
+      edit(() =>
+        provenance.updateGroup(b(), card, () => {
+          card.character = { ...card.character, ...change };
+        }),
+      );
     },
     sparkOpen,
     shared,
     global,
     source,
     synced,
+    saveNote,
     sync,
     kind,
     query,

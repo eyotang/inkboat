@@ -7,6 +7,7 @@ import { Action, dark } from "../ui/Action";
 import { count } from "../core/library";
 import { Toolbar } from "./Toolbar";
 import { Shelf } from "./Shelf";
+import { FeaturePage } from "../overlays/FeaturePage";
 import { Directory } from "./Directory";
 import { Editor } from "./Editor";
 import { Typeset } from "./Typeset";
@@ -53,6 +54,7 @@ function Unlocked(p: { app: ApplicationState }) {
       </View>
       </View>:null}
       {focus() ? <Action label="退出专注" run={()=>{p.app.appearance.exit();focus.set(false)}} /> : <Toolbar app={p.app} />}
+      {shelf()&&!failed()&&status().length>6?<Text class="px-4 py-1 text-xs text-[#756e62] dark:text-[#c8d6d3]">{status()}</Text>:null}
       {!hasFiles && failed() && ready() ? (
         <Text class="bg-[#a42f23] p-2 text-white">
           无文件目录，主库和副本共用 5 MB。请通过工具导出
@@ -90,7 +92,7 @@ function Unlocked(p: { app: ApplicationState }) {
                   close={() => typesetting.set(null)}
                 />
               ) : panel() ? (
-                <Tools app={p.app} />
+                nav.section() ? <FeaturePage app={p.app} /> : <Tools app={p.app} />
               ) : (
                 <Editor app={p.app} />
               )}
@@ -104,7 +106,7 @@ function Unlocked(p: { app: ApplicationState }) {
           </View>
         </View>
       )}
-      {!failed() ? (
+      {!failed() && !shelf() ? (
         <Text class="absolute bottom-5 right-4 text-xs text-[#777166] dark:text-[#d8d6ca]">
           {status()}
         </Text>

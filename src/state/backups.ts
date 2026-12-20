@@ -61,14 +61,14 @@ export function createBackups(
     dailyInput = signal(""),
     monthlyInput = signal("");
   let lastBackup = Date.now();
-  function configure() {
+  function configure(onlyCopies = false) {
     const modelDaily = Number(aiInput() || prefs().modelDaily),
       otherDaily = Number(otherInput() || prefs().otherDaily);
     const copies = Number(copiesInput() || prefs().copies);
     const daily = Number(dailyInput() || prefs().daily);
     const monthly = Number(monthlyInput() || prefs().monthly);
     if (
-      ![copies, daily, monthly, modelDaily, otherDaily].every(
+      !(onlyCopies?[copies]:[copies, daily, monthly, modelDaily, otherDaily]).every(
         (n) => Number.isSafeInteger(n) && n > 0,
       ) ||
       copies > 100
@@ -77,7 +77,7 @@ export function createBackups(
       return;
     }
     edit(() =>
-      Object.assign(prefs(), {
+      Object.assign(prefs(), onlyCopies?{copies}:{
         copies,
         daily,
         monthly,

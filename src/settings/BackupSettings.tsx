@@ -5,7 +5,7 @@ import { View, Text } from "nsh";
 import { Input, Button } from "nsh/base";
 import { Action, dark } from "../ui/Action";
 import { stats } from "../core/tools";
-export function BackupSettings(p: { app: ApplicationState }) {
+export function BackupSettings(p: { app: ApplicationState; archiveOnly?: boolean }) {
   const { data, b, edit } = p.app.session;
   const {
     month,
@@ -29,6 +29,7 @@ export function BackupSettings(p: { app: ApplicationState }) {
   } = p.app.backups;
   return (
     <View class="gap-3">
+      {!p.archiveOnly?<View class="gap-3">
       <Trend app={p.app} />
 
       <Text class="dark:text-[#faf7ef]">写作日历 · 每日新增</Text>
@@ -116,6 +117,7 @@ export function BackupSettings(p: { app: ApplicationState }) {
           onChange={(e) => monthlyInput.set(e.value)}
         />
       </View>
+      </View>:null}
       <Text class="dark:text-[#faf7ef]">
         每 {prefs().minutes} 分钟备份变更 · 轮换 {prefs().copies} 份
       </Text>
@@ -138,7 +140,7 @@ export function BackupSettings(p: { app: ApplicationState }) {
           placeholder="备份份数 1–100"
           onChange={(e) => copiesInput.set(e.value)}
         />
-        <Action label="应用目标和份数" run={configure} />
+        <Action label={p.archiveOnly?"应用备份份数":"应用目标和份数"} run={()=>configure(p.archiveOnly)} />
       </View>
       <Text class="dark:text-[#faf7ef]">{backupStatus()}</Text>
       <Folders app={p.app}/>

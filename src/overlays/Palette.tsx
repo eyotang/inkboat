@@ -1,4 +1,7 @@
-import {Updates,Bot} from "../settings/Offline";
+import { launch } from "./launch";
+import { HomeNote } from "./HomeNote";
+import { MyBooks } from "./MyBooks";
+import { Updates, Bot } from "../settings/Offline";
 import { RescueCopy } from "./RescueCopy";
 
 import { signal, View, Text, Scroll, cleanup, keymap } from "nsh";
@@ -23,36 +26,8 @@ export function Palette(p: { app: ApplicationState }) {
       if (index < 0) return;
       nav.typesetting.set(null);
       app.manuscript.selectBook(index);
-    } else if (row.title === "首页" || row.title === "我的作品") {
-      app.desk.focus.set(false);
-      nav.leave();
-      app.catalog.open.set(row.title === "我的作品");
-    } else if (row.title === "灵感素材" || row.title === "提示词管理") {
-      nav.typesetting.set(null);
-      app.cards.show(row.title === "灵感素材" ? "灵感" : "提示词");
-      if(row.title==="提示词管理")app.cards.global.set(true);
-    } else if (row.title === "模型管理" || row.title === "工作流建书") {
-      nav.typesetting.set(null);
-      nav.enter();
-      app.plans.open.set(row.title === "工作流建书");
-      nav.section.set("模型草稿");
-    } else {
-      if (row.title === "竞品拆书" || row.title === "Agent 写作")
-        app.studio.opened.set(true);
-      if (row.title === "竞品拆书") {
-        const workbench = app.studio.breakdown;
-        const query = m.text().trim();
-        if (!workbench.open()) workbench.show();
-        if (!workbench.running()) workbench.change(
-          /对比|节奏/.test(query) ? "节奏对比" :
-          /报告/.test(query) ? "全书报告" :
-          /交换|zip/i.test(query) ? "项目交换" : "章节卡",
-        );
-      }
-      m.detail.set(row.title);
-      return;
-    }
-    m.toggle();
+      m.toggle();
+    } else if (row.feature) launch(app, row.feature);
   }
   cleanup(
     keymap.bind({ escape: m.toggle }, { when: "always", overFocused: true }),
@@ -61,11 +36,19 @@ export function Palette(p: { app: ApplicationState }) {
     <View class="absolute inset-0 bg-[#fcfbf7] dark:bg-[#122526] px-6 py-5 gap-2">
       <View class="flex-row gap-3">
         <Text class="dark:text-white">{m.detail() || "全局搜索"}</Text>
-        <Action label="关闭搜索" run={m.toggle} />
+        <Action label={m.fromHome() ? "返回首页" : "关闭搜索"} run={m.toggle} />
       </View>
       {m.detail() ? (
         <Scroll class="flex-1">
-          {m.detail()==="检查更新"?<Updates/>:m.detail()==="微信机器人"?<Bot app={app}/>:m.detail() === "问题反馈" ? (
+          {m.detail() === "我的作品" ? (
+            <MyBooks app={app} />
+          ) : m.detail() === "灵感速记" ? (
+            <HomeNote app={app} />
+          ) : m.detail() === "检查更新" ? (
+            <Updates />
+          ) : m.detail() === "微信机器人" ? (
+            <Bot app={app} />
+          ) : m.detail() === "问题反馈" ? (
             <Feedback />
           ) : m.detail() === "码字统计" ? (
             <BackupSettings app={app} />

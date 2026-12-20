@@ -1,4 +1,5 @@
 import { effect, signal } from "nsh";
+import type { Feature } from "../core/palette";
 import type { Session } from "./session";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
@@ -43,6 +44,18 @@ export function createAppearance(
   }
   return {
     message,
+    homeShown: (name: Feature) => !prefs().hiddenHome.includes(name),
+    toggleHome: (name: Feature) =>
+      edit(() => {
+        const hidden = prefs().hiddenHome;
+        prefs().hiddenHome = hidden.includes(name)
+          ? hidden.filter((v) => v !== name)
+          : [...hidden, name];
+      }),
+    resetHome: () =>
+      edit(() => {
+        prefs().hiddenHome = [];
+      }),
     menus: ["设定", "替换", "历史"],
     shown: (index: number) => !(prefs().hiddenMenus & (1 << index)),
     toggleMenu: (index: number) =>

@@ -18,8 +18,8 @@ export function createCatalog(
     group = signal(""),
     message = signal("");
   const target = signal<ReturnType<typeof b> | null>(null);
-  function toggle() {
-    open.set(!open());
+  function reset(opened: boolean) {
+    open.set(opened);
     filter.set("");
     target.set(null);
     message.set("");
@@ -96,7 +96,8 @@ export function createCatalog(
     group,
     message,
     target,
-    toggle,
+    toggle: () => reset(!open()),
+    showManagement: () => reset(true),
     changeGroup,
     remove,
     restore,

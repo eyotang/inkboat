@@ -1,4 +1,5 @@
 import { signal } from "nsh";
+import { identify } from "../core/identity";
 import { book, chapter } from "../core/library";
 import { parseOutline } from "../core/writing";
 import {
@@ -52,7 +53,10 @@ export function createPlans(
     edit(() => b().plans.push(row));
     select(row);
   }
-  function update(key: Exclude<keyof Plan, "created" | "step">, value: string) {
+  function update(
+    key: Exclude<keyof Plan, "created" | "step" | "resultBookId">,
+    value: string,
+  ) {
     const row = active();
     if (!row || row.created) return;
     pending.set(null);
@@ -104,6 +108,8 @@ export function createPlans(
     edit(() => {
       row.created = true;
       data().index = data().books.push(owner) - 1;
+      identify(data());
+      row.resultBookId = owner.localBookId;
     });
     open.set(false);
     nav.enter();
@@ -230,6 +236,7 @@ export function createPlans(
     generate,
     fork: (row: Plan) => {
       const copy = { ...row, created: false, step: 0 };
+      delete copy.resultBookId;
       edit(() => b().plans.push(copy));
       select(copy);
     },

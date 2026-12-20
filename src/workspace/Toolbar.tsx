@@ -1,3 +1,4 @@
+import { launch } from "../overlays/launch";
 import type { ApplicationState } from "../state/application";
 import { View, Text, Image, windowSize } from "nsh";
 import { Button } from "nsh/base";
@@ -63,13 +64,26 @@ export function Toolbar(p: { app: ApplicationState }) {
       )}
       <View class="flex-1" />
       {shelf() ? (
-        <Action
-          label="新建作品"
-          run={p.app.manuscript.newBook}
-        />
+        <View class="flex-row items-center gap-2">
+          {!p.app.session.failed() && p.app.session.status().length <= 6 ? (
+            <Text class="text-xs text-[#756e62] dark:text-[#c8d6d3]">
+              {p.app.session.status()}
+            </Text>
+          ) : null}
+          <Action
+            label={windowSize().width >= 620 ? "搜索  ⌘K" : "搜索"}
+            run={p.app.palette.toggle}
+          />
+          <Action label="设置" run={() => launch(p.app, "设置", true)} />
+          <Action label="新建作品" run={p.app.manuscript.newBook} />
+        </View>
       ) : (
         <View class="flex-row gap-2">
-          {p.app.appearance.menus.map((name,i)=>p.app.appearance.shown(i)?<Action label={name} run={()=>toggle(name)}/>:null)}
+          {p.app.appearance.menus.map((name, i) =>
+            p.app.appearance.shown(i) ? (
+              <Action label={name} run={() => toggle(name)} />
+            ) : null,
+          )}
           <Action
             label="工具"
             run={() => {

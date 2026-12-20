@@ -61,6 +61,7 @@ export function Editor(p: { app: ApplicationState }) {
             class="dark:text-[#faf7ef] h-24 bg-white dark:bg-[#20393a] p-2"
             multiline
             placeholder="人物与大纲"
+            testID="workNotes"
             value={b().notes}
             onChange={(e) =>
               p.app.manuscript.setBook("notes", e.value)

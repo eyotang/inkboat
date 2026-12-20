@@ -1,4 +1,4 @@
-import {Cover} from "./Cover";
+import {Cover} from "../overlays/Cover";
 import {bookLabel} from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { View, Text } from "nsh";

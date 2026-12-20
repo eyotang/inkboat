@@ -3,6 +3,7 @@ import { paletteResults } from "../core/palette";
 import type { Session } from "./session";
 export function createPalette(session: Session) {
   const visible = signal(false),
+    fromHome = signal(false),
     text = signal(""),
     cursor = signal(0),
     detail = signal("");
@@ -18,8 +19,19 @@ export function createPalette(session: Session) {
   function toggle() {
     if (!session.ready()) return;
     search("");
+    fromHome.set(false);
     detail.set("");
     visible.set(!visible());
   }
-  return { visible, text, cursor, detail, results, search, move, toggle };
+  return {
+    visible,
+    fromHome,
+    text,
+    cursor,
+    detail,
+    results,
+    search,
+    move,
+    toggle,
+  };
 }

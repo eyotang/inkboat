@@ -3,6 +3,7 @@ import {validateSkills,type Skill} from "./skills.ts";
 
 import {validatePlans,type Plan} from "./plans.ts";
 import {identify} from "./identity.ts";
+import {homeItems,type Feature} from "./palette.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
@@ -62,6 +63,7 @@ export const defaults = {
   tone: 0,
   spaces: false,
   hiddenMenus: 0,
+  hiddenHome: [] as Feature[],
   quickPolish: false,
   archiveDir:"",
   phoneWidth:375,shape:"灵动岛",
@@ -111,6 +113,9 @@ export function decode(raw: string | null | undefined): Library {
   prefs.tone ??= 0;
   prefs.spaces ??= false;
   prefs.hiddenMenus ??= 0;
+  prefs.hiddenHome ??= [];
+  if (!Array.isArray(prefs.hiddenHome) || prefs.hiddenHome.some(v=>!homeItems.includes(v)))
+    throw Error("首页菜单设置异常");
   prefs.quickPolish ??= false;
   prefs.archiveDir??="";
   if(prefs.archiveDir!==""&&!validFolder(prefs.archiveDir))throw Error("备份目录异常")

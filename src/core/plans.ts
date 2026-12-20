@@ -27,7 +27,10 @@ export const extras = {
   sellingPoint: "核心卖点",
 };
 export type Plan = ReturnType<typeof plan> &
-  Partial<Record<keyof typeof extras, string>> & { details?: string };
+  Partial<Record<keyof typeof extras, string>> & {
+    details?: string;
+    resultBookId?: number;
+  };
 export function validatePlans(rows: Plan[]) {
   if (
     !Array.isArray(rows) ||
@@ -39,6 +42,10 @@ export function validatePlans(rows: Plan[]) {
           return v !== undefined && typeof v !== "string";
         }) ||
         (row.details !== undefined && typeof row.details !== "string") ||
+        (row.resultBookId !== undefined &&
+          (!row.created ||
+            !Number.isSafeInteger(row.resultBookId) ||
+            row.resultBookId < 1)) ||
         !Number.isInteger(row.step) ||
         !steps[row.step] ||
         Object.entries(plan()).some(
