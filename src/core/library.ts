@@ -1,3 +1,4 @@
+import { textBlocks } from "./textBlocks.ts";
 import { validatePromptEdits, type PromptEdits } from "./prompts/catalog.ts";
 import {verifyNotes,chapterFields,bookFields,type Notes} from "./journal.ts";
 import {validateSkills,type Skill} from "./skills.ts";
@@ -352,6 +353,25 @@ export function restore(c: Chapter, index: number) {
   c.saved = 0;
 }
 type NodeJSON = DocumentNode;
+// Preserve the surrounding quote or list when a plain edit stays in one block.
+function patchNested(format: NonNullable<Format>, start: number, end: number, insert: string) {
+  if (insert.includes("\n")) return null;
+  for (const {node, text, offset} of textBlocks(format.doc, format.body)) {
+    if (start < offset || end > offset + text.length) continue;
+    const updated = patchDocument(
+      { body:text, doc:{type:"doc",content:[node]} }, start-offset, end-offset, insert,
+    )?.content?.[0];
+    if (!updated) return null;
+    const replace = (block:NodeJSON):NodeJSON => {
+      if (block === node) return updated;
+      if (!block.content) return block;
+      const content = block.content.map(replace);
+      return content.some((c,j)=>c!==block.content![j]) ? {...block,content} : block;
+    };
+    return replace(format.doc);
+  }
+  return null;
+}
 // Plain Input reports the full string. Copy unedited runs and block attributes
 // without mutating the objects held by older snapshots.
 function patchDocument(
@@ -362,11 +382,12 @@ function patchDocument(
 ): NodeJSON | null {
   const { doc, body } = format;
   const blocks = doc.content;
+  if (blocks?.some(b => !["paragraph", "heading"].includes(b.type)))
+    return patchNested(format,start,end,insert);
   if (
     !blocks?.length ||
     blocks.some(
       (b) =>
-        !["paragraph", "heading"].includes(b.type) ||
         b.content?.some(
           (t) =>
             t.type !== "text" ||

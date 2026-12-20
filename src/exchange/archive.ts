@@ -1,3 +1,4 @@
+import { matchesVersion } from "./versionOwner.ts";
 import {validateChapterLinks} from "./chapterLinks.ts";
 import {readReferences,referenceWriter} from "./references.ts";
 import { zipSync, unzipSync, sha256 } from "../../vendor/codec.mjs";
@@ -244,6 +245,7 @@ export function importArchive(bytes: Uint8Array, batch: string) {
       const belongs = (v: Row) =>
         !v.deletedAt && String(v.bookId) === String(b.id);
       const volumes = lib.volumes.filter(belongs).sort(sort);
+      const owners = new Map<string, unknown>();
       const chapters = lib.chapters
         .filter(belongs)
         .sort(sort)
@@ -259,6 +261,7 @@ export function importArchive(bytes: Uint8Array, batch: string) {
               !records[0].workflowPreview,
             "正文冲突、缺失或多用户版本",
           );
+          owners.set(String(c.id), records[0].userId);
           return {
             ...c,
             textContent: records[0].textContent,
@@ -275,7 +278,7 @@ export function importArchive(bytes: Uint8Array, batch: string) {
       for (const c of item.chapters) {
         const id = (c as any).legacy.chapter.id;
         const versions = w.versions
-          .filter((v) => Number(v.chapterId) === Number(id))
+          .filter((v) => matchesVersion(v, b.id, id, owners.get(String(id))))
           .sort((x, y) => y.createdAt - x.createdAt);
         c.history = versions.map((v) => v.textContent);
         c.formats = versions.map((v) =>
@@ -509,7 +512,7 @@ export function exportArchive(data: Library, original?: Uint8Array) {
           });
       }
       const existing = w.versions.filter(
-        (v) => Number(v.chapterId) === Number(cid),
+        (v) => matchesVersion(v, bookId, cid, draft?.userId ?? "guest"),
       );
       const available = existing.slice();
       for (const [j, body] of c.history.entries()) {

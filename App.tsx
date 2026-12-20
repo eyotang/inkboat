@@ -25,4 +25,4 @@ function App() {
   void app.session.load();
   return <Workspace app={app} />;
 }
-mount(() => <Window id="main">{App}</Window>);
+mount(() => <Window id="main" defaultSize={{width:1216,height:780}}>{App}</Window>);

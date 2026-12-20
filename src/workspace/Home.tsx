@@ -1,61 +1,65 @@
 import { View, Text, windowSize, computed } from "nsh";
 import { Button } from "nsh/base";
-import { Action } from "../ui/Action";
+import { Glyph } from "./Glyph";
 import { launch } from "../overlays/launch";
 import { HomeNote } from "../overlays/HomeNote";
-import { homeGroups, shortcuts } from "../core/palette";
+import { shortcuts } from "../core/palette";
 import type { ApplicationState } from "../state/application";
 
 type Props = { app: ApplicationState };
 export function QuickTools(p: Props) {
   const visible = () => shortcuts.filter(p.app.appearance.homeShown);
-  const descriptions = {
-    工作流建书: "大纲与设定",
-    竞品拆书: "章节与节奏",
-    封面制作: "本机绘图",
-    灵感速记: "记录新想法",
-  };
-  return (
-    <View class="flex-row flex-wrap gap-2">
-      {visible().map((label) => (
-        <Button
-          class="flex-1 bg-[#e8efea] dark:bg-[#24403d] rounded-lg px-2 py-3 items-center gap-1"
-          onPress={() => launch(p.app, label, true)}
-        >
-          <Text class="text-sm font-bold text-[#19453f] dark:text-[#e5f4ed]">
-            {label}
-          </Text>
-          {windowSize().width >= 650 ? (
-            <Text class="text-xs text-[#53675f] dark:text-[#c5d8d1]">
-              {descriptions[label]}
+  const tiles = {
+    工作流建书: ["write", "大纲与设定", "#f6e9df", "#ab4b31"],
+    竞品拆书: ["study", "章节与节奏", "#e2eee9", "#2a675e"],
+    封面制作: ["image", "设计作品封面", "#e5ebf3", "#405e87"],
+    灵感速记: ["note", "随手记灵感", "#f6efd9", "#896317"],
+  } as const;
+  const short = () => windowSize().height < 570;
+  return visible().length ? (
+    <View
+      class="rounded-xl bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] gap-3"
+      style={{ padding: short() ? 12 : 18 }}
+    >
+      <View class="flex-row gap-2 items-center">
+        <Glyph name="tools" />
+        <Text class="text-base font-bold text-[#312e26] dark:text-[#faf7ef]">
+          常用工具
+        </Text>
+      </View>
+      <View class="flex-row gap-2">
+        {visible().map((label) => (
+          <Button
+            class="flex-1 items-center rounded-lg gap-2 py-2 hover:bg-[#f4f1e9] dark:hover:bg-[#284341] active:opacity-70"
+            onPress={() => launch(p.app, label, true)}
+          >
+            <View
+              class="items-center justify-center rounded-xl"
+              style={{
+                backgroundColor: tiles[label][2],
+                width: short() ? 33 : 44,
+                height: short() ? 33 : 44,
+              }}
+            >
+              <Glyph
+                name={tiles[label][0]}
+                size={short() ? 19 : 24}
+                color={tiles[label][3]}
+              />
+            </View>
+            <Text class="text-sm font-bold text-[#36342f] dark:text-[#f5f1e8]">
+              {label}
             </Text>
-          ) : null}
-        </Button>
-      ))}
+            {!short() && windowSize().width >= 630 ? (
+              <Text class="text-xs text-[#716b61] dark:text-[#c5d8d1]">
+                {tiles[label][1]}
+              </Text>
+            ) : null}
+          </Button>
+        ))}
+      </View>
     </View>
-  );
-}
-export function HomeMenu(p: Props) {
-  const groups = () =>
-    homeGroups
-      .map((g) => ({ ...g, items: g.items.filter(p.app.appearance.homeShown) }))
-      .filter((g) => g.items.length);
-  return (
-    <View class="gap-1">
-      {groups().map((g) => (
-        <View class="flex-row items-start gap-3">
-          <Text class="text-xs pt-3 text-[#7d7467] dark:text-[#bfcfcb]">
-            {g.title}
-          </Text>
-          <View class="flex-1 flex-row flex-wrap gap-x-3">
-            {g.items.map((name) => (
-              <Action label={name} run={() => launch(p.app, name, true)} />
-            ))}
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+  ) : null;
 }
 function Goal(p: { name: string; value: number; goal: number; ai?: boolean }) {
   const percent = () =>
@@ -101,13 +105,14 @@ export function HomePanel(p: Props) {
   );
   return (
     <View class="gap-5">
-      <View class="gap-4 p-4 bg-[#f4f2eb] dark:bg-[#1b3333] rounded-lg">
+      <View class="gap-4 p-5 bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] rounded-xl">
         <View class="flex-row items-center gap-2">
+          <Glyph name="bars" />
           <Text class="text-base font-bold flex-1 text-[#25221c] dark:text-[#faf7ef]">
             今日净增 {summary().today} 字
           </Text>
           <Text class="text-xs text-[#6b6257] dark:text-[#c8d6d3]">
-            全部作品 · 连续 {summary().streak} 天
+            连续 {summary().streak} 天
           </Text>
         </View>
         <Goal
@@ -130,7 +135,7 @@ export function HomePanel(p: Props) {
         </Text>
       </View>
       {showNote() ? (
-        <View class="p-4 bg-[#f4f2eb] dark:bg-[#1b3333] rounded-lg">
+        <View class="p-5 bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] rounded-xl">
           <HomeNote app={p.app} inline />
         </View>
       ) : null}

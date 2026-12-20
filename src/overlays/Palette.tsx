@@ -36,8 +36,8 @@ export function Palette(p: { app: ApplicationState }) {
   );
   return (
     <View class="absolute inset-0 bg-[#fcfbf7] dark:bg-[#122526] px-6 py-5 gap-2">
-      <View class="flex-row gap-3">
-        <Text class="dark:text-white">{m.detail() || "全局搜索"}</Text>
+      <View class="flex-row items-center gap-3 border-b border-[#e8e4db] dark:border-[#355051] pb-3 mb-3">
+        <Text class="text-xl font-bold flex-1 text-[#302d26] dark:text-white">{m.detail() || "全局搜索"}</Text>
         <Action label={m.fromHome() ? "返回首页" : "关闭搜索"} run={m.toggle} />
       </View>
       {m.detail() ? (

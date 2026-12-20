@@ -9,17 +9,19 @@ import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
 import { kinds } from "../core/cards";
-export function Cards(p: { app: ApplicationState; locate:(word:string)=>void }) {
+export function Cards(p: { app: ApplicationState; docked?:boolean; locate:(word:string)=>void }) {
   const m = p.app.cards;
   const height = () => Math.max(96, Math.min(288, windowSize().height - 268));
-  const compact = () => height() < 224 && m.kind()==="灵感" && !m.editing() && !m.removed();
+  const compact = () => !p.docked && height() < 224 && m.kind()==="灵感" && !m.editing() && !m.removed();
   return (
-    <Scroll testID="cardScroll" style={{ height: height() }}>
+    <Scroll testID="cardScroll" style={p.docked?{flex:1}:{height:height()}}>
       <View class="gap-2">
         <View class="gap-2" style={{minHeight:compact()?height():0}}>
-        <View class="flex-row flex-wrap gap-3">
+        <View class={p.docked?"flex-row flex-wrap gap-2":"flex-row flex-wrap gap-3"}>
           {kinds.map((kind) => (
-            <Action label={kind + "卡"} run={() => m.show(kind)} />
+            <View class={m.kind()===kind?"rounded-md bg-[#f2e0d6] dark:bg-[#4a3830]":""}>
+              <Action label={kind + "卡"} run={() => m.show(kind)} />
+            </View>
           ))}
           <Action
             label="收起参考"

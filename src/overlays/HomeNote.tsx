@@ -27,7 +27,7 @@ export function HomeNote(p: { app: ApplicationState; inline?: boolean }) {
         testID="homeNote"
         multiline
         autoFocus={!p.inline}
-        class="h-20 rounded-lg px-3 py-2 bg-white dark:bg-[#20393a] text-[#27251f] dark:text-[#faf7ef]"
+        class="h-24 rounded-lg px-3 py-2 bg-[#f7f5ee] dark:bg-[#20393a] text-[#27251f] dark:text-[#faf7ef]"
         placeholder="随手记一句，用 #标签 归类"
         value={b().jot}
         onChange={(e) => app.desk.jot(e.value)}

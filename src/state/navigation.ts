@@ -2,7 +2,6 @@ import { signal, computed, windowSize } from "nsh";
 import { chapter, book, count, replace, createVolume } from "../core/library";
 import type { Session } from "./session";
 export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
-  const version = signal("");
   const query = signal(""),
     replacement = signal("");
   const typesetting = signal<ReturnType<typeof chapter> | null>(null);
@@ -72,7 +71,6 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
       );
 
   return {
-    version,
     query,
     replacement,
     typesetting,

@@ -147,6 +147,7 @@ test("润色只替换第二处，保留版本，可还原原文", async () => {
   expect(app.value("id:draft")).toBe("晚风，暮色");
   await app.press("历史");
   await app.press("恢复上版");
+  await app.press("确认恢复");
   expect(app.value("id:draft")).toBe("晚风，晚风");
 });
 test("流式中断或取消后原文不变、无半条历史", async () => {

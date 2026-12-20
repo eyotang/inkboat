@@ -30,6 +30,7 @@ test("替换后恢复", async () => {
   await app.waitFor("秋风");
   await app.press("历史");
   await app.press("role:button[恢复上版]");
+  await app.press("确认恢复");
   await app.waitFor("春风");
 });
 test("作品隔离", async () => {
@@ -210,7 +211,7 @@ test("原生富文本标题保存与重开", async () => {
   await app.type("id:draft", "甲\n乙");
   await app.press("工具");
   await app.press("富文本排版");
-  await app.press("标题");
+  await app.press("二级标题");
   await app.press("完成排版");
   await app.waitFor("已保存");
   const c = JSON.parse(app.storage()["library.v1"]).books[0].chapters[0];
@@ -232,7 +233,7 @@ test("排版快照按序号恢复、导出和重启", async () => {
   await app.type("id:draft", "甲乙");
   await app.press("工具");
   await app.press("富文本排版");
-  await app.press("标题");
+  await app.press("二级标题");
   await app.press("完成排版");
   await app.press("历史");
   await app.press("留存版本");
@@ -240,12 +241,16 @@ test("排版快照按序号恢复、导出和重启", async () => {
   await app.press("留存版本");
   await app.type("id:versionIndex", "2");
   await app.press("恢复所选版本");
+  await app.press("确认恢复");
   await app.waitFor("已保存");
   await app.press("工具");
   await app.press("导出 JSON");
   const c = JSON.parse(app.value("id:transfer")!).books[0].chapters[0];
   expect(c.body).toBe("甲乙");
-  expect(c.history.join("|")).toBe("甲乙丙|甲");
+  // The first formatting change now also keeps the original plain version.
+  expect(c.history.join("|")).toBe("甲乙丙|甲乙|甲");
+  expect(c.formats[1]).toBe(null);
+  expect(c.formats[0].doc.content[0].type).toBe("heading");
   expect(c.formats.length).toBe(c.history.length);
   expect(c.rich.content[0].type).toBe("heading");
   const next = await open("./App.tsx", { width: 1100, storage: app.storage() });
@@ -364,6 +369,7 @@ test("独立空卷建章、全书替换二次确认和单章恢复", async () =>
   expect(chapters[1].body).toBe("新稿乙");
   await app.press("历史");
   await app.press("恢复上版");
+  await app.press("确认恢复");
   await app.waitFor("已保存");
   expect(app.value("id:draft")).toBe("旧稿乙");
 });

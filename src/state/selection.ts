@@ -74,6 +74,7 @@ export function createSelection({ c, edit, b, ready }: Session) {
   }
   return {
     selected: () => !!valid(range()),
+    current: () => valid(range()),
     mark,
     next,
     capture,

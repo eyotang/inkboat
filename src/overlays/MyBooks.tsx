@@ -15,7 +15,8 @@ export function MyBooks(p: { app: ApplicationState }) {
     group = signal<string | null>(null),
     tiles = signal(true),
     count = signal(12);
-  const grid = () => tiles() && windowSize().width >= 640;
+  const available = signal(windowSize().width-48);
+  const grid = () => tiles() && available() >= 585;
   const label = (item: Book) => bookLabel(data(), item);
   const entries = computed(() => {
     const usage = new Map<string, number>();
@@ -60,7 +61,7 @@ export function MyBooks(p: { app: ApplicationState }) {
     }
   }
   return (
-    <View class="gap-3 pb-8">
+    <View class="gap-3 pb-8" onLayout={e=>available.set(e.bounds.size.width)}>
       <View class="flex-row flex-wrap gap-3 items-center">
         <Action
           label="创建作品"
@@ -76,7 +77,7 @@ export function MyBooks(p: { app: ApplicationState }) {
           label={"回收站 · " + data().trash.length}
           run={() => navigate(b(), "manage")}
         />
-        {windowSize().width >= 640 ? (
+        {available() >= 585 ? (
           <Action
             label={grid() ? "列表查看" : "卡片查看"}
             run={() => tiles.set(!tiles())}
@@ -127,10 +128,10 @@ export function MyBooks(p: { app: ApplicationState }) {
             style={{
               width: grid()
                 ? Math.floor(
-                    (windowSize().width - 76) /
-                      (windowSize().width >= 980 ? 3 : 2),
+                    (available() - 28) /
+                      (available() >= 940 ? 3 : 2),
                   )
-                : windowSize().width - 58,
+                : available()-4,
             }}
           >
             <Button

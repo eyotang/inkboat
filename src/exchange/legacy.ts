@@ -1,3 +1,4 @@
+import { versionInRow } from "./versionOwner.ts";
 import { book, chapter, count, decode, volumeOrder } from "../core/library.ts";
 type Row = Record<string, any>;
 export async function legacy(
@@ -76,7 +77,7 @@ export async function legacy(
           const draft = JSON.parse(records[0].payload);
           if (records[0].conflict || draft.conflict || draft.workflowPreview)
             throw Error("冲突稿");
-          const history = versions.filter((h) => same(h.chapterId, row.id));
+          const history = versions.filter((h) => versionInRow(h, r.id, row.id, records[0].userId ?? draft.userId));
           const c = {
             ...chapter(1),
             volume: JSON.parse(v.payload).title,

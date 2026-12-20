@@ -1,3 +1,4 @@
+import { versionInRow } from "./src/exchange/versionOwner.ts";
 import { DatabaseSync } from "node:sqlite";
 import {
   readFileSync,
@@ -45,7 +46,7 @@ export function migrate(path) {
           c.volume = title;
           c.title = JSON.parse(item.payload).title;
           const drafts = rows(
-            "SELECT payload FROM chapter_contents WHERE bookId=? AND chapterId=?",
+            "SELECT * FROM chapter_contents WHERE bookId=? AND chapterId=?",
             id,
             item.id,
           );
@@ -56,9 +57,10 @@ export function migrate(path) {
           c.body = draft.textContent;
           c.rich = draft.contentJson ?? null;
           c.history = rows(
-            "SELECT payload FROM chapter_versions WHERE chapterId=? ORDER BY createdAt DESC",
+            "SELECT * FROM chapter_versions WHERE chapterId=? ORDER BY createdAt DESC",
             item.id,
-          ).map((v) => JSON.parse(v.payload).textContent);
+          ).filter((v) => versionInRow(v, id, item.id, drafts[0].userId ?? draft.userId))
+            .map((v) => JSON.parse(v.payload).textContent);
           b.chapters.push(c);
         }
       if (!b.chapters.length) b.chapters.push(chapter(1));
