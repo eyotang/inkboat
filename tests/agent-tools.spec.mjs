@@ -127,6 +127,11 @@ test("灰字在右边界转行，超出窗口不显示，最多取二十字", ()
   assert.equal(row.text, "明天再走。");
   assert.equal(row.y, 32);
   assert.equal(row.x, 0);
+  const native = { x: 195, y: 6, height: 22 };
+  const wrapped = placement(native, rect, 19, "雾里传来一声汽笛。", 34);
+  assert.equal(wrapped.y, 40);
+  assert.equal(wrapped.height, 22);
+  assert.equal(placement(native, {width: 200, height: 58}, 19, "雨", 34), undefined);
   assert.equal(placement({ ...at, y: 67 }, rect, 18, "明天再走。"), undefined);
   assert.equal(
     placement(at, { ...rect, width: 900 }, 18, "灯".repeat(30)).text.length,

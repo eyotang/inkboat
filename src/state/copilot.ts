@@ -168,6 +168,7 @@ export function createCopilot(
         (at.height * prefs.fontSize) / prefs.lineHeight,
       ),
       result.run.output,
+      prefs.lineHeight * (prefs.scale || 1),
     );
   });
   function accept() {

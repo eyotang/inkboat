@@ -25,7 +25,6 @@ export function Ghost(p: {
       style={{
         position: "absolute",
         pointerEvents: "none",
-        overflow: "hidden",
         left: view.x,
         top: view.y,
         width: view.width,
@@ -36,7 +35,7 @@ export function Ghost(p: {
         style={{
           fontFamily: p.app.fonts.family() || undefined,
           fontSize: p.app.desk.prefs().fontSize,
-          lineHeight: p.app.desk.prefs().lineHeight,
+          lineHeight: view.height / (p.app.desk.prefs().scale || 1),
           color: dark() ? "#9cbdb6" : "#627b77",
         }}
       >

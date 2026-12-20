@@ -20,6 +20,7 @@ export function placement(
   frame: { width: number; height: number },
   size: number,
   raw: string,
+  lineHeight = at.height,
 ) {
   const text = raw.trim().split(/[\r\n]/)[0];
   if (
@@ -30,16 +31,18 @@ export function placement(
     at.y + at.height > frame.height + 1
   )
     return;
+  // Native input reports the caret's ink box, not the vertical distance between lines.
+  const stride = Math.max(at.height, lineHeight);
   const unit = Math.max(1, size) * 1.08;
   let x = Math.ceil(at.x) + 2,
     y = at.y;
   const chars = Array.from(text);
   if (
     frame.width - x < unit * Math.min(5, chars.length) &&
-    at.y + at.height * 2 <= frame.height
+    at.y + at.height + stride <= frame.height
   ) {
     x = 0;
-    y += at.height;
+    y += stride;
   }
   const width = Math.floor(frame.width - x);
   const limit = Math.min(20, Math.floor(width / unit));
