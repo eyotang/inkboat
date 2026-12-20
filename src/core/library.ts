@@ -6,6 +6,7 @@ import {identify} from "./identity.ts";
 import {validFolder} from "./folders.ts";
 import {voices,rates} from "./reading.ts";
 import {type Step,validateSteps} from "./queue.ts";
+import {type StudyWork,validateStudyWork} from "./studyCheckpoint.ts";
 import { type Card, syncTags,validateCards } from "./cards.ts";
 export interface DocumentNode {
   type: string;
@@ -16,7 +17,7 @@ export interface DocumentNode {
 }
 type Format = null | { body: string; doc: DocumentNode };
 export const chapter = (n: number) => ({
-  ...({} as {studyId?:number;studyNotes?:Notes;pace?:number}),
+  ...({} as {studyId?:number;studyNotes?:Notes;pace?:number;studyWork?:StudyWork}),
   listen:0,
   bookmark:-1,
   step:null as Step|null,
@@ -202,6 +203,7 @@ export function decode(raw: string | null | undefined): Library {
           !r ||
           (r.turn!==undefined&&(!r.turn||(r.turn.group!==undefined&&typeof r.turn.group!=="string")||(r.turn.removed!==undefined&&typeof r.turn.removed!=="boolean")||typeof r.turn.thread!=="string"||typeof r.turn.question!=="string"||r.task!=="写作对话"))||
           (r.studyId!==undefined&&(!Number.isSafeInteger(r.studyId)||r.studyId<1||r.task!=="拆解"||!r.study))||
+          (r.studyPart!==undefined&&(typeof r.studyPart!=="boolean"||r.task!=="全书报告"||!r.study))||
           (r.study!==undefined&&(typeof r.study!=="string"||!/^([a-f0-9]{64})$/.test(r.study)))||
           typeof r.task !== "string" ||
           typeof r.output !== "string" ||
@@ -214,6 +216,7 @@ export function decode(raw: string | null | undefined): Library {
     const studyIds=new Set<number>();
     for (const c of b.chapters) {
       verifyNotes(c.studyNotes,chapterFields,c.pace);
+      validateStudyWork(c.studyWork);
       if(c.studyId!==undefined){
         if(!Number.isSafeInteger(c.studyId)||c.studyId<1||studyIds.has(c.studyId))throw Error("拆解章节编号异常");
         studyIds.add(c.studyId);

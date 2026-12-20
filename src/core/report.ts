@@ -1,4 +1,5 @@
 import type { Run } from "./writing.ts";
+import { reportPackets } from "./studySections.ts";
 import {
   chapterResult,
   chapterText,
@@ -41,6 +42,7 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
     if (!output && !left) left = { text, chapter };
     return {
       title: chapter.title,
+      key,
       chapter,
       number,
       output,
@@ -67,6 +69,9 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
   const prose = findReport(summaryKey);
   const full = structured ?? prose;
   const review = reportResult(structured, numbers);
+  let packets: ReturnType<typeof reportPackets> | undefined;
+  const sections = () =>
+    (packets ??= reportPackets(items, structuredKey, hash, book.runs));
   function markdown() {
     if (!done) return "";
     return (
@@ -75,6 +80,14 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
         "已拆解 " + done + " / " + items.length + " 章",
         ...(full ? ["## 全书报告", review ? reportText(review) : full] : []),
         ...(structured && prose ? ["## 文字汇总", prose] : []),
+        ...sections().flatMap((part) =>
+          part.review
+            ? [
+                "## " + part.label + " · 第" + part.numbers.join("、") + "章",
+                reportText(part.review),
+              ]
+            : [],
+        ),
         ...items.flatMap((item) =>
           item.output
             ? [
@@ -93,6 +106,7 @@ export function studyPlan(book: StudyBook, hash: (s: string) => string) {
     summary,
     summaryKey,
     structuredKey,
+    sections,
     items,
     full,
     review,

@@ -96,7 +96,7 @@ export function Studio(p: { app: ApplicationState }) {
           {[...m.history(), ...m.reports()].map((r) => (
             <View class="gap-1">
               <Text class="dark:text-[#faf7ef]">
-                {r.turn?.question || r.task}
+                {r.turn?.question || (r.studyPart ? "章节小结" : r.task)}
               </Text>
               <Text class="dark:text-[#faf7ef]">{m.historyText(r)}</Text>
               {!r.applied ? (

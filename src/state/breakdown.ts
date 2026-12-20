@@ -13,13 +13,15 @@ import { pacing, comparePacing } from "../core/pacing";
 import { bookLabel } from "../core/identity";
 import { studyHash } from "../exchange/breakdown";
 import { createProjects } from "./projects";
+import { createStudyIndex } from "./studyIndex";
+import { batchLimit, selectionLabel } from "../core/studyWork";
 import type { Session } from "./session";
 import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
 
 type Book = ReturnType<Session["b"]>;
 type Chapter = Book["chapters"][number];
-type Batch = { owner: Book; model: string; jobs: StudyJob[] };
+type Batch = { owner: Book; model: string; jobs: StudyJob[]; estimate: string };
 export function createBreakdown(
   session: Session,
   disk: Desktop,
@@ -44,6 +46,9 @@ export function createBreakdown(
   const plan = computed(() =>
     studyPlan(open() ? b() : { name: "", chapters: [], runs: [] }, studyHash),
   );
+  const directory = createStudyIndex(session, plan, open, () =>
+    preview.set(null),
+  );
   const current = () =>
     b().chapters.find((c) => c === selected()) ?? b().chapters[0];
   const item = () => plan().items.find((row) => row.chapter === current());
@@ -59,6 +64,8 @@ export function createBreakdown(
   };
   const fullText = () => {
     const r = plan().review;
+    if (!r && plan().sections().length > 1)
+      return "长篇按章分段，请逐段确认，已生成的小结可一并导出。";
     return r
       ? reportText(r)
       : !plan().count || missing().length
@@ -72,6 +79,7 @@ export function createBreakdown(
   }
   function reset() {
     cancel();
+    directory.reset();
     projects.reset();
     view.set("章节卡");
     open.set(false);
@@ -107,23 +115,37 @@ export function createBreakdown(
       .slice(a.startPara - 1, a.endPara)
       .join("\n");
   }
-  function prepare(mode: "chapter" | "next" | "book") {
+  function prepare(
+    mode: "chapter" | "next" | "book" | "resume" | "selection",
+    section?: string,
+  ) {
     if (busy() || !ready() || failed()) return;
     preview.set(null);
     message.set("");
     try {
+      const rows = (
+        mode === "chapter"
+          ? directory.rows().filter((r) => r.chapter === current())
+          : mode === "selection"
+            ? directory.selected()
+            : mode === "resume"
+              ? directory.resumable()
+              : directory.rows().filter((r) => r.key && !r.done)
+      ).slice(0, batchLimit);
       const jobs =
         mode === "book"
-          ? [reportJob(plan())]
-          : mode === "chapter"
-            ? [chapterJob(b(), current(), studyHash)]
-            : missing()
-                .slice(0, 5)
-                .map((row) =>
-                  chapterJob(b(), b().chapters[row.number - 1], studyHash),
-                );
+          ? [reportJob(plan(), section)]
+          : rows.map((r) => chapterJob(b(), r.chapter, studyHash));
       if (!jobs.length) throw Error("没有待生成的章节卡");
-      preview.set({ owner: b(), model: model(jobs[0].task), jobs });
+      preview.set({
+        owner: b(),
+        model: model(jobs[0].task),
+        jobs,
+        estimate:
+          mode === "book"
+            ? "仅使用第" + jobs[0].numbers!.join("、") + "章的分析结果"
+            : selectionLabel(rows),
+      });
     } catch (e) {
       message.set(e instanceof Error ? e.message : "请检查待拆解章节");
     }
@@ -150,23 +172,53 @@ export function createBreakdown(
     running.set(true);
     busy.set(true);
     let done = 0;
+    async function checkpoint() {
+      const saved = await repo.drain();
+      if (saved.primary !== "saved" || saved.copy === "failed")
+        throw Error("存档失败，已暂停，请先重试保存");
+      check();
+    }
     try {
       check();
       for (const job of batch.jobs) verifyJob(b(), job, studyHash);
+      if (batch.jobs[0].source) {
+        edit(() => {
+          for (const { source, key } of batch.jobs)
+            if (source) source.studyWork = { key, state: "pending" };
+        });
+        directory.clear();
+        await checkpoint();
+      }
       for (const job of batch.jobs) {
         check();
         verifyJob(b(), job, studyHash);
         message.set("正在生成 " + (done + 1) + " / " + batch.jobs.length);
-        const answer = await run(batch.model, job.text, job.task);
-        check();
-        verifyJob(b(), job, studyHash);
-        const output = readStudyAnswer(b(), job, answer.output);
+        let answer: Awaited<ReturnType<typeof run>>, output: string;
+        let received = false;
+        try {
+          answer = await run(batch.model, job.text, job.task);
+          received = true;
+          check();
+          verifyJob(b(), job, studyHash);
+          output = readStudyAnswer(b(), job, answer.output);
+        } catch (error) {
+          check();
+          verifyJob(b(), job, studyHash);
+          const c = job.source;
+          if (c) {
+            edit(() => {
+              c.studyWork = {
+                key: job.key,
+                state: received ? "invalid" : "unavailable",
+              };
+            });
+            await checkpoint();
+          }
+          throw error;
+        }
         edit(() => addStudyAnswer(batch.owner, job, answer, output));
         done++;
-        const saved = await repo.drain();
-        if (saved.primary !== "saved" || saved.copy === "failed")
-          throw Error("存档失败，已暂停，请先重试保存");
-        check();
+        await checkpoint();
       }
       message.set("已保存 " + done + " 份拆解结果");
     } catch (e) {
@@ -217,6 +269,7 @@ export function createBreakdown(
     confirm,
     message,
     projects,
+    directory,
     label,
     other,
     ownStats,

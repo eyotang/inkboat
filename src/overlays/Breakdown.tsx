@@ -2,6 +2,9 @@ import { View, Text } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { tasks } from "../core/writing";
+import { reportText } from "../core/analysis";
+import { StudyIndex } from "./StudyIndex";
+import { batchLimit } from "../core/studyWork";
 
 type Props = { app: ApplicationState };
 function ChapterCards(props: Props) {
@@ -15,6 +18,7 @@ function ChapterCards(props: Props) {
         已生成 {m.plan().count - m.missing().length} / {m.plan().count} 张卡 ·
         跳过空章
       </Text>
+      <StudyIndex app={props.app} />
       <View class="flex-row flex-wrap gap-2">
         {page() > 0 ? (
           <Action label="上页" run={() => m.choose(chapters()[page() - 1])} />
@@ -51,7 +55,9 @@ function ChapterCards(props: Props) {
             />
             {m.missing().length ? (
               <Action
-                label={"预览待拆 " + Math.min(5, m.missing().length) + " 章"}
+                label={
+                  "预览待拆 " + Math.min(batchLimit, m.missing().length) + " 章"
+                }
                 run={() => m.prepare("next")}
               />
             ) : null}
@@ -203,6 +209,12 @@ export function Breakdown(p: Props) {
       />
       {m.open() ? (
         <View class="gap-2">
+          {m.running() ? (
+            <View class="gap-1">
+              <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
+              <Action label="停止后续生成并丢弃本次返回" run={m.cancel} />
+            </View>
+          ) : null}
           <View class="flex-row flex-wrap gap-2">
             {(["章节卡", "全书报告", "节奏对比", "项目交换"] as const).map(
               (v) => (
@@ -221,10 +233,37 @@ export function Breakdown(p: Props) {
             <Projects app={p.app} />
           ) : (
             <View class="gap-2">
-              <Action
-                label="预览结构化全书报告"
-                run={() => m.prepare("book")}
-              />
+              {m
+                .plan()
+                .sections()
+                .map((part) => (
+                  <View class="gap-1">
+                    {!part.full ? (
+                      <Text class="text-sm dark:text-[#faf7ef]">
+                        {part.label} · 第{part.numbers.join("、")}
+                        章，仅覆盖列出的章节。
+                      </Text>
+                    ) : null}
+                    {part.brief ? (
+                      <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">
+                        完整章节卡超过单次输入上限，本次仅使用章题、细纲、强度和节奏。
+                      </Text>
+                    ) : null}
+                    <Action
+                      label={
+                        part.full ? "预览结构化全书报告" : "预览" + part.label
+                      }
+                      run={() =>
+                        m.prepare("book", part.full ? undefined : part.key)
+                      }
+                    />
+                    {part.review ? (
+                      <Text class="text-sm dark:text-[#faf7ef]">
+                        {reportText(part.review)}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
               {m
                 .fullText()
                 .split("\n\n")
@@ -242,9 +281,16 @@ export function Breakdown(p: Props) {
               </Text>
             </View>
           )}
-          <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
+          {!m.running() ? (
+            <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
+          ) : null}
           {m.preview() ? (
             <View class="gap-2 p-3 rounded bg-[#f2efe6] dark:bg-[#20393a]">
+              {m.preview()!.estimate ? (
+                <Text class="font-bold dark:text-white">
+                  {m.preview()!.estimate}
+                </Text>
+              ) : null}
               <Text class="dark:text-[#faf7ef]">
                 确认后向本机 127.0.0.1:11434 发送 {m.preview()!.jobs.length}{" "}
                 次请求 · {m.preview()!.model || "请先填写本机模型名"}
@@ -260,9 +306,6 @@ export function Breakdown(p: Props) {
                 <Action label="取消结构化生成" run={m.cancel} />
               </View>
             </View>
-          ) : null}
-          {m.running() ? (
-            <Action label="停止后续生成并丢弃本次返回" run={m.cancel} />
           ) : null}
         </View>
       ) : null}

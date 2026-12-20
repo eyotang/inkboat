@@ -185,3 +185,64 @@ test("非法段号、生成缺评分、超过输入上限，不记完成", () =>
   assert.throws(() => chapterJob(b, c, studyHash), /60000/);
   assert.equal(plan(b).done, 0);
 });
+test("大卡片超过输入限制时使用细纲和节奏，不混入正文与完整节点", () => {
+  const b = sample();
+  for (const c of b.chapters.filter((c) => c.body))
+    apply(b, chapterJob(b, c, studyHash), {
+      ...card,
+      summary: "舟行",
+      rhythm: [{ label: "悬念", value: "强" }],
+      setting: [{ name: "秘密地点", desc: "山".repeat(31000) }],
+    });
+  const job = reportJob(plan(b));
+  assert.ok(job.text.length < 60000);
+  assert.match(job.text, /舟行/);
+  assert.match(job.text, /悬念/);
+  assert.doesNotMatch(job.text, /秘密地点|少年下船/);
+  assert.deepEqual(job.numbers, [1, 3]);
+});
+test("超长细纲分段保存，引用不越段，无漏章，无提前全书报告", () => {
+  const b = sample();
+  for (const c of b.chapters.filter((c) => c.body))
+    apply(b, chapterJob(b, c, studyHash), {
+      ...card,
+      summary: "雪".repeat(31000),
+    });
+  const sections = plan(b).sections();
+  assert.deepEqual(
+    sections.map((s) => s.numbers),
+    [[1], [3]],
+  );
+  for (const s of sections) {
+    const job = reportJob(plan(b), s.key);
+    assert.ok(job.text.length <= 60000);
+    assert.throws(() => apply(b, job, report), /不存在/);
+    apply(b, job, {
+      editorNotes: "分段小结" + s.numbers[0],
+      pacingCurve: [{ chapterNo: s.numbers[0], score: 4 }],
+    });
+  }
+  assert.equal(plan(b).review, undefined);
+  assert.equal(plan(b).full, undefined);
+  const text = plan(b).markdown();
+  assert.match(text, /分段小结1/);
+  assert.match(text, /分段小结3/);
+  assert.doesNotMatch(text, /## 全书报告/);
+  const old = reportJob(plan(b), sections[0].key);
+  b.chapters[0].body += "新句";
+  assert.throws(() => verifyJob(b, old, studyHash), /重新预览/);
+  assert.doesNotMatch(plan(b).markdown(), /分段小结/);
+});
+test("拆书进度只保留题文摘要与已知状态，旧稿兼容，结构错误阻止重开", () => {
+  const lib = initial(),
+    c = lib.books[0].chapters[0];
+  assert.doesNotThrow(() => decode(JSON.stringify(lib)));
+  for (const work of [
+    null,
+    { key: "x", state: "pending" },
+    { key: "a".repeat(64), state: "unknown" },
+  ]) {
+    c.studyWork = work;
+    assert.throws(() => decode(JSON.stringify(lib)), /拆书进度/);
+  }
+});
