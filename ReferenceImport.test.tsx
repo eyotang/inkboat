@@ -66,3 +66,21 @@ test("拆书不显示写作对话的附件，取消和返回首页均保留原�
   await a.waitFor("移除本轮文件");
   expect(a.requests().length).toBe(0);
 });
+
+test("两卷重复章号，当前位置与选章列表区分全书顺序和原标题", async () => {
+  const a = await open("./App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.press("竞品拆书");
+  const sample = "# 第一卷 晨雾\n" + md + "\n# 第二卷 夜雨\n" + md.replace("第三章 山","第三章 灯塔");
+  a.onPick(() => [{ name: "六章.md", data: new TextEncoder().encode(sample) }]);
+  await a.press("选择文件");
+  await a.press("另建拆解作品");
+  await a.press("6");
+  const position = "全书序号 6 / 6 · 第二卷 夜雨 · 第三章 灯塔";
+  expect(a.shows(position)).toBe(true);
+  await a.press("筛选与选章");
+  await a.type("id:studyFind","6");
+  await a.press("查看第6章");
+  expect(a.shows(position)).toBe(true);
+  expect(a.requests().length).toBe(0);
+});

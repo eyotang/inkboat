@@ -4,6 +4,9 @@ import type { studyPlan } from "./report.ts";
 type Chapter = ReturnType<typeof book>["chapters"][number];
 type Plan = ReturnType<typeof studyPlan>;
 export const batchLimit = 5;
+export function studyPosition(position: number, total: number, chapter: Chapter) {
+  return "全书序号 " + position + " / " + total + " · " + chapter.volume + " · " + chapter.title;
+}
 export function studyRows(chapters: Chapter[], plan: Plan) {
   const indexed = new Map(plan.items.map((r) => [r.chapter, r]));
   return chapters.map((chapter, i) => {

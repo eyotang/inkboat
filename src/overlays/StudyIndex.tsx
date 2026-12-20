@@ -1,6 +1,6 @@
 import { View, Text } from "nsh";
 import type { ApplicationState } from "../state/application";
-import { batchLimit, selectionLabel } from "../core/studyWork";
+import { batchLimit, selectionLabel, studyPosition } from "../core/studyWork";
 import { Action } from "../ui/Action";
 import { Field } from "../ui/Field";
 
@@ -33,7 +33,7 @@ export function StudyIndex(p: { app: ApplicationState }) {
         <View class="gap-2">
           <Field
             testID="studyFind"
-            placeholder="按章号、章名或卷名查找"
+            placeholder="按全书序号、章名或卷名查找"
             value={d.query()}
             change={d.search}
           />
@@ -53,7 +53,7 @@ export function StudyIndex(p: { app: ApplicationState }) {
           {d.list().map((r) => (
             <View class="gap-1 p-2 rounded bg-[#f2efe6] dark:bg-[#20393a]">
               <Text class="text-sm dark:text-[#faf7ef]">
-                第{r.number}章 · {r.chapter.volume} · {r.chapter.title}
+                {studyPosition(r.number, p.app.session.b().chapters.length, r.chapter)}
               </Text>
               <View class="flex-row flex-wrap items-center gap-2">
                 <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">

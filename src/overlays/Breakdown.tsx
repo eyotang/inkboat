@@ -4,7 +4,7 @@ import { Action } from "../ui/Action";
 import { tasks } from "../core/writing";
 import { reportText } from "../core/analysis";
 import { StudyIndex } from "./StudyIndex";
-import { batchLimit } from "../core/studyWork";
+import { batchLimit, studyPosition } from "../core/studyWork";
 
 type Props = { app: ApplicationState };
 function ChapterCards(props: Props) {
@@ -18,6 +18,11 @@ function ChapterCards(props: Props) {
         已生成 {m.plan().count - m.missing().length} / {m.plan().count} 张卡 ·
         跳过空章
       </Text>
+      {m.missing().length > batchLimit ? (
+        <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">
+          还有 {m.missing().length} 章待拆，每批最多 {batchLimit} 章
+        </Text>
+      ) : null}
       <StudyIndex app={props.app} />
       <View class="flex-row flex-wrap gap-2">
         {page() > 0 ? (
@@ -44,7 +49,7 @@ function ChapterCards(props: Props) {
       {index() >= 0 ? (
         <View class="gap-2">
           <Text class="text-base font-bold dark:text-[#faf7ef]">
-            第{index() + 1}章 · {m.current().volume} · {m.current().title}
+            {studyPosition(index() + 1, chapters().length, m.current())}
           </Text>
           <View class="flex-row flex-wrap gap-2">
             <Action
