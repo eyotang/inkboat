@@ -9,6 +9,7 @@ import {
   existsSync,
   lstatSync,
 } from "node:fs";
+import { bundledVersion } from "../src/core/release.ts";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -42,6 +43,7 @@ for (const name of [
   });
 }
 const manifest = JSON.parse(readFileSync(join(root, "nsh.json"), "utf8"));
+manifest.version = bundledVersion;
 manifest.dependencies = { "inkboat-native": { path: "ext/inkboat-native" } };
 writeFileSync(join(dir, "nsh.json"), JSON.stringify(manifest, null, 2) + "\n");
 console.log(dir);

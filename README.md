@@ -10,6 +10,8 @@
 
 ## 运行与打包
 
+macOS、Windows、Ubuntu 和 Omarchy 的构建命令、安装步骤和限制见[桌面打包与验收](docs/packaging.md)。维护约定见 [AGENTS.md](AGENTS.md)。
+
 在本项目根目录执行。以下命令使用 NSH 0.10.1、Node 26 和 Rust 1.97。在本机开发或打包完整版时，从已安装的原版应用资源（只读）获取锁定的 Pi 1.3.0 和 Node 22.21.1。macOS 成品已内置这两项，移动或解压后可以独立运行。打包也可用 `INKBOAT_PI_ROOT` 指定由`inkboat` 源码构建的等版本 agent-pi 目录。
 
 ```sh

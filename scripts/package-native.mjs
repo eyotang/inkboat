@@ -70,7 +70,23 @@ function desktop(tmp, windows) {
   mkdirSync(stage);
   for (const f of ["src", "assets", "vendor"])
     cpSync(join(root, f), join(stage, f), { recursive: true });
-  copyFileSync(join(root, "packaging/App.tsx"), join(stage, "App.tsx"));
+  const entry = readFileSync(join(root, "packaging/App.tsx"), "utf8");
+  if (windows) {
+    // Import the license files as NSH assets before both the ZIP and Inno steps.
+    licenses(stage);
+    const files = readdirSync(join(stage, "Licenses"));
+    const imports = files.map(
+      (name, i) => `import notice${i} from "./Licenses/${name}?url";`,
+    );
+    const urls = files.map((_, i) => "notice" + i);
+    writeFileSync(
+      join(stage, "App.tsx"),
+      imports.join("\n") +
+        "\n" +
+        `export const notices=[${urls.join(",")}];\n` +
+        entry,
+    );
+  } else writeFileSync(join(stage, "App.tsx"), entry);
   const target = windows ? "windows" : "linux";
   const manifest = structuredClone(config);
   manifest.version = version;
@@ -89,6 +105,14 @@ function desktop(tmp, windows) {
   )
     throw Error("Unexpected application metadata");
   if (windows) {
+    for (const file of readdirSync(join(stage, "Licenses"))) {
+      if (
+        !readFileSync(join(stage, "Licenses", file)).equals(
+          readFileSync(join(dir, "nsh/assets/Licenses", file)),
+        )
+      )
+        throw Error("License mismatch: " + file);
+    }
     const exe = readFileSync(join(dir, app + ".exe"));
     if (
       exe.toString("ascii", 0, 2) !== "MZ" ||

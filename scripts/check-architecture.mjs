@@ -19,6 +19,7 @@ const edges = new Map();
 for (const file of [
   "App.tsx",
   "macos/App.tsx",
+  "packaging/App.tsx",
   ...readdirSync("src", { recursive: true })
     .filter((x) => /\.tsx?$/.test(x))
     .map((x) => join("src", x)),
@@ -37,8 +38,8 @@ for (const file of [
   for (const [, spec] of code.matchAll(
     /(?<!["'])\b(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
   )) {
-    // mac-target.mjs stages macos/App.tsx at the root alongside src/.
-    const base = file === "macos/App.tsx" ? "." : dirname(file);
+    // Both packaging scripts stage their App.tsx at the root alongside src/.
+    const base = layer === "entry" && !file.startsWith("src/") ? "." : dirname(file);
     const path = spec.startsWith(".") ? join(base, spec) : spec;
     if (file === "macos/App.tsx" && spec === "inkboat-native") continue;
     const target = path.split("/")[path.startsWith("src/") ? 1 : 0];

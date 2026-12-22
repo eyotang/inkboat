@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   build:
+    name: Desktop / ${{ matrix.target }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -27,10 +28,11 @@ jobs:
             sha: 2db39dbf996459f477d34d7ab95e730ec4af1902965fd0b6cb9ea34bc1a18ed6
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
+      - run: node --test tests/desktopPackaging.spec.mjs
       - name: Install pinned NSH
         shell: bash
         env:
@@ -52,6 +54,8 @@ jobs:
           const bins=readdirSync('.tools/sdk',{recursive:true}).filter(f=>/^nsh(\.exe)?$/.test(basename(f)) && basename(dirname(f))==='bin');
           if(bins.length!==1)throw Error(JSON.stringify(bins));
           appendFileSync(process.env.GITHUB_PATH,resolve('.tools/sdk',dirname(bins[0]))+'\n');
+          // Win32 and GTK use the official prebuilt host, without rebuilding it with Cargo.
+          if(process.platform!=='darwin')appendFileSync(process.env.GITHUB_ENV,'NSH_RUNTIME='+resolve('.tools/sdk',dirname(bins[0]),'../runtime')+'\n');
           JS
       - name: macOS pinned Pi runtime
         if: runner.os == 'macOS'
@@ -72,7 +76,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-1 libwebkitgtk-6.0-4 sqlite3 xvfb desktop-file-utils
+          sudo apt-get install -y libgtk-4-1 libwebkitgtk-6.0-4 sqlite3 xvfb desktop-file-utils xdotool
       - run: node scripts/package-native.mjs --target ${{ matrix.target }}
       - run: node scripts/package-native.mjs --target ${{ matrix.target }} --verify
       - name: Windows unattended installation
@@ -84,8 +88,10 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\砚舟"
           if (!(Test-Path "$dir\nsh\bundle.nshc")) { throw "No bundle" }
           $app = Start-Process "$dir\砚舟.exe" -PassThru
-          Start-Sleep 8
-          if ($app.HasExited) { throw 'Application exited' }
+          if (!$app.WaitForInputIdle(30000)) { throw 'Window not ready' }
+          Start-Sleep 5
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowHandle -eq 0) { throw 'No application window' }
           $app.Kill()
           Expand-Archive -Path (Get-ChildItem release-assets/*portable.zip).FullName -DestinationPath .tools/portable
           if (!(Get-ChildItem .tools/portable -Recurse -Filter 砚舟.exe)) { throw 'No portable executable' }
@@ -95,7 +101,7 @@ jobs:
           node scripts/package-native.mjs --target omarchy
           node scripts/package-native.mjs --target omarchy --verify
           bash scripts/verify-linux-packages.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: inkboat-${{ matrix.target }}
           path: release-assets/*
@@ -104,11 +110,11 @@ jobs:
     runs-on: ubuntu-24.04
     needs: build
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 26
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: inkboat-*
           merge-multiple: true
