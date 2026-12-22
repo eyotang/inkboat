@@ -1,3 +1,4 @@
+import { bundledVersion } from "./src/core/release";
 import { open, test, expect } from "nsh/test";
 import { initial, book } from "./src/core/library";
 const opts = { width: 756, height: 475, platform: "macos" as const };
@@ -7,10 +8,11 @@ test("离线更新仅比较本地清单", async () => {
   await a.keyboard.press("mod+k");
   await a.type("id:globalQuery", "检查更新");
   await a.keyboard.press("enter");
-  await a.waitFor("当前版本 1.0.0 · 离线检查更新");
+  await a.waitFor(`当前版本 ${bundledVersion} · 离线检查更新`);
   for (const [v, label] of [
-    ["1.0.0", "与本机版本相同"],
-    ["1.0.0-alpha", "清单版本较旧"],
+    [bundledVersion, "与本机版本相同"],
+    ["1.0.0", "清单版本较旧"],
+    [bundledVersion + "-alpha", "清单版本较旧"],
     ["1.10.0", "清单版本较新"],
     ["01.0.0", "清单无效"],
   ]) {
@@ -92,7 +94,7 @@ test("更新说明按砚舟比较，忽略清单中的下载地址，不自动�
                 body: "合成发布说明",
                 url: "https://invalid.example/download",
               }
-            : { tag_name: "v1.0.0" },
+            : { tag_name: "v" + bundledVersion },
       }),
     },
   });

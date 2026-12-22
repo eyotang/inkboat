@@ -6,7 +6,7 @@
 
 ## 下载
 
-[砚舟 1.0.0 发布页](https://github.com/eyotang/inkboat/releases/tag/v1.0.0)提供 Apple Silicon Mac 版。下载「砚舟.zip」并解压，将「砚舟.app」拖入「应用程序」。本版临时签名，未经 Apple 公证。历史验收截图和原始运行日志部分仅存于本地工作区。
+[砚舟 1.0.1 发布页](https://github.com/eyotang/inkboat/releases/tag/v1.0.1)提供 macOS、Windows、Ubuntu 和 Omarchy 安装包。系统要求及平台差异见[打包文档](docs/packaging.md)。历史验收截图和原始运行日志部分仅存于本地工作区。
 
 ## 运行与打包
 

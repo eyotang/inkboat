@@ -120,3 +120,56 @@ jobs:
           merge-multiple: true
           path: release-assets
       - run: node scripts/package-native.mjs --target all --verify
+  draft:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: inkboat-*
+          merge-multiple: true
+          path: release-assets
+      - name: Stage verified packages for manual publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/package-native.mjs --target all --verify
+          notes="docs/releases/$GITHUB_REF_NAME.md"
+          test -s "$notes" || exit 0
+          mkdir upload
+          files=()
+          while IFS= read -r label; do
+            name="yanzhou-${label#砚舟-}"
+            cp "release-assets/$label" "upload/$name"
+            (cd upload && sha256sum "$name" > "$name.sha256")
+            files+=("upload/$name#$label" "upload/$name.sha256#$label.sha256")
+          done < <(node scripts/package-native.mjs --target all --plan)
+          test "${#files[@]}" -eq 12
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "砚舟 ${GITHUB_REF_NAME#v}" --notes-file "$notes" "${files[@]}"
+          gh release view "$GITHUB_REF_NAME" --json assets,isDraft > draft.json
+          node --input-type=module <<'JS'
+          import {readFileSync, readdirSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const release = JSON.parse(readFileSync('draft.json'));
+          assert.ok(release.isDraft);
+          assert.equal(release.assets.length,12);
+          for(const name of readdirSync('upload')){
+            const asset = release.assets.find(row=>row.name===name);
+            assert.equal(asset.state,'uploaded');
+            assert.equal(asset.label,name.replace(/^yanzhou-/,'砚舟-'));
+            const sha = createHash('sha256').update(readFileSync('upload/'+name)).digest('hex');
+            assert.equal(asset.digest,'sha256:'+sha);
+            console.log(sha, name);
+          }
+          JS

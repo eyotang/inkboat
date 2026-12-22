@@ -26,4 +26,4 @@ node scripts/package-native.mjs --target all --verify --output release-assets
 
 工作流允许手动触发、验证分支推送和版本标签触发。标签必须等于 `v` 加应用版本。源码和工具链分开获取，每台主机验证产物后上传，汇总任务检查六份文件及其摘要。macOS 检查签名、ZIP 和磁盘映像，Windows 执行静默安装与启动、检查便携包，Linux 安装 DEB、检查动态库及桌面入口，并在 Xvfb 下启动两个包。Omarchy 还需在真实会话验证启动器、字体、输入法、缩放、重启及卸载后数据保留。
 
-GitHub Release 可能改写中文文件名。正式上传时使用唯一的平台和架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。
+推送版本标签时，若存在 `docs/releases/<标签>.md`，工作流会在汇总通过后创建 GitHub Release 草稿，校验六个包及六份摘要的远端哈希，等待手动发布。没有说明文件时仅上传 Actions 产物。GitHub Release 可能改写中文文件名。正式上传时使用唯一的平台和架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。

@@ -108,7 +108,7 @@ export function Updates(p: { app: ApplicationState }) {
           testID="releaseJson"
           multiline
           class={"h-24 rounded-lg p-3 bg-[#97826410] " + label}
-          placeholder='{"version":"1.0.0"}'
+          placeholder={JSON.stringify({ version: bundledVersion })}
           value={raw()}
           onChange={(e) => {
             raw.set(e.value);

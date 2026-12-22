@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareRelease } from "../src/core/release.ts";
+import { bundledVersion, compareRelease } from "../src/core/release.ts";
 import { parseCommand } from "../src/core/weixin.ts";
 test("版本清单异常拒绝，构建标识不参与排序", () => {
   for (const v of [
@@ -21,7 +21,7 @@ test("版本清单异常拒绝，构建标识不参与排序", () => {
     " ".repeat(65536) + "{}",
   ])
     assert.match(compareRelease(text), /^清单无效/);
-  assert.match(compareRelease('{"version":"v1.0.0+local"}'), /^与本机版本相同/);
+  assert.match(compareRelease(JSON.stringify({version: "v"+bundledVersion+"+local"})), /^与本机版本相同/);
   assert.match(compareRelease('{"version":"0.99.99"}'), /^清单版本较旧/);
   assert.match(
     compareRelease('{"version":"1.0.10-beta.1","body":"说明"}'),
