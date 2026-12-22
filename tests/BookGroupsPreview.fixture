@@ -1,0 +1,56 @@
+import { test, expect, open } from "nsh/test";
+import { initial, book } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+import { exportArchive, importArchive } from "./src/exchange/archive";
+test("砚舟 ZIP 重新打开后空组、搜索计数、管理分组", async () => {
+  const lib = initial();
+  lib.groupNames = ["连载中", "待开篇", "已完结"];
+  lib.books = ["雾港来信", "深海列车", "山河入梦"].map((name, i) => ({
+    ...book(i + 1),
+    localBookId: i + 1,
+    name,
+    groupOverride: i === 2 ? "已完结" : "连载中",
+    profile: {
+      ...profileDefaults(),
+      intro: [
+        "渡口来了一位陌生人。",
+        "一列驶向深海的夜车。",
+        "她在山中找到失传的画卷。",
+      ][i],
+      tags: [i === 1 ? "奇幻" : "悬疑"],
+    },
+  }));
+  const data = importArchive(exportArchive(lib), "preview").data;
+  data.books[1].notes = "悬疑";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    colorScheme: "light",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  async function shot(name: string) {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-我的作品");
+  await a.waitFor("待开篇 · 0");
+  await a.waitFor("找到 3 部作品");
+  await shot("groups");
+  await a.type("id:findBooks", "悬疑");
+  await a.waitFor("找到 2 部作品");
+  await a.waitFor("连载中 · 1");
+  await shot("search");
+  await a.press("清空搜索");
+  await a.press("待开篇 · 0");
+  await a.waitFor("没有匹配作品");
+  await shot("empty");
+  await a.press("管理分组");
+  await a.waitFor("重命名");
+  await shot("manage");
+  expect(a.requests().length).toBe(0);
+});

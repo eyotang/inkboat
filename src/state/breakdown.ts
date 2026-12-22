@@ -1,13 +1,17 @@
-import { signal, computed, type Signal } from "nsh";
+import {repairStudy} from "./studyRepair";
+import type { StudyRecipe } from "../core/studyRecipes";
+import type { createStudyTasks, StudyBatch } from "./studyTasks";
+import { signal, computed } from "nsh";
 import {
-  chapterJob,
+  indexJob,
+  indexCursor,
+  workbenchChapterJob,
   reportJob,
-  verifyJob,
-  readStudyAnswer,
-  addStudyAnswer,
+  workbenchReportJob,
   type StudyJob,
 } from "../core/breakdown";
 import { studyPlan } from "../core/report";
+import { checkSection, sectionAt, recycleSection } from "../core/sections";
 import { chapterText, paragraphs, reportText } from "../core/analysis";
 import { pacing, comparePacing } from "../core/pacing";
 import { bookLabel } from "../core/identity";
@@ -16,20 +20,19 @@ import { createProjects } from "./projects";
 import { createStudyIndex } from "./studyIndex";
 import { batchLimit, selectionLabel } from "../core/studyWork";
 import type { Session } from "./session";
-import type { Services } from "./ports";
 import type { Desktop } from "../persistence/ports";
 
 type Book = ReturnType<Session["b"]>;
 type Chapter = Book["chapters"][number];
-type Batch = { owner: Book; model: string; jobs: StudyJob[]; estimate: string };
 export function createBreakdown(
   session: Session,
   disk: Desktop,
-  run: Services["runLocal"],
-  model: (task: StudyJob["task"]) => string,
-  busy: Signal<boolean>,
+  tasks: ReturnType<typeof createStudyTasks>,
+  model: (task: StudyJob["task"], index?: boolean) => string,
+  beforePreview: () => void,
 ) {
   const { b, data, edit, repo, ready, failed } = session;
+  const { busy, running } = tasks;
   const projects = createProjects(session, disk, busy);
   const open = signal(false),
     selected = signal<Chapter | null>(null),
@@ -38,20 +41,36 @@ export function createBreakdown(
     "章节卡",
   );
   const message = signal(""),
-    preview = signal<Batch | null>(null),
-    running = signal(false),
+    preview = signal<StudyBatch | null>(null),
     page = signal(0);
+  const reportOpen = signal(false);
+  const pacingOpen = signal(false);
+  function showPacing() {
+    if (!running()) {
+      preview.set(null);
+      message.set("");
+    }
+    page.set(0);
+    pacingOpen.set(true);
+  }
+  function closePacing() {
+    pacingOpen.set(false);
+    preview.set(null);
+  }
+  const processing = () => tasks.current()?.processing() ?? null;
   const highlight = signal(0);
-  let revision = 0;
   const plan = computed(() =>
     studyPlan(open() ? b() : { name: "", chapters: [], runs: [] }, studyHash),
   );
-  const directory = createStudyIndex(session, plan, open, () =>
+  const directory = createStudyIndex(session, plan, open, tasks.live, () =>
     preview.set(null),
   );
   const current = () =>
     b().chapters.find((c) => c === selected()) ?? b().chapters[0];
-  const item = () => plan().items.find((row) => row.chapter === current());
+  const item = () => {
+    const row = plan().items.find((r) => r.chapter === current());
+    return row?.retained ? { ...row, analysis: row.retained } : row;
+  };
   const missing = () => plan().items.filter((r) => !r.analysis);
   const details = () => {
     const row = item();
@@ -73,12 +92,13 @@ export function createBreakdown(
         : "章节卡已齐，可以预览全书报告的生成材料";
   };
   function cancel() {
-    revision++;
+    tasks.cancel();
     preview.set(null);
-    if (running()) message.set("已取消，保留已完成的章节卡");
   }
   function reset() {
-    cancel();
+    reportOpen.set(false);
+    pacingOpen.set(false);
+    preview.set(null);
     directory.reset();
     projects.reset();
     view.set("章节卡");
@@ -90,7 +110,7 @@ export function createBreakdown(
     page.set(0);
   }
   function show() {
-    selected.set(b().chapters[b().index] ?? null);
+    selected.set(tasks.current()?.selected ?? b().chapters[b().index] ?? null);
     open.set(true);
   }
   function change(v: ReturnType<typeof view>) {
@@ -105,8 +125,80 @@ export function createBreakdown(
   }
   function choose(c: Chapter) {
     if (!b().chapters.includes(c)) return;
+    if (pacingOpen()) closePacing();
     selected.set(c);
     change("章节卡");
+  }
+  function removeChapter(chapter: Chapter, expectedRevision: number) {
+    const owner = b();
+    const section = sectionAt(
+      owner,
+      "chapter",
+      owner.chapters.indexOf(chapter),
+    );
+    if (!owner.studySource || !section || expectedRevision !== repo.current()) {
+      message.set("目录已变化，请重新选择");
+      return;
+    }
+    if (
+      !open() ||
+      busy() ||
+      !ready() ||
+      failed() ||
+      session.access.structureLocked()
+    ) {
+      message.set("当前无法修改目录，请检查任务和存档状态");
+      return;
+    }
+    const reason = checkSection(owner, section);
+    if (reason) {
+      message.set(reason);
+      return;
+    }
+    const selectedChapter = current();
+    beforePreview();
+    change("章节卡");
+    directory.reset();
+    edit(() => {
+      recycleSection(owner, section);
+      if (owner.studyProject)
+        owner.studyProject.updated = new Date().toISOString();
+    });
+    selected.set(
+      selectedChapter === chapter
+        ? (owner.chapters[0] ?? null)
+        : selectedChapter,
+    );
+    message.set("章节已移入回收站");
+  }
+  function removeRecipe(recipe: StudyRecipe) {
+    if (
+      !ready() ||
+      failed() ||
+      busy() ||
+      !b().studyProject?.recipes?.includes(recipe) ||
+      recipe.deletedAt !== undefined
+    ) {
+      message.set("当前无法删除配方，请检查项目、任务和存档状态");
+      return;
+    }
+    edit(() => {
+      recipe.deletedAt = Date.now();
+    });
+    message.set("配方已删除");
+  }
+  function continueChapter() {
+    if (busy()) return;
+    const target =
+      directory
+        .rows()
+        .find(
+          (row) =>
+            row.chapter === current() && row.key && (!row.done || row.error),
+        ) ?? directory.next()[0];
+    if (!target) return;
+    choose(target.chapter);
+    prepare("chapter");
   }
   function reference() {
     const a = item()?.analysis?.outline.find((o) => o.id === highlight());
@@ -115,14 +207,46 @@ export function createBreakdown(
       .slice(a.startPara - 1, a.endPara)
       .join("\n");
   }
+  const unindexed = computed(() =>
+    plan().items.filter(
+      (i) => b().chapters[i.number - 1].agentPace?.key !== i.key,
+    ),
+  );
   function prepare(
-    mode: "chapter" | "next" | "book" | "resume" | "selection",
+    mode:
+      | "index"
+      | "chapter"
+      | "next"
+      | "book"
+      | "resume"
+      | "selection"
+      | "workbench",
     section?: string,
   ) {
     if (busy() || !ready() || failed()) return;
+    beforePreview();
     preview.set(null);
     message.set("");
     try {
+      if (mode === "index") {
+        const context = indexCursor(b(), studyHash);
+        const jobs = unindexed().map((i) =>
+          indexJob(b(), i.number, studyHash, context(i.number)),
+        );
+        if (!jobs.length) throw Error("章节卡已齐");
+        const code = model("拆解", true);
+        if (!code) throw Error("请在模型管理中配置 Agent 索引模型");
+        preview.set({
+          owner: b(),
+          model: code,
+          jobs,
+          estimate:
+            "Agent 索引 · 补建 " +
+            jobs.length +
+            " 章 · 每章最多读取 40000 个字符，完成后自动更新节奏图",
+        });
+        return;
+      }
       const rows = (
         mode === "chapter"
           ? directory.rows().filter((r) => r.chapter === current())
@@ -130,19 +254,28 @@ export function createBreakdown(
             ? directory.selected()
             : mode === "resume"
               ? directory.resumable()
-              : directory.rows().filter((r) => r.key && !r.done)
+              : directory.next()
       ).slice(0, batchLimit);
       const jobs =
-        mode === "book"
-          ? [reportJob(plan(), section)]
-          : rows.map((r) => chapterJob(b(), r.chapter, studyHash));
+        mode === "workbench"
+          ? [workbenchReportJob(b().name, plan(), data().promptEdits)]
+          : mode === "book"
+            ? [reportJob(plan(), section, data().promptEdits)]
+            : rows.map((r) =>
+                workbenchChapterJob(
+                  b(),
+                  r.chapter,
+                  studyHash,
+                  data().promptEdits,
+                ),
+              );
       if (!jobs.length) throw Error("没有待生成的章节卡");
       preview.set({
         owner: b(),
         model: model(jobs[0].task),
         jobs,
         estimate:
-          mode === "book"
+          mode === "book" || mode === "workbench"
             ? "仅使用第" + jobs[0].numbers!.join("、") + "章的分析结果"
             : selectionLabel(rows),
       });
@@ -157,83 +290,13 @@ export function createBreakdown(
       message.set("请先填写本机模型名，再预览");
       return;
     }
-    const ticket = revision;
-    const check = () => {
-      if (
-        ticket !== revision ||
-        batch.owner !== b() ||
-        !ready() ||
-        failed() ||
-        model(batch.jobs[0].task) !== batch.model
-      )
-        throw Error("作品、模型或存档状态已变化，请重新预览");
-    };
     preview.set(null);
-    running.set(true);
-    busy.set(true);
-    let done = 0;
-    async function checkpoint() {
-      const saved = await repo.drain();
-      if (saved.primary !== "saved" || saved.copy === "failed")
-        throw Error("存档失败，已暂停，请先重试保存");
-      check();
-    }
-    try {
-      check();
-      for (const job of batch.jobs) verifyJob(b(), job, studyHash);
-      if (batch.jobs[0].source) {
-        edit(() => {
-          for (const { source, key } of batch.jobs)
-            if (source) source.studyWork = { key, state: "pending" };
-        });
-        directory.clear();
-        await checkpoint();
-      }
-      for (const job of batch.jobs) {
-        check();
-        verifyJob(b(), job, studyHash);
-        message.set("正在生成 " + (done + 1) + " / " + batch.jobs.length);
-        let answer: Awaited<ReturnType<typeof run>>, output: string;
-        let received = false;
-        try {
-          answer = await run(batch.model, job.text, job.task);
-          received = true;
-          check();
-          verifyJob(b(), job, studyHash);
-          output = readStudyAnswer(b(), job, answer.output);
-        } catch (error) {
-          check();
-          verifyJob(b(), job, studyHash);
-          const c = job.source;
-          if (c) {
-            edit(() => {
-              c.studyWork = {
-                key: job.key,
-                state: received ? "invalid" : "unavailable",
-              };
-            });
-            await checkpoint();
-          }
-          throw error;
-        }
-        edit(() => addStudyAnswer(batch.owner, job, answer, output));
-        done++;
-        await checkpoint();
-      }
-      message.set("已保存 " + done + " 份拆解结果");
-    } catch (e) {
-      if (ticket === revision)
-        message.set(
-          "已完成 " +
-            done +
-            " / " +
-            batch.jobs.length +
-            " · " +
-            (e instanceof Error ? e.message : "生成失败，请重新预览"),
-        );
-    } finally {
-      busy.set(false);
-      running.set(false);
+    if (batch.jobs[0].source && !batch.jobs[0].index) directory.clear();
+    const result = await tasks.start(batch, current());
+    if (result && b() === batch.owner && !running()) {
+      message.set(batch.jobs[0].index && tasks.paused() ? "" : result.message);
+      if (result.completedReport && open() && !pacingOpen())
+        reportOpen.set(true);
     }
   }
   const label = (book: Book) => bookLabel(data(), book);
@@ -249,6 +312,25 @@ export function createBreakdown(
   });
   return {
     open,
+    reportOpen,
+    pacingOpen,
+    showPacing,
+    closePacing,
+    processing,
+    continueChapter,
+    repair: (abort:AbortController,progress:(text:string,committing?:boolean)=>void)=>{
+      const prior=current();
+      return repairStudy(session,disk,tasks,abort,progress,()=>{
+        beforePreview();
+        preview.set(null);
+        directory.reset();
+        selected.set(b().chapters.includes(prior)?prior:b().chapters[b().index]);
+        highlight.set(0);
+        page.set(0);
+      });
+    },
+    removeChapter,
+    removeRecipe,
     show,
     reset,
     view,
@@ -262,12 +344,33 @@ export function createBreakdown(
     details,
     fullText,
     highlight,
+    indexSummary:tasks.indexSummary,
+    pausedIndex:tasks.paused,
+    controlIndex:(cancel:boolean)=>{
+      if(busy()||preview())return;
+      message.set("");
+      void tasks.handlePause(cancel);
+    },
+    indexing: () => !!tasks.current()?.indexing,
+    unindexed,
     prepare,
     preview,
     running,
     cancel,
     confirm,
-    message,
+    message: () => tasks.current()?.message() ?? (message() || tasks.notices().get(b()) || ""),
+    notify: message.set,
+    interrupt: tasks.interrupt,
+    resumeOnLoad: (models: Promise<unknown>) =>
+      tasks.resumeOnLoad(models, (owner) => preview()?.owner === owner),
+    resumeAfterCancelledClose: tasks.resumeAfterCancelledClose,
+    drainQueue: tasks.drainQueue,
+    notices: tasks.notices,
+    active: tasks.active,
+    windows: tasks.windows,
+    otherWindow: () => tasks.windows.elsewhere(b()),
+    isRunning: (owner: Book) =>
+      !!tasks.find(owner) || tasks.windows.elsewhere(owner),
     projects,
     directory,
     label,

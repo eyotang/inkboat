@@ -1,0 +1,36 @@
+import { test, open } from "nsh/test";
+import { initial } from "./src/core/library";
+test("附件分章 · 合成书库", async () => {
+  const data = initial(),
+    b = data.books[0];
+  data.preferences.theme = "light";
+  b.name = "漫长的潮汐";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1216,
+    height: 780,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.waitFor("添加参考书附件");
+  await a.wait(250);
+  await a.screenshot("./composer.png");
+  await a.press("添加参考书附件");
+  await a.waitFor("登记至本会话");
+  await a.wait(300);
+  await a.screenshot("./preview.png");
+  await a.press("登记至本会话");
+  await a.waitFor("会话附件 · 1");
+  await a.wait(300);
+  await a.screenshot("./registered.png");
+  await a.press("会话附件 · 1");
+  await a.press("核对目录");
+  await a.wait(300);
+  await a.screenshot("./directory.png");
+  await a.press("数字序号");
+  await a.waitFor("确认重新识别目录");
+  await a.wait(260);
+  await a.screenshot("./reparse.png");
+});

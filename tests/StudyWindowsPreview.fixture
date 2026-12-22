@@ -1,0 +1,41 @@
+import { open, test, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyPlan } from "./src/core/report";
+import { studyHash } from "./src/exchange/breakdown";
+test("其他窗口运行中和完成后自动刷新", async () => {
+  const data = initial(),
+    b = data.books[0];
+  delete data.starterId;
+  b.name = "白露渡";
+  b.studySource = true;
+  b.chapters = [
+    {
+      ...chapter(1),
+      title: "来信",
+      body: "船娘收起竹篙。\n一封信落在船头。",
+    },
+    { ...chapter(2), title: "回港", body: "未拆解原文" },
+  ];
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("id:rail-竞品拆书");
+  await a.press("选择文件");
+  await a.wait(2500);
+  await a.press("进入拆解工作台");
+  await a.waitFor("此项目正在其他窗口拆解，进度会自动更新");
+  expect(a.enabled("id:studyBatch")).toBe(false);
+  await a.wait(350);
+  await a.screenshot("./active.png");
+  await a.wait(4000);
+  await a.waitFor("一封旧信把船娘引向渡口。");
+  expect(a.enabled("id:studyBatch")).toBe(true);
+  expect(a.requests().length).toBe(0);
+  await a.screenshot("./received.png");
+});

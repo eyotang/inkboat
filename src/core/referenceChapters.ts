@@ -1,3 +1,4 @@
+import {detectHeading} from "./referenceText.ts";
 // Match on a display copy. Offsets always refer to the unmodified source.
 function heading(raw: string, markdown: boolean) {
   let title = raw.trim();
@@ -5,18 +6,8 @@ function heading(raw: string, markdown: boolean) {
     title = title.replace(/^>\s*/, "").replace(/^#{1,6}\s+/, "")
       .replace(/^(\*\*|__|`)(.+)\1$/, "$2").trim();
   }
-  if (!title || title.length > 50) return;
-  title = title.replace(/^(?:正文卷?|VIP\s*章节)\s*/i, "");
-  const numbered = /^(?:第\s*[零〇一二三四五六七八九十百千万两\d０-９]+\s*[章节回话]|chapter\s+(?:\d+|[ivxlcdm]+)\b)(.*)$/i.exec(title);
-  const special = title.length <= 30 && /^(?:序章|序言|序幕|楔子|引子|引言|前言|尾声|后记|终章|大结局|番外|外传|完本感言)(.*)$/.exec(title);
-  const volume = title.length <= 40 && /^(?:第\s*[零〇一二三四五六七八九十百千万两\d０-９]+\s*[卷部篇]|卷\s*[零〇一二三四五六七八九十百千万两\d０-９]+)(.*)$/.exec(title);
-  const match = numbered || special || volume;
-  if (!match) return;
-  const rest = match[1];
-  const separated = !rest || /^[\s:：、.．—·（(【\[-]/.test(rest);
-  if (rest.includes("。") || (!separated && /[！？!?…，,；;]/.test(rest))) return;
-  if (!numbered && !separated && !/^[\d０-９一二三四五六七八九十]/.test(rest)) return;
-  return { title, volume: !!volume };
+  const match=detectHeading(title);
+  if(match)return {title:match.title,volume:match.kind==="volume"};
 }
 
 function count(text: string) {

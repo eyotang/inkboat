@@ -1,10 +1,15 @@
-import { View, Text } from "nsh";
+import { groupSize, indexRounds } from "../core/indexRounds";
+import { IndexPacing } from "./IndexPacing";
+import { View, Text, Scroll, signal, cleanup, type JSX } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { tasks } from "../core/writing";
 import { reportText } from "../core/analysis";
-import { StudyIndex } from "./StudyIndex";
+import { StudyIndex, StudyControls } from "./StudyIndex";
 import { batchLimit, studyPosition } from "../core/studyWork";
+import { destination, isRemote } from "../core/providers";
+import { StudyPacing } from "./StudyPacing";
+import { StudyColumns } from "./StudyColumns";
 
 type Props = { app: ApplicationState };
 function ChapterCards(props: Props) {
@@ -102,12 +107,79 @@ function ChapterCards(props: Props) {
     </View>
   );
 }
-function Compare(props: Props) {
+export function Compare(props: Props & { workbench?: boolean }) {
+  const m = props.app.studio.breakdown;
+  const manual = signal(false);
+  const empty = () => props.workbench && !indexed() && !m.ownStats().count;
+  const indexed = () => m.ownStats().index.summary.indexedChapters > 0;
+  return (
+    <View class="gap-2">
+      <View class="flex-row flex-wrap gap-4 items-center py-3 px-3.5 rounded-lg border border-[#998e7840]">
+        <View class="flex-1 min-w-[190px] gap-1">
+          <Text class="font-bold dark:text-white">
+            已生成章节卡 {m.ownStats().index.summary.indexedChapters} /{" "}
+            {m.plan().items.length} 章
+          </Text>
+          <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">
+            Agent
+            索引按非空章节提取事件、钩子、爽点、新信息和线索。可在后台生成，独立于工作台拆解进度。
+          </Text>
+        </View>
+        <Action
+          tone="primary"
+          label={
+            m.unindexed().length
+              ? "生成缺少的 " + m.unindexed().length + " 章"
+              : "章节卡已齐"
+          }
+          disabled={!m.unindexed().length || m.running() || !!m.preview()}
+          run={() => m.prepare("index")}
+        />
+      </View>
+      {m.pausedIndex() && !m.running() && !m.preview() ? (
+        <View class="flex-row flex-wrap items-center gap-2">
+          <Text class="text-xs dark:text-white">
+            排队满一分钟后自动重试，重开时也会续建。
+          </Text>
+          <Action compact label="继续索引" run={() => m.controlIndex(false)} />
+          <Action compact label="取消续建" run={() => m.controlIndex(true)} />
+        </View>
+      ) : null}
+      {indexed() || empty() ? (
+        <View class="flex-row flex-wrap gap-2">
+          <Action
+            compact
+            selected={!manual()}
+            label="章节卡节奏"
+            run={() => manual.set(false)}
+          />
+          <Action
+            compact
+            selected={manual()}
+            label="手评与拆解评分"
+            run={() => manual.set(true)}
+          />
+        </View>
+      ) : null}
+      {indexed() && !manual() ? (
+        <IndexPacing app={props.app} />
+      ) : empty() && !manual() ? (
+        <Text class="text-sm text-[#655e52] dark:text-[#d8d6ca]">
+          还没有章节卡。生成后可查看逐章爽点曲线、章末钩子与爽点类型分布、开篇三章，也可以和自己的作品对比节奏。
+        </Text>
+      ) : (
+        <ManualCompare app={props.app} workbench={props.workbench} />
+      )}
+    </View>
+  );
+}
+function ManualCompare(props: Props & { workbench?: boolean }) {
   const m = props.app.studio.breakdown;
   const other = () =>
     props.app.session.data().books.filter((b) => b !== props.app.session.b());
   return (
     <View class="gap-2">
+      {props.workbench ? <StudyPacing app={props.app} /> : null}
       <Text class="dark:text-[#faf7ef]">
         本书 · 已评 {m.ownStats().count} 章 · 均分 {m.ownStats().average} ·
         伏笔平均回收间隔 {m.ownStats().interval} 章
@@ -163,7 +235,7 @@ function Compare(props: Props) {
     </View>
   );
 }
-function Projects(props: Props) {
+function Projects(props: Props & { workbench?: boolean }) {
   const p = props.app.studio.breakdown.projects;
   return (
     <View class="gap-2">
@@ -186,7 +258,11 @@ function Projects(props: Props) {
             b.chapters.length +
             " 章"
           }
-          run={() => p.add(b)}
+          run={() => {
+            p.add(b);
+            if (props.workbench && props.app.session.b() === b)
+              props.app.studio.openStudy(b);
+          }}
         />
       ))}
       {p.confirming() ? (
@@ -204,38 +280,80 @@ function Projects(props: Props) {
     </View>
   );
 }
-export function Breakdown(p: Props) {
+export function Breakdown(
+  p: Props & { workbench?: boolean; children?: JSX.Element },
+) {
   const m = p.app.studio.breakdown;
+  const taskHeight = signal(0);
+  if (!p.workbench) cleanup(m.windows.watch());
   return (
     <View class="gap-2">
-      <Action
-        label={m.open() ? "收起结构化拆书" : "结构化拆书"}
-        run={() => (m.open() ? m.reset() : m.show())}
-      />
+      {!p.workbench ? (
+        <Action
+          label={m.open() ? "收起结构化拆书" : "结构化拆书"}
+          run={() => (m.open() ? m.reset() : m.show())}
+        />
+      ) : null}
       {m.open() ? (
         <View class="gap-2">
-          {m.running() ? (
-            <View class="gap-1">
-              <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
-              <Action label="停止后续生成并丢弃本次返回" run={m.cancel} />
+          {m.running() && !m.pacingOpen() ? (
+            <View
+              class="flex-row flex-wrap items-center gap-2"
+              onLayout={(event) => taskHeight.set(event.bounds.size.height)}
+            >
+              <Text class="text-sm dark:text-[#faf7ef]">
+                {m.otherWindow()
+                  ? "此项目正在其他窗口拆解，进度会自动更新"
+                  : m.message()}
+              </Text>
+              {!m.otherWindow() ? (
+                <Action
+                  compact
+                  label="停止后续生成并丢弃本次返回"
+                  run={m.cancel}
+                />
+              ) : null}
             </View>
           ) : null}
-          <View class="flex-row flex-wrap gap-2">
+          <View class="flex-row flex-wrap gap-2 items-center">
             {(["章节卡", "全书报告", "节奏对比", "项目交换"] as const).map(
               (v) => (
                 <Action
                   label={(m.view() === v ? "● " : "") + v}
-                  run={() => m.change(v)}
+                  compact={p.workbench}
+                  selected={m.view() === v}
+                  run={() =>
+                    p.workbench && v === "节奏对比"
+                      ? m.showPacing()
+                      : m.change(v)
+                  }
                 />
               ),
             )}
+            {p.workbench && m.view() === "章节卡" ? (
+              <StudyControls app={p.app} compact />
+            ) : null}
+            {p.children}
           </View>
+          {!m.running() && !m.pacingOpen() && m.message() ? (
+            <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
+          ) : null}
+          {m.preview() && !m.pacingOpen() ? <ReviewBatch app={p.app} /> : null}
           {m.view() === "章节卡" ? (
-            <ChapterCards app={p.app} />
+            p.workbench ? (
+              <StudyColumns
+                app={p.app}
+                taskHeight={
+                  m.running() && !m.pacingOpen() ? taskHeight() + 8 : 0
+                }
+              />
+            ) : (
+              <ChapterCards app={p.app} />
+            )
           ) : m.view() === "节奏对比" ? (
-            <Compare app={p.app} />
+            <Compare app={p.app} workbench={p.workbench} />
           ) : m.view() === "项目交换" ? (
-            <Projects app={p.app} />
+            <Projects app={p.app} workbench={p.workbench} />
           ) : (
             <View class="gap-2">
               {m
@@ -286,34 +404,128 @@ export function Breakdown(p: Props) {
               </Text>
             </View>
           )}
-          {!m.running() ? (
-            <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
-          ) : null}
-          {m.preview() ? (
-            <View class="gap-2 p-3 rounded bg-[#f2efe6] dark:bg-[#20393a]">
-              {m.preview()!.estimate ? (
-                <Text class="font-bold dark:text-white">
-                  {m.preview()!.estimate}
-                </Text>
-              ) : null}
-              <Text class="dark:text-[#faf7ef]">
-                确认后向本机 127.0.0.1:11434 发送 {m.preview()!.jobs.length}{" "}
-                次请求 · {m.preview()!.model || "请先填写本机模型名"}
-                。每次发送下列材料和任务指令。
-              </Text>
-              {m.preview()!.jobs.map((j) => (
-                <Text class="text-sm dark:text-[#faf7ef]">
-                  {tasks[j.task] + "\n" + j.text}
-                </Text>
-              ))}
-              <View class="flex-row flex-wrap gap-2">
-                <Action label="确认结构化生成" run={m.confirm} />
-                <Action label="取消结构化生成" run={m.cancel} />
-              </View>
-            </View>
-          ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function ReviewBatch(p: Props) {
+  const cursor = signal(0);
+  const m = p.app.studio.breakdown;
+  const indexPreview = () => m.preview()?.jobs[0]?.index;
+  const visibleJobs = () =>
+    indexPreview()
+      ? m.preview()?.jobs.slice(cursor(), cursor() + 1)
+      : m.preview()?.jobs;
+  let timer: number | undefined;
+  cleanup(() => clearTimeout(timer));
+  return (
+    <View
+      class="gap-2 p-3 rounded-xl bg-[#f2efe6] dark:bg-[#282722]"
+      ref={(ref) => {
+        timer = setTimeout(
+          () => ref.reveal({ vertical: "nearest", animated: false }),
+          16,
+        );
+      }}
+    >
+      {m.preview()?.jobs[0].messages && !m.preview()?.jobs[0].source ? (
+        <Text class="font-bold dark:text-white">
+          将基于全部已拆解章节生成全书报告（大纲反推/人物弧线/伏笔账本/爽点曲线/编辑手记）。
+        </Text>
+      ) : null}
+      {m.preview()?.estimate ? (
+        <Text class="font-bold dark:text-white">{m.preview()?.estimate}</Text>
+      ) : null}
+      <Text class="dark:text-[#faf7ef]">
+        确认后向{destination(m.preview()?.model)} 发送{" "}
+        {indexPreview()
+          ? (isRemote(m.preview()?.model) ? "最多 " : "不中断时最多 ") +
+            (m.preview()?.jobs.length ?? 0) *
+              2 *
+              (isRemote(m.preview()?.model) ? 1 : indexRounds)
+          : m.preview()?.jobs.length}{" "}
+        次请求 · {m.preview()?.model || "请先填写模型名"}
+        。每次发送下列材料和任务指令。
+      </Text>
+      {indexPreview() && !isRemote(m.preview()?.model) ? (
+        <Text class="text-xs dark:text-white">
+          本机每批最多 {groupSize} 章，每章最多尝试 {indexRounds}{" "}
+          轮。整批服务故障或连续两批格式错误会暂停。退出中断不计失败，排队满一分钟后会自动检查，原稿和模型未变时重开会续建。点击停止可取消续建。
+        </Text>
+      ) : null}
+      {indexPreview() ? (
+        <Text class="text-sm dark:text-white">
+          每轮请求一次，格式错误时附校验提示再试一次。后续章节会沿用前章摘要、人物名与未回收线索。云端请求逐次核对。
+        </Text>
+      ) : null}
+      {indexPreview() ? (
+        <View class="flex-row items-center gap-2">
+          <Action
+            compact
+            label="上一份材料"
+            disabled={cursor() === 0}
+            run={() => cursor.set(cursor() - 1)}
+          />
+          <Text class="dark:text-white">
+            第 {visibleJobs()?.[0]?.number} 章
+            {visibleJobs()?.[0]?.index?.truncated
+              ? " · 已截取前 40000 个字符"
+              : ""}
+          </Text>
+          <Action
+            compact
+            label="下一份材料"
+            disabled={cursor() + 1 >= (m.preview()?.jobs.length ?? 0)}
+            run={() => cursor.set(cursor() + 1)}
+          />
+        </View>
+      ) : null}
+      {visibleJobs()?.map((j) =>
+        j.paragraphLimit ? (
+          <Text class="text-sm font-bold text-[#8f432e] dark:text-[#feb897]">
+            第{j.number}章共{j.paragraphLimit.total}段，本次仅发送前
+            {j.paragraphLimit.sent}段
+          </Text>
+        ) : null,
+      )}
+      <Scroll class="h-40">
+        <View class="gap-2">
+          {visibleJobs()?.map((j) => (
+            <Text class="text-sm dark:text-[#faf7ef]">
+              {j.index
+                ? j.text + "\n" + j.messages?.system
+                : (j.messages
+                    ? j.source
+                      ? "拆书·单章拆解"
+                      : "拆书·全书报告"
+                    : tasks[j.task]) +
+                  (j.temperature === undefined
+                    ? ""
+                    : " · 温度 " + j.temperature) +
+                  "\n" +
+                  j.text}
+            </Text>
+          ))}
+        </View>
+      </Scroll>
+      <View class="flex-row flex-wrap gap-2">
+        <Action
+          label={
+            isRemote(m.preview()?.model)
+              ? "核对云端请求"
+              : indexPreview()
+                ? "确认生成章节索引"
+                : m.preview()?.jobs[0].messages && !m.preview()?.jobs[0].source
+                  ? "开始生成"
+                  : "确认结构化生成"
+          }
+          tone="primary"
+          run={m.confirm}
+        />
+        <Action label="取消结构化生成" run={m.cancel} />
+      </View>
     </View>
   );
 }

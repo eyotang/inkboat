@@ -1,3 +1,5 @@
+import type { createChapterSnapshots } from "./chapterSnapshots";
+import { rotationSlot } from "../persistence/backupDisk";
 import { signal } from "nsh";
 import type { Desktop } from "../persistence/ports";
 import { loadIncrement, saveIncrement } from "../persistence/incremental";
@@ -8,6 +10,7 @@ export function createIncremental(
   { ready, data }: Session,
   nav: Navigation,
   path: () => string,
+  snapshots: ReturnType<typeof createChapterSnapshots>,
 ) {
   const message = signal(""),
     busy = signal(false),
@@ -17,14 +20,14 @@ export function createIncremental(
     busy.set(true);
     message.set("正在校验增量块");
     try {
+      snapshots.prepare();
       const folder = path(),
         raw = JSON.stringify(data()),
         copies = data().preferences.copies;
       const key = "increment.cursor." + data().preferences.archiveDir;
       await disk.ensureDirectory(folder);
-      const cursor = Number((await disk.storage.getItem(key)) ?? 0);
-      const slot =
-        Number.isSafeInteger(cursor) && cursor >= 0 ? cursor % copies : 0;
+      const report = await snapshots.write(raw);
+      const slot = await rotationSlot(disk,folder,key,copies,true);
       const result = await saveIncrement(disk, folder, slot, raw);
       await disk.storage.setItem(key, String(slot + 1));
       if (folder !== path()) {
@@ -39,7 +42,7 @@ export function createIncremental(
           result.writes +
           " / " +
           result.total +
-          " 个不同章节",
+          " 个不同章节" + snapshots.label(report),
       );
     } catch {
       message.set("增量备份失败，请检查目录、空间及已有数据块");

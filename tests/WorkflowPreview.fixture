@@ -1,0 +1,142 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter, count } from "./src/core/library";
+import { createTask } from "./src/core/workflowTask";
+const chapterBody =
+  "潮水退得比往常更早。\n\n　　船上的灯还亮着，码头上却找不到一个人。沈青将缆绳在木桩上绕了两圈，刚要打结，有人从身后叫了他的名字。\n\n　　他回头一看，雾里升起一抹暗红。\n\n　　离港三年的渡船靠了岸。船头立着一盏早已熄灭的马灯，灯罩被海水磨成了乳白色。";
+async function show(width: number, height: number, review = false) {
+  const data = initial(),
+    b = data.books[0];
+  data.preferences.theme = "light";
+  b.name = "落潮以后";
+  b.profile = {
+    platform: "起点中文网",
+    audience: "male",
+    tags: ["悬疑", "冒险"],
+    perspective: "第三人称",
+    category: "悬疑灵异",
+    intro: "退潮的夜里，失踪三年的渡船出现了。",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  b.workflowModel = "fiction";
+  b.prosePlan = {
+    perspective: "第三人称",
+    settings: "守灯人住在旧港的石屋里。",
+    targetWords: "9000",
+    chapterTargetWords: "1800",
+    writingStyle: "用短句交代动作，通过港口的声音与光线表现气氛。",
+    narrativeStyle: "倒叙悬念",
+    coreSetting: "退潮后，旧渡船会沿着三年前的航线短暂出现。",
+    storyLine: "沈青寻找失踪的兄长，追查旧港沉船事故。",
+    writingRules:
+      "采用第三人称，限定沈青视角。\n以潮汐变化推进时间，避免直接说明日期。",
+    volumes: [{ title: "第一卷", summary: "旧港风云", chapterCount: 5 }],
+  };
+  b.chapters = ["回潮", "灯塔", "迷雾", "船影", "渡口"].map((name, i) => ({
+    ...chapter(i + 1),
+    title: "第" + (i + 1) + "章 " + name,
+    workflowId: "ch" + i,
+    body: i === 0 ? "他在灯塔里见到了旧友。" : i === 1 ? chapterBody : "",
+    prosePlan: { summary: name, detail: "寻访旧港", expanded: true },
+  }));
+  b.index = 1;
+  b.chapters[1].workflowIncomplete = true;
+  const updatedAt = new Date();
+  updatedAt.setHours(20, 15, 30);
+  b.workflow = {
+    ...createTask("fiction", 4),
+    status: review ? "review_required" : "paused",
+    stage: review ? "请确认第2章" : "已暂停",
+    updatedAt: updatedAt.getTime(),
+    chapterNo: 2,
+    totalChapters: 5,
+    finishedChapters: 1,
+    generatedWords: count(chapterBody),
+    totalGeneratedWords: count(chapterBody) + count(b.chapters[0].body),
+    progress: 20,
+    currentChapterId: "ch1",
+    currentChapterTitle: "第2章 灯塔",
+    logs: [
+      { time: "20:15:08", text: "第1章《回潮》完成" },
+      { time: "20:15:20", text: "开始写第2章《灯塔》" },
+      { time: "20:15:30", text: review ? "请确认第2章" : "已暂停" },
+    ],
+    ...(review
+      ? {
+          review: {
+            summary: "本章需要核对 1 处细节。",
+            issues: ["提示 · 时间线 · 渡船靠岸时间与前章冲突。\n第 4 段"],
+          },
+        }
+      : {}),
+  };
+  const raw = JSON.stringify(data);
+  const profiles = [
+    {
+      code: "fiction",
+      name: "本地写作模型",
+      enabled: true,
+      parameters: {},
+      wait: 120,
+    },
+  ];
+  const a = await open("./App.tsx", {
+    width,
+    height,
+    platform: "macos",
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "model.local.profiles.v1": JSON.stringify(profiles),
+    },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  if (width < 850) await a.setViewport(width, height);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  await a.press("自动生文");
+  await a.waitFor(review ? "本章需要确认" : "继续生成");
+  await a.wait(500);
+  expect(a.layout("id:workflowPanel")!.width).toBe(384);
+  expect(a.layout("id:workflowRail")!.width).toBe(48);
+  expect(a.layout("id:workflowRail")!.clipped).toBe(false);
+  expect(a.value("id:draft")).toBe(chapterBody);
+  expect(a.requests().length).toBe(0);
+  return a;
+}
+test("宽窗暂停与规则", async () => {
+  const a = await show(1216, 780);
+  await a.screenshot("./workflow-wide.png");
+  await a.press("id:workflow-规则");
+  await a.waitFor("写作规则");
+  await a.wait(500);
+  await a.screenshot("./workflow-rules.png");
+  await a.press("id:workflow-作品");
+  await a.waitFor("故事骨架");
+  await a.wait(400);
+  await a.screenshot("./workflow-work.png");
+  await a.press("id:workflow-大纲");
+  await a.waitFor("旧港风云");
+  await a.wait(400);
+  expect(a.layout("id:workflowPanel")!.width).toBe(400);
+  await a.screenshot("./workflow-outline.png");
+  expect(a.requests().length).toBe(0);
+});
+test("宽窗待确认", async () => {
+  const a = await show(1216, 780, true);
+  await a.screenshot("./workflow-review.png");
+  await a.press("AI 修改此段");
+  await a.waitFor("生成段落候选");
+  await a.wait(250);
+  await a.waitFor("第 4 / 4 段");
+  await a.screenshot("./workflow-polish.png");
+  expect(a.requests().length).toBe(0);
+});
+test("窄窗待确认", async () => {
+  const a = await show(544, 732, true);
+  await a.waitFor("id:workflowDrawer");
+  expect(a.layout("id:workflowDrawer")!.width).toBe(544);
+  expect(a.layout("id:workflowDrawer")!.height).toBe(732);
+  await a.screenshot("./workflow-narrow.png");
+});

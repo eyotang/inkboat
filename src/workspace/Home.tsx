@@ -1,86 +1,181 @@
-import { View, Text, windowSize, computed } from "nsh";
+import { ratioLabel, statLabel, type Stat } from "../core/calendar";
+import { View, Text, computed, signal } from "nsh";
 import { Button } from "nsh/base";
-import { Glyph } from "./Glyph";
-import { launch } from "../overlays/launch";
-import { HomeNote } from "../overlays/HomeNote";
+import { Glyph } from "../ui/Glyph";
+import { launch } from "../state/commands";
+import { QuickNote } from "../overlays/QuickNote";
 import { shortcuts } from "../core/palette";
+import { grouped, homeProgress, homeShare } from "../core/home";
+import { recentBooks } from "../core/catalog";
+import { feedback } from "../ui/Action";
+import brush from "../../assets/desk/MaShanZheng.ttf";
+import { contentWidth, columns, short, rail } from "./HomeRail";
+import { colors } from "./Skin";
 import type { ApplicationState } from "../state/application";
 
 type Props = { app: ApplicationState };
+export const card = "rounded-2xl border border-[#ddd9d1] dark:border-[#6a645a]";
 export function QuickTools(p: Props) {
-  const visible = () => shortcuts.filter(p.app.appearance.homeShown);
+  const visible = () =>
+    shortcuts.filter(
+      (name) =>
+        name === "工作流建书" ||
+        name === "竞品拆书" ||
+        p.app.appearance.homeShown(name),
+    );
   const tiles = {
-    工作流建书: ["write", "大纲与设定", "#f6e9df", "#ab4b31"],
-    竞品拆书: ["study", "章节与节奏", "#e2eee9", "#2a675e"],
-    封面制作: ["image", "设计作品封面", "#e5ebf3", "#405e87"],
-    灵感速记: ["note", "随手记灵感", "#f6efd9", "#896317"],
+    工作流建书: ["wand", "大纲/人设/开篇", "#938f8530"],
+    竞品拆书: ["scissors", "分析节奏与卖点", "#ba86302b"],
+    封面制作: ["image", "AI 快速出图", "#ba86302b"],
+    灵感速记: ["bulb", "随手记录灵感", "#55774d2a"],
   } as const;
-  const short = () => windowSize().height < 570;
-  return visible().length ? (
+  const width = () => contentWidth(p.app) - (columns(p.app) ? 344 : 0) - 40;
+  const count = () =>
+    Math.min(visible().length, Math.max(1, Math.floor((width() + 14) / 194)));
+  const theme = () => colors(p.app);
+  return (
     <View
-      class="rounded-xl bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] gap-3"
-      style={{ padding: short() ? 12 : 18 }}
+      testID="homeTools"
+      class={visible().length ? card + " gap-[14px]" : "hidden"}
+      style={{
+        padding: short() ? 12 : 18,
+        backgroundColor: theme().surface + "e0",
+        boxShadow: "0px 4px 10px #241f1b14",
+      }}
     >
-      <View class="flex-row gap-2 items-center">
-        <Glyph name="tools" />
-        <Text class="text-base font-bold text-[#312e26] dark:text-[#faf7ef]">
+      <View
+        class="flex-row gap-2 items-center"
+        style={{ height: short() ? undefined : 23 }}
+      >
+        <Glyph name="tools" color={theme().ink} />
+        <Text
+          class="text-base font-bold"
+          style={{ fontFamily: "Songti SC", color: theme().ink }}
+        >
           常用工具
         </Text>
       </View>
-      <View class="flex-row gap-2">
+      <View
+        class={short() ? "flex-row gap-1" : "flex-row flex-wrap gap-[14px]"}
+      >
         {visible().map((label) => (
           <Button
-            class="flex-1 items-center rounded-lg gap-2 py-2 hover:bg-[#f4f1e9] dark:hover:bg-[#284341] active:opacity-70"
-            onPress={() => launch(p.app, label, true)}
+            class={
+              (short() ? "flex-1 gap-1 py-2" : "flex-row gap-3 px-4 h-[76px]") +
+              " items-center rounded-xl border border-[#98897155] hover:bg-[#97867316]" +
+              feedback
+            }
+            style={
+              short()
+                ? {}
+                : { width: Math.floor((width() + 14) / count()) - 14 }
+            }
+            testID={"quick-" + label}
+            onPress={() =>
+              launch(p.app, label === "灵感速记" ? "灵感素材" : label, true)
+            }
           >
             <View
               class="items-center justify-center rounded-xl"
               style={{
                 backgroundColor: tiles[label][2],
-                width: short() ? 33 : 44,
-                height: short() ? 33 : 44,
+                width: short() ? 30 : 42,
+                height: short() ? 30 : 42,
               }}
             >
               <Glyph
                 name={tiles[label][0]}
-                size={short() ? 19 : 24}
-                color={tiles[label][3]}
+                size={label === "工作流建书" ? 18 : 16}
+                color={theme().ink}
               />
             </View>
-            <Text class="text-sm font-bold text-[#36342f] dark:text-[#f5f1e8]">
-              {label}
-            </Text>
-            {!short() && windowSize().width >= 630 ? (
-              <Text class="text-xs text-[#716b61] dark:text-[#c5d8d1]">
-                {tiles[label][1]}
+            <View class={short() ? "gap-1" : ""}>
+              <Text
+                class="text-sm font-bold"
+                style={{
+                  fontSize: short() ? 14 : 16,
+                  fontFamily: "Songti SC",
+                  color: theme().ink,
+                }}
+              >
+                {label === "工作流建书" && rail(p.app) ? "AI 一键建书" : label}
               </Text>
-            ) : null}
+              {!short() ? (
+                <Text
+                  class="text-xs"
+                  style={{ fontFamily: "Songti SC", color: theme().secondary }}
+                >
+                  {tiles[label][1]}
+                </Text>
+              ) : null}
+            </View>
           </Button>
         ))}
       </View>
     </View>
-  ) : null;
+  );
 }
-function Goal(p: { name: string; value: number; goal: number; ai?: boolean }) {
-  const percent = () =>
-    Math.min(100, Math.max(0, Math.round((100 * p.value) / p.goal)));
+function Goal(p: Props & { value: Stat; goal: number; share?: string }) {
+  const progress = () => homeProgress(p.value, p.goal);
+  const percent = () => progress().percent;
+  const ai = () => p.share !== undefined;
+  const theme = () => colors(p.app);
   return (
-    <View class="gap-2">
-      <View class="flex-row gap-2 items-center">
-        <Text class="text-sm text-[#454137] dark:text-[#d8d6ca]">{p.name}</Text>
-        <Text class="flex-1 text-sm text-[#302d26] dark:text-white">
-          {p.value} / {p.goal} 字
+    <View class="gap-1.5">
+      <View class="flex-row gap-1.5 items-center h-[19px]">
+        <Glyph
+          name={ai() ? "bot" : "shield"}
+          size={ai() ? 16 : 13}
+          color={theme().secondary}
+        />
+        <Text
+          class="text-[13px] font-bold flex-1"
+          style={{ fontFamily: "Songti SC", color: theme().ink }}
+        >
+          {ai() ? "AI码字进度" : "古法码字进度"}
         </Text>
-        <Text class="text-xs text-[#655e52] dark:text-[#c8d6d3]">
-          {percent()}%
+        <Text
+          class="text-xs"
+          style={{ fontFamily: "Songti SC", color: theme().secondary }}
+        >
+          {ai() ? "AI 产出" : "本地作品"}
         </Text>
       </View>
-      <View class="h-1.5 rounded bg-[#e5e2d9] dark:bg-[#38504f]">
+      <View class="flex-row items-end gap-2.5 h-8">
+        <Text
+          class="font-bold"
+          style={{
+            fontFamily: "Songti SC",
+            fontSize: 30,
+            lineHeight: 32,
+            color: theme().ink,
+          }}
+        >
+          {grouped(p.value)}
+        </Text>
+        <Text
+          class="text-sm"
+          style={{ fontFamily: "Songti SC", color: theme().secondary }}
+        >
+          / {grouped(progress().goal)} 字
+        </Text>
+      </View>
+      <Text
+        style={{ fontFamily: "Songti SC", lineHeight: 16 }}
+        class={
+          ai()
+            ? "text-xs text-[#7a3028] dark:text-[#ffc0a6]"
+            : "text-xs text-[#4c6a52] dark:text-[#b6d7aa]"
+        }
+      >
+        {ai()
+          ? "AI辅助生成占比 " + p.share
+          : "已完成古法码字目标 " + (p.value === null ? "—" : percent() + "%")}
+      </Text>
+      <View class="h-1.5 rounded bg-[#241f1b20]">
         <View
           class={
-            p.ai
-              ? "h-1.5 rounded bg-[#b65437] dark:bg-[#fea889]"
-              : "h-1.5 rounded bg-[#35665b] dark:bg-[#90cbbd]"
+            ai() ? "h-1.5 rounded bg-[#b65437]" : "h-1.5 rounded bg-[#528264]"
           }
           style={{ width: (percent() + "%") as `${number}%` }}
         />
@@ -88,55 +183,174 @@ function Goal(p: { name: string; value: number; goal: number; ai?: boolean }) {
     </View>
   );
 }
+export function createFirstBook(app: ApplicationState) {
+  launch(app, "我的作品", true);
+  app.catalog.startBook();
+}
+
 export function HomePanel(p: Props) {
-  const summary = computed(p.app.backups.overview),
-    prefs = p.app.desk.prefs;
-  const share = () =>
-    summary().today
-      ? Math.round((summary().todayAI * 100) / summary().today)
-      : 0;
-  const unknown = () =>
-    summary().todayGross -
-    summary().todayAI -
-    summary().todayKeys -
-    summary().todayPasted;
+  let quickInput: import("nsh").InputRef | undefined;
+  const summary = computed(p.app.backups.overview);
+  const resume = () => {
+    const library = p.app.session.data();
+    const work = recentBooks(library)[0];
+    if (!work) createFirstBook(p.app);
+    else p.app.paper.open(work.index);
+  };
+  const details = signal(false);
+  const prefs = p.app.desk.prefs;
+  const share = () => ratioLabel(summary().todayAI, summary().today);
   const showNote = computed<boolean>(
     () => p.app.appearance.homeShown("灵感速记") && !p.app.palette.visible(),
   );
   return (
-    <View class="gap-5">
-      <View class="gap-4 p-5 bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] rounded-xl">
-        <View class="flex-row items-center gap-2">
-          <Glyph name="bars" />
-          <Text class="text-base font-bold flex-1 text-[#25221c] dark:text-[#faf7ef]">
-            今日净增 {summary().today} 字
-          </Text>
-          <Text class="text-xs text-[#6b6257] dark:text-[#c8d6d3]">
-            连续 {summary().streak} 天
+    <View class="grow gap-4">
+      <View
+        class={card + " gap-[15px] p-[18px]"}
+        style={{
+          backgroundColor: colors(p.app).surface + "e0",
+          boxShadow: "0px 4px 10px #241f1b14",
+        }}
+      >
+        <View
+          class="absolute inset-0 overflow-hidden rounded-2xl"
+          style={{ pointerEvents: "none" }}
+        >
+          <Text
+            class="absolute"
+            style={{
+              fontFamily: brush,
+              fontSize: 140,
+              top: -28,
+              right: -12,
+              opacity: 0.05,
+              color: colors(p.app).ink,
+              pointerEvents: "none",
+            }}
+          >
+            码字
           </Text>
         </View>
         <Goal
-          name="其他输入"
-          value={summary().today - summary().todayAI}
+          app={p.app}
+          value={summary().todayManual}
           goal={prefs().otherDaily}
         />
         <Goal
-          name="模型采纳"
+          app={p.app}
           value={summary().todayAI}
           goal={prefs().modelDaily}
-          ai
+          share={homeShare(summary().todayManual, summary().todayAI)}
         />
-        <Text class="text-xs text-[#696356] dark:text-[#c8d6d3]">
-          今日累计输入 {summary().todayGross} 字 · 手写 {summary().todayKeys} ·
-          粘贴 {summary().todayPasted}
-        </Text>
-        <Text class="text-xs text-[#696356] dark:text-[#c8d6d3]">
-          来源未明 {unknown()} 字 · 模型采纳占净增 {share()}%
-        </Text>
+        <Button
+          accessibilityLabel={details() ? "收起输入统计" : "查看输入统计"}
+          onPress={() => details.set(!details())}
+          class={
+            "flex-row items-center gap-2 rounded-lg hover:bg-[#9f8e760d]" +
+            feedback
+          }
+        >
+          <View class="flex-row items-center gap-1 rounded-full px-2 h-6 border border-[#4c6a5222] bg-[#60826913]">
+            <Glyph name="circleCheck" color="#4c6a52" size={12} />
+            <Text
+              class="text-xs text-[#41624a] dark:text-[#b9d7b8]"
+              style={{ fontFamily: "Songti SC" }}
+            >
+              连续创作 {summary().streak} 天
+            </Text>
+          </View>
+          <View class="flex-1" />
+          {details() || !columns(p.app) ? (
+            <Text class="text-xs" style={{ color: colors(p.app).secondary }}>
+              今日净增 {statLabel(summary().today)} 字
+            </Text>
+          ) : summary().todayGross ? (
+            <Glyph name="down" size={11} color={colors(p.app).secondary} />
+          ) : null}
+        </Button>
+        {summary().todayGross && (!columns(p.app) || details()) ? (
+          <View class="gap-1">
+            <Text class="text-xs" style={{ color: colors(p.app).secondary }}>
+              今日累计输入 {summary().todayGross} 字 · 手写{" "}
+              {summary().todayKeys} · 粘贴 {summary().todayPasted}
+            </Text>
+            <Text class="text-xs" style={{ color: colors(p.app).secondary }}>
+              来源未明 {statLabel(summary().todayUnknown)} 字 · 模型采纳占净增{" "}
+              {share()}
+            </Text>
+          </View>
+        ) : null}
+        <Button
+          class={
+            "flex-row items-center justify-center gap-2 rounded-lg h-10 hover:opacity-90" +
+            feedback
+          }
+          style={{
+            backgroundColor: colors(p.app).accent,
+            backgroundImage:
+              "linear-gradient(135deg, #ffffff33, transparent 50%)",
+            boxShadow: "0px 8px 18px #1c191726",
+          }}
+          onPress={resume}
+        >
+          <Glyph name="nib" color="#fff" size={15} />
+          <Text
+            class="text-xs text-white font-bold"
+            style={{ fontFamily: "Songti SC" }}
+          >
+            进入写作模式
+          </Text>
+        </Button>
       </View>
       {showNote() ? (
-        <View class="p-5 bg-[#fffefa] dark:bg-[#1b3333] border border-[#e7e3d9] dark:border-[#355051] rounded-xl">
-          <HomeNote app={p.app} inline />
+        <View
+          testID="homeNoteCard"
+          class={card + " p-[18px] gap-3" + (columns(p.app) ? " grow" : "")}
+          style={{
+            backgroundColor: colors(p.app).surface + "e0",
+            boxShadow: "0px 4px 10px #241f1b14",
+          }}
+        >
+          <View class="flex-row items-center gap-2">
+            <Button
+              class={
+                "flex-1 flex-row items-center gap-2 rounded-md hover:opacity-75" +
+                feedback
+              }
+              testID="noteLibrary"
+              onPress={() => launch(p.app, "灵感素材", true)}
+            >
+              <Glyph name="bookmark" size={16} color={colors(p.app).ink} />
+              <Text
+                class="text-base font-bold"
+                style={{ fontFamily: "Songti SC", color: colors(p.app).ink }}
+              >
+                灵感速记
+              </Text>
+            </Button>
+            <Button
+              class={
+                "items-center justify-center h-7 w-7 rounded-md hover:bg-[#9683681a]" +
+                feedback
+              }
+              testID="addNote"
+              accessibilityLabel="另记一条"
+              onPress={() => {
+                if (p.app.quickNote.add()) {
+                  quickInput?.focus();
+                  quickInput?.setSelection(0);
+                }
+              }}
+            >
+              <Glyph name="plus" size={16} color={colors(p.app).ink} />
+            </Button>
+          </View>
+          <QuickNote
+            app={p.app}
+            attach={(r) => {
+              quickInput = r;
+            }}
+          />
         </View>
       ) : null}
     </View>

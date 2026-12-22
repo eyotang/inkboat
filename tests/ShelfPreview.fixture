@@ -1,0 +1,168 @@
+import { test, expect, open } from "nsh/test";
+import { initial } from "./src/core/library";
+const books = [
+  {
+    name: "雾港来信",
+    intro: "一封寄往雾港的旧信，揭开了渡口沉睡多年的秘密。",
+    category: "悬疑灵异",
+    body: "暮色落在雾港。",
+  },
+  {
+    name: "当最后一班渡船驶向无人的北方群岛",
+    intro: "海图上被抹掉的岛屿，藏着一场迟到了十年的重逢。",
+    tag: "北岛",
+    body: "远处，终于传来了汽笛声。",
+  },
+  {
+    name: "星际邮差在时间尽头的旧书店里捡到一颗星星",
+    intro: "信封里只有一小块星光。",
+    body: "他伸出了手。",
+  },
+];
+test("空书架建组、三本作品、封面排版、列表滚动、编辑与换肤", async () => {
+  const data = initial();
+  data.starterId = 1;
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("暂无作品");
+  await a.setViewport(1512, 875);
+  const press = (id: string) => a.press("id:" + id);
+  const snap = async (name: string) => {
+    await a.wait(420);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const bounds = (ids: string) => {
+    for (const id of ids.split(" "))
+      console.log("bounds", id, a.layout("id:" + id));
+  };
+  const write = async (i: number) => {
+    await press("submitBook");
+    await a.waitFor("id:draft");
+    await a.type("id:draft", books[i].body);
+    await a.waitFor("已保存");
+    expect(a.value("id:draft")).toBe(books[i].body);
+    await press("writingExit");
+    await a.press("退出书籍");
+    await a.waitFor("id:worksScroll");
+    await a.waitFor("找到 " + (i + 1) + " 部作品");
+  };
+  const form = async (i: number) => {
+    await a.press("创建作品");
+    await a.waitFor("id:bookName");
+    if (!i) {
+      await snap("create");
+      bounds(
+        "bookName bookCategory bookGroupChoice bookTag bookIntroFrame cancelBook submitBook",
+      );
+    }
+    await a.type("id:bookName", books[i].name);
+    if (i) await a.type("id:bookIntro", books[i].intro);
+  };
+  await snap("home");
+  await a.press("我的作品");
+  await a.waitFor("开始创作");
+  await snap("empty");
+  bounds(
+    "worksPage worksToolbar workSearch binButton workViews groupPanel bookGroup-all addBookGroup manageBookGroups worksScroll emptyBooks",
+  );
+  await a.press("新建分组");
+  await a.waitFor("id:groupTitle");
+  await snap("group");
+  bounds("groupTitle");
+  await a.type("id:groupTitle", "潮汐");
+  await a.press("创建");
+  await a.waitFor("潮汐 · 0");
+  await snap("grouped-empty");
+  await form(0);
+  await a.press("请选择作品分类");
+  await snap("categories");
+  await a.press("悬疑灵异");
+  await a.type("id:bookIntro", books[0].intro);
+  await snap("filled");
+  await write(0);
+  await snap("single");
+  bounds(
+    "section-未分组 work-1 cover-grid-1 title-grid-1 workName-1 workOptions-1",
+  );
+  await form(1);
+  await a.type("id:bookTag", "北岛");
+  await a.keyboard.press("enter");
+  await a.press("未分组");
+  await snap("group-choice");
+  await a.press("潮汐");
+  await snap("group-filled");
+  await write(1);
+  await snap("pair");
+  await form(2);
+  await write(2);
+  await snap("grid");
+  bounds(
+    "worksScroll work-3 cover-grid-3 title-grid-3 workName-3 work-1 work-2",
+  );
+  await a.press("列表查看");
+  await snap("list");
+  bounds("worksScroll work-3 cover-list-3 title-list-3 work-1 work-2");
+  await a.scroll("id:worksScroll", 950);
+  await snap("bottom");
+  bounds("worksToolbar groupPanel worksScroll work-2");
+  await a.press("卡片查看");
+  await a.press("最近更新");
+  await snap("sort");
+  await a.press("字数最多");
+  await snap("sorted");
+  await a.type("id:findBooks", "北岛");
+  await a.waitFor("找到 1 部作品");
+  await snap("tag");
+  await a.press("清空搜索");
+  await a.type("id:findBooks", "风塔");
+  await a.waitFor("没有匹配作品");
+  await snap("no-match");
+  await a.press("清空搜索");
+  await a.press("潮汐 · 1");
+  await snap("filtered");
+  await a.press("更多 ···");
+  await snap("more");
+  await a.press("text:编辑作品");
+  await a.waitFor("id:bookName");
+  expect(a.value("id:bookName")).toBe(books[1].name);
+  await snap("edit");
+  await a.type("id:bookIntro", "风停，灯亮。");
+  await snap("edit-filled");
+  await press("submitBook");
+  await a.waitFor(books[1].intro + "风停，灯亮。");
+  await snap("edited");
+  await a.press("管理分组");
+  await snap("manage");
+  await a.press("重命名");
+  await snap("rename");
+  await a.type("id:groupTitle", "档案");
+  await a.press("保存");
+  await a.waitFor("潮汐档案 · 1");
+  await snap("renamed");
+  await a.press("首页");
+  await a.waitFor("我的书架");
+  await snap("recent");
+  bounds(
+    "recentShelf recentBook-2 cover-shelf-2 title-shelf-2 recentBook-3 cover-shelf-3",
+  );
+  await press("个性换肤");
+  await press("skin-竹影清风");
+  await snap("bamboo");
+  await press("customSkinPick");
+  await a.waitFor("id:customWallpaper", { timeout: 12000 });
+  await a.keyboard.press("escape");
+  await a.wait(2100);
+  await snap("custom");
+  await a.press("全部作品");
+  await a.waitFor("找到 3 部作品");
+  await snap("custom-grid");
+}, 180000);

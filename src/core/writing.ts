@@ -1,6 +1,7 @@
+import type { RevisionRange } from "./revisionFormat.ts";
 export const tasks = {
   续写: "续写给定片段，返回新增正文。",
-  章纲: "根据构思拟定小说大纲。首行为书名，其后每行一个章节标题，不要编号或解释。",
+  章纲: "根据构思拟定小说大纲。按用户要求分卷并给出各章摘要。未指定格式时首行为书名，其后每行一个章节标题，不要编号或解释。",
   正文: "依照用户输入的章纲创作本章，只输出小说正文。",
   设定: "按人物、动机、背景、冲突整理故事设定。",
   润色: "保留含义和叙述视角，润色所提供片段，只返回正文。",
@@ -16,14 +17,26 @@ export const tasks = {
   自定义: "依照用户输入的写作指令完成任务。",
 };
 export type Task = keyof typeof tasks;
+export type PiNode = {
+  session: string;
+  id: string;
+  parent: string | null;
+  tools?: string[];
+};
 export type Run = {
+  pi?: PiNode;
+  resourceUsage?:import("./resourceTools.ts").ResourceUsage[];
   batchGoals?:string[];
-  revision?: {key:number;base:string;title:string;verbatim?:boolean;declined?:boolean};
+  batchScope?:string;
+  batchStyle?:string;
+  agentMode?:"pi"|"tools";
+  agentTaskId?:string;
+  revision?: {key:number;range?:RevisionRange;base:string;title:string;verbatim?:boolean;declined?:boolean};
   stepId?:string;
   study?:string;
   studyPart?:boolean;
   studyId?:number;
-  turn?:{thread:string;question:string;group?:string;removed?:boolean};
+  turn?: import("./agentTurns.ts").AgentTurn;
   task: Task;
   model: string;
   output: string;
@@ -32,15 +45,7 @@ export type Run = {
   outputTokens: number;
   applied: boolean;
 };
-export function parseOutline(text: string) {
-  const [name, ...titles] = text
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!name || !titles.length || titles.length > 200)
-    throw Error("模型输出格式错误");
-  return { name, titles };
-}
+export {parseOutline} from "./planOutline.ts";
 
 export function usage(runs: Run[]) {
   const count = (n: number) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
@@ -53,6 +58,9 @@ export function usage(runs: Run[]) {
   );
 }
 
+export class EmptyReply extends Error {
+  constructor() { super("模型没有返回结果"); }
+}
 export class IncompleteReply extends Error {
   constructor(){super("模型回答未完成或已截断，未加入历史，请重试")}
 }

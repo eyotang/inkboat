@@ -1,0 +1,125 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS 目录选择、保存、轮换、增量与历史恢复", async () => {
+  const data = initial();
+  data.books[0].name = "霜降";
+  data.books[0].chapters[0].body = "秋风起，渡口的芦苇白了。";
+  data.books[0].cards.push({ kind: "角色", title: "沈映", content: "守渡人", removed: false });
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(280);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const enter = async () => {
+    await a.press("设置");
+    await a.press("id:settings-sync");
+    await a.waitFor("修改目录");
+  };
+  await enter();
+  await a.press("id:sync-now");
+  await a.wait(1000);
+  console.log(
+    "internal backup",
+    a.texts().filter((t) => t.includes("文件备份")),
+  );
+  await a.waitUntil(() =>
+    a.texts().some((t) => t.includes("砚舟备份 1 章、1 份资料")),
+  );
+  await capture("automatic");
+  await a.press("修改目录");
+  await a.wait(2600);
+  expect(a.enabled("id:sync-now")).toBe(true);
+  await a.press("修改目录");
+  await a.wait(2600);
+  console.log(
+    "picked",
+    a.enabled("id:sync-now"),
+    a.texts().filter((t) => t.includes("砚舟备份") || t.includes("操作未完成")),
+  );
+  await a.waitUntil(() => a.texts().some((t) => t.includes("砚舟备份")));
+  expect(a.enabled("id:sync-now")).toBe(false);
+  await capture("selected");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await enter();
+  await a.press("id:sync-now");
+  await a.waitUntil(() =>
+    a
+      .texts()
+      .some(
+        (t) =>
+          t.includes("文件备份 1 ·") && t.includes("砚舟备份 1 章、1 份资料"),
+      ),
+  );
+  await capture("saved");
+  await a.press("恢复备份");
+  await a.waitFor("id:sync-read-1");
+  await capture("history");
+  await a.press("id:sync-read-1");
+  await a.waitFor("霜降 · 1 章");
+  await a.press("id:sync-dismiss");
+  await a.scroll("id:settings-scroll", 1500);
+  await a.press("增量备份");
+  await a.waitUntil(() =>
+    a
+      .texts()
+      .some((t) =>
+        t.includes("增量备份 1 · 新写 1 / 1 个不同章节 · 砚舟备份 0 章"),
+      ),
+  );
+  await capture("unchanged");
+  await a.press("校验增量");
+  await a.waitFor("id:sync-inc-read-1");
+  await a.press("id:sync-inc-read-1");
+  await a.waitFor("霜降 · 1 章");
+  await capture("increment");
+  await a.press("id:sync-dismiss");
+  await a.scroll("id:settings-scroll", -1500);
+  await a.press("应用内目录");
+  await a.press("使用此目录");
+  await capture("internal");
+  await a.press("id:settings-cancel");
+  expect(a.requests().length).toBe(0);
+  const persisted = a.storage()["probe.library"];
+  expect(JSON.parse(persisted).preferences.archiveDir.startsWith("@")).toBe(
+    true,
+  );
+  const b = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: { "library.v1": persisted, "library.v1.backup": persisted },
+  });
+  await b.waitFor("已保存");
+  await b.setViewport(1512, 875);
+  await b.press("设置");
+  await b.press("id:settings-sync");
+  await b.waitUntil(() =>
+    b.texts().some((t) => t.includes("书稿 归档/砚舟备份")),
+  );
+  await b.press("恢复备份");
+  await b.waitFor("id:sync-inc-read-1");
+  await b.waitFor("id:sync-read-1");
+  await b.wait(300);
+  await b.screenshot("./reopened.png");
+  await b.press("id:sync-inc-read-1");
+  await b.waitFor("霜降 · 1 章");
+  await b.press("追加恢复");
+  await b.waitUntil(() => !b.shows("id:settings-sync"));
+  expect(JSON.parse(b.storage()["probe.library"]).books.length).toBe(2);
+  console.log(
+    "PASS reopened grant, both history rows, independent restored book",
+  );
+  expect(b.requests().length).toBe(0);
+});

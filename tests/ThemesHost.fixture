@@ -1,0 +1,83 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+function pad(source: Uint8Array, limit: number) {
+  // COM metadata keeps the picture unchanged at exactly the import limit.
+  const bytes = new Uint8Array(limit);
+  const head = 4 + source[4] * 256 + source[5];
+  bytes.set(source.subarray(0, head));
+  let i = head,
+    left = limit - source.length;
+  while (left > 0) {
+    let n = Math.min(65537, left);
+    if (left > n && left - n < 4) n -= 4;
+    bytes.set([255, 254, (n - 2) >> 8, (n - 2) & 255], i);
+    bytes.fill(32, i + 4, i + n);
+    i += n;
+    left -= n;
+  }
+  bytes.set(source.subarray(head), i);
+  return bytes;
+}
+function App() {
+  // The first pick is exactly the original JPG used in the comparison.
+  // The second pick exercises the native streaming path, after all captures.
+  let picks = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (!path.endsWith("/custom-skin.bin")) return;
+        const stored = await desktop.readBytes(path);
+        if (
+          typeof raw === "string" ||
+          stored.length !== raw.length ||
+          !stored.every((value, i) => value === raw[i])
+        )
+          throw Error("Wallpaper mismatch");
+        await desktop.storage.setItem("probe.skin", String(stored.length));
+      },
+      async pick(limit) {
+        if (limit !== 10 * 1024 * 1024) throw Error("Unexpected file request");
+        const source = Uint8Array.from(atob("SAMPLE_IMAGE"), (c) =>
+          c.charCodeAt(0),
+        );
+        const image = picks++ ? pad(source, limit) : source;
+        return {
+          name: "bg7.jpg",
+          file: {
+            size: image.length,
+            async arrayBuffer() {
+              return image.buffer;
+            },
+            async text() {
+              throw Error("binary");
+            },
+          },
+        };
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected model service call");
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

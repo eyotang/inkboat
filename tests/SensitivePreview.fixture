@@ -1,0 +1,94 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+
+test("自定义完整短语、重叠词与正文检测", async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  book.name = "归港的夜船";
+  book.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  const shot = async (key: string) => {
+    await a.wait(320);
+    console.log("scene", key);
+    for (const id of "sensitiveLexicon lexiconWord lexiconAdd lexiconType sensitiveCount draft plainSensitiveMarks formattedDraft sensitivePanel sensitiveContext".split(
+      " ",
+    )) {
+      const r = a.layout("id:" + id);
+      if (r) console.log("bounds", id, r);
+    }
+    await a.screenshot("./" + key + ".png");
+  };
+  await a.press("设置");
+  await a.press("id:settings-sensitive");
+  await a.waitFor("id:lexiconWord");
+  await shot("empty");
+  await a.type("id:lexiconWord", "星 海");
+  await a.press("id:lexiconType");
+  await a.press("暴力血腥 >> nth=1");
+  await a.press("id:lexiconAdd");
+  await a.type("id:lexiconWord", "潮潮");
+  await a.keyboard.press("enter");
+  await a.waitFor("自定义词（2）");
+  await a.wait(3100);
+  await shot("added");
+  await a.press("雷管");
+  await a.waitFor("内置词库（启用 74 / 停用 1）");
+  await a.wait(3100);
+  await shot("off");
+  await a.press("已停用 · 雷管");
+  await a.keyboard.press("escape");
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  const first = "船名叫星 海，舱单上却写着星海。";
+  const text =
+    first + "\n旧木箱上标着雷管。\n他在纸上写了潮潮潮，又写了一遍星 海。";
+  await a.paste("id:draft", { text: first });
+  await a.waitFor("敏感词: 1 处");
+  await a.waitFor("id:plainSensitiveMarks");
+  expect(a.shows("id:formattedDraft")).toBe(false);
+  await shot("single");
+  await a.paste("id:draft", { text: text.slice(first.length) });
+  await a.waitFor("敏感词: 4 处");
+  await a.waitFor("已保存");
+  expect(a.value("id:draft")).toBe(text);
+  await a.waitFor("id:formattedDraft");
+  for (const key of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe." + key]);
+    expect(saved.body).toBe(text);
+  }
+  const before = a.storage()["probe.primary"];
+  await shot("hits");
+  await a.press("id:sensitiveStatus");
+  await a.waitFor("本章 4 处 · 3 个词");
+  await a.press("id:sensitiveNext");
+  await shot("detail");
+  expect(a.storage()["probe.primary"]).toBe(before);
+  expect(a.storage()["probe.copy"]).toBe(before);
+  await a.press("完成");
+  await a.clear("id:draft");
+  await a.paste("id:draft", { text: "船名叫星海。" });
+  await a.waitFor("敏感词: 正常");
+  await a.waitFor("已保存");
+  await shot("normal");
+  for (const key of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe." + key]);
+    expect(saved.body).toBe("船名叫星海。");
+  }
+  expect(a.requests().length).toBe(0);
+});

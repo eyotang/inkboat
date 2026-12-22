@@ -1,0 +1,60 @@
+import { chatModels } from "./tests/chatModels";
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+test("妙笔模型选择与恢复", async () => {
+  const lib = editingBook(),
+    raw = JSON.stringify(lib),
+    chapters = lib.books[0].chapters;
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: {
+      "model.local.profiles.v1": chatModels,
+      "model.local.remembered": "fixture",
+      "library.v1": raw,
+      "library.v1.backup": raw,
+    },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.press("id:rail-妙笔");
+  async function shot(name: string) {
+    await a.wait(350);
+    expect(a.requests().length).toBe(0);
+    console.log("scene", name);
+    for (const id of [
+      "miaobiModelAnchor",
+      "miaobiModelPicker",
+      "miaobiOption-2",
+      "miaobiComposer",
+    ]) {
+      const r = a.layout("id:" + id);
+      if (r) console.log("bounds", id, r);
+    }
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.press("妙笔临时模型");
+  await a.waitFor("BYOK · 32K 上下文");
+  await shot("open");
+  await a.press("id:miaobiOption-2");
+  await a.waitFor("本次使用 · 远帆");
+  await a.press("妙笔临时模型");
+  await shot("selected");
+  await a.press("id:miaobiOption-0");
+  await a.waitFor("跟随默认 · 青山");
+  expect(a.value("id:draft")).toBe(chapters[0].body);
+  await shot("restored");
+  await a.press("展开妙笔");
+  await a.press("妙笔临时模型");
+  await a.waitFor("id:miaobiOption-2");
+  await shot("expanded");
+  expect(a.layout("id:miaobiModelAnchor")!.width).toBe(230);
+  await a.keyboard.press("escape");
+  await a.press("妙笔临时模型");
+  await a.press("修改默认模型");
+  await a.waitFor("我的模型");
+  await shot("settings");
+}, 45000);

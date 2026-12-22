@@ -1,0 +1,91 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("设置中心导入 OTF，取消保留字库，保存后切换", async () => {
+  const d = initial(),
+    b = d.books[0],
+    c = b.chapters[0];
+  b.name = "听雨记";
+  b.miaobi = [];
+  c.title = "第1章 山间小舍";
+  d.preferences.theme = "light";
+  d.preferences.grid = true;
+  d.preferences.rulerStyle = "solid";
+  c.body = [
+    "落雨的时候，屋檐下最热闹。",
+    "三两只麻雀挤在一根竹竿上，羽毛被水汽打湿了。",
+    "我把椅子挪到门边。",
+    "从这里可以看见半座山。",
+    "云雾沿着溪谷往上走，转眼就把远处的松林藏了起来。",
+    "一把青伞出现在石阶尽头。",
+    "伞下的人走得很慢，每走几步都要停一停。",
+    "院门前的石板路已经有了积水。",
+    "我起身去开门。",
+    "来的是山脚下那间茶铺的主人。",
+    "他从怀里掏出一封信，仔细放在桌上。",
+    "信纸边缘洇开了一圈淡淡的水痕。",
+    "“这是从哪儿寄来的？”",
+    "他摇了摇头。",
+    "我翻过信封，看见背面有一行小字。",
+    "那字迹有些眼熟。",
+    "雨越下越大，屋顶响成一片。",
+    "我用小刀慢慢挑开了封口。",
+    "里面只有一张旧照片。",
+    "拍的是这座院子。",
+  ].join("\n");
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+
+  async function shot(name: string) {
+    await a.wait(460);
+    console.log(
+      name,
+      a.storage()["editor.local.fonts"],
+      a.storage()["editor.local.font"],
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  async function settings() {
+    await a.press("设置");
+    await a.press("id:settings-appearance");
+    await a.wait(350);
+    const box = a.layout("id:settings-font-add")!;
+    if (box.y > 700) await a.scroll("id:settings-scroll", box.y - 430);
+    await a.wait(350);
+  }
+  await settings();
+  await a.press("id:settings-font-add");
+  await a.wait(330);
+  await a.press("id:settings-font-picker");
+  await a.waitFor("STIXGeneral.otf");
+  await shot("otf");
+  await a.press("id:settings-font-confirm");
+  await a.waitFor("字体已导入");
+  await shot("staged");
+  const id = JSON.parse(a.storage()["editor.local.fonts"])[0].id;
+  expect(id.length).toBe(64);
+  expect(a.storage()["editor.local.font"]).toBe(undefined);
+  await a.press("id:settings-cancel");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await a.wait(400);
+  await settings();
+  await a.press("id:settings-font-imported");
+  await a.press("STIXGeneral");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  expect(a.storage()["editor.local.font"]).toBe(id);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  await a.press("字体");
+  await a.waitFor("STIXGeneral");
+  await shot("saved");
+  expect(a.storage()["probe.writes"]).toBe("1");
+  expect(a.storage()["probe.registration"]).toBe("1");
+});

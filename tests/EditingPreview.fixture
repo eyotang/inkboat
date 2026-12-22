@@ -1,0 +1,67 @@
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+test("写作工具原生窗口与砚舟同尺寸，全文替换和历史对比后进入关系图及资料", async () => {
+  const data = editingBook(),
+    b = data.books[0];
+  const original = b.chapters[0].body,
+    raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  let changed = false;
+  const capture = async (name: string) => {
+    await a.wait(490);
+    expect(a.requests().length).toBe(0);
+    if (a.shows("id:draft"))
+      expect(a.value("id:draft")).toBe(
+        changed ? original.replaceAll("沈川", "沈青") : original,
+      );
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  await capture("body");
+  await a.press("id:findOpen");
+  await a.type("id:find", "沈川");
+  await a.type("id:replacement", "沈青");
+  await a.waitFor("1/4");
+  await capture("find");
+  await a.press("搜索全书");
+  await a.waitFor("id:findChapter-1");
+  await capture("matches");
+  await a.press("全书替换");
+  await a.waitFor("确认全书替换");
+  await capture("confirm");
+  await a.press("id:findConfirm");
+  await a.waitFor("已替换 4 章，共 7 处。原文可在章节历史中恢复。");
+  changed = true;
+  await a.press("id:findClose");
+  await a.press("id:historyOpen");
+  await a.waitFor("全书替换前");
+  await capture("history");
+  await a.press("id:historyDiff");
+  await capture("diff");
+  await a.press("id:historyClose");
+  await a.press("id:rail-角色");
+  await a.press("id:loreGraph");
+  await a.waitFor("id:characterCanvas");
+  await capture("graph");
+  await a.press("id:actor-fullscreen");
+  await capture("canvas");
+  await a.keyboard.press("escape");
+  await a.press("id:rail-大纲");
+  await a.waitFor("id:ref-rich");
+  await capture("outline");
+  await a.press("id:rail-设定");
+  await a.waitFor("id:ref-rich");
+  await capture("setting");
+  await a.press("id:ref-format");
+  await capture("format");
+});

@@ -1,0 +1,47 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const app = createApplication(desktop, {
+    fanqie: async (code) => {
+      console.log("fixture", code);
+      const category = code === "1_2_1014" ? "都市高武" : "玄幻脑洞";
+      return ["雾港来信", "风雪归途", "月亮落下时", "归舟", "纸上山河"].map(
+        (title, i) => ({
+          id: code + i,
+          title:
+            category === "都市高武"
+              ? title
+              : ["踏云而行", "秋灯记", "望星海", "长安有雨", "剑与春风"][i],
+          value: String(53 - i * 3) + "万",
+          author: ["林墨", "江月", "霜桥", "唐云", "叶飞"][i],
+          category,
+          status: "连载中",
+        }),
+      );
+    },
+    qidian: async () => {
+      throw Error("offline");
+    },
+    qimao: async () => [],
+    sound: { play() {}, async set() {} },
+    async runLocal() {
+      throw Error();
+    },
+    async streamLocal() {
+      throw Error();
+    },
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

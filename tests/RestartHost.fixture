@@ -1,0 +1,43 @@
+import { exportArchive } from "./src/exchange/archive";
+import { initial } from "./src/core/library";
+import { desktop } from "./src/platform/desktop";
+import type { ApplicationState } from "./src/state/application";
+import { Application } from "nsh/desktop";
+
+const root = desktop.dataDir;
+export async function probe(app:ApplicationState) {
+  if (!root?.startsWith(TEST_HOME+"/") || !root.endsWith("/"+TEST_ID)) {
+    Application.quit();
+    return;
+  }
+  try {
+    const stage = await desktop.readText(root+"/phase");
+    await app.session.load();
+    if(!app.session.ready())throw Error("load failed");
+    if(stage==="first"){
+      await desktop.atomic(root+"/phase","second");
+      const d=initial();
+      d.books[0].name="海岸来信";
+      d.books[0].chapters[0].body="潮水回来了。";
+      d.books[0].chapters[0].history=["旧岸。"];
+      const bytes=exportArchive(d,undefined,true,true);
+      desktop.pick=async()=>({name:"合成.zip",file:{size:bytes.length,arrayBuffer:async()=>bytes.buffer,text:async()=>""}});
+      await app.exchange.stageZip();
+      await app.exchange.restoreZip(true);
+      const result=await app.exchange.restoreZip(true);
+      if(!result || result.books!==1 || result.versions!==1)throw Error(app.exchange.zipMessage());
+      await desktop.atomic(root+"/report.json",JSON.stringify(result));
+      if(!await app.closing.restart?.())throw Error("restart "+app.closing.warning());
+      return;
+    }
+    if(stage!=="second")throw Error("unknown stage");
+    const {b,c}=app.session;
+    if(b().name!=="海岸来信"||c().body!=="潮水回来了。"||!c().history.includes("旧岸。"))throw Error("readback mismatch");
+    const primary=await desktop.readText(root+"/inkboat-library.json");
+    if(primary!==await desktop.readText(root+"/inkboat-recovery.json"))throw Error("copy mismatch");
+    await desktop.atomic(root+"/verified",JSON.stringify([b().name,c().body,c().history]));
+  }catch(e){
+    await desktop.atomic(root+"/failed",String(e));
+  }
+  Application.quit();
+}

@@ -1,0 +1,88 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("桌面端解读、切换主题、收起与重试", async () => {
+  const data = initial();
+  data.preferences.theme = "system";
+  data.books[0].chapters[0].body = "私人底稿";
+  const raw = JSON.stringify(data);
+  const answer = [
+    "榜单格局　都市修真占了六席，都市高武和科幻末世各五席。排在最前面的《花与故人》有 198 万人在读。",
+    "变动信号　《末班列车》在都市高武分类下降一位。只有两期对照，暂时无法判断这个题材的热度是否在下降。",
+    "给作者的建议　可以把同一题材的前三名加入竞品对比，连续观察一周，再决定是否跟进。",
+  ].join("\n");
+
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    colorScheme: "light",
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "model.local.remembered": "fixture",
+      "mock.reply": answer,
+    },
+    network: {},
+  });
+  async function shot(name: string) {
+    await a.wait(330);
+    const y = a.layout("id:rankAnalysis")!.y;
+    if (Math.abs(y - 88) > 3) {
+      await a.scroll("id:paletteDetailScroll", y - 88);
+      await a.wait(380);
+    }
+    console.log(
+      name,
+      JSON.stringify([
+        a.layout("id:rankReportCard"),
+        a.layout("id:rankReport"),
+        a.requests().length,
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("已汇总 6/19 个分类");
+  await a.press("数据分析");
+  await a.waitFor("id:tagPlot");
+  await a.wait(470);
+  await a.press("AI 解读");
+  await a.waitFor("停止解读");
+  await shot("pending");
+  await a.waitFor("id:rankReportCard");
+  await shot("report");
+  const request = JSON.parse(a.storage()["mock.request"]);
+  console.log("request", JSON.stringify(request));
+  expect(request.prompt.includes("私人底稿")).toBe(false);
+  expect(request.prompt.includes("【分类占比】")).toBe(true);
+  for (const field of [
+    "都市修真 27%（6 本）",
+    "都市高武 23%（5 本）",
+    "科幻末世 23%（5 本）",
+    "末班列车 ↓1（现第4）",
+    "1. 花与故人 / 林舟 / 都市高武 / 在读 198万",
+  ]) {
+    expect(request.prompt.includes(field)).toBe(true);
+  }
+  await a.setColorScheme("dark");
+  await shot("dark");
+  await a.setViewport(950, 740);
+  await shot("narrow");
+  await a.setViewport(1512, 875);
+  await a.setColorScheme("light");
+  await a.wait(420);
+  await a.press("id:rankReportClose");
+  await a.press("AI 解读");
+  await a.waitFor("AI 解读失败，请稍后重试");
+  await shot("failed");
+  await a.press("AI 解读");
+  await a.waitFor("id:rankReportCard");
+  await a.press("id:rankReportClose");
+  await shot("closed");
+  expect(a.requests().length).toBe(0);
+  expect(a.storage()["mock.calls"]).toBe("3");
+  expect(a.shows("id:rankReportCard")).toBe(false);
+  expect(a.storage()["library.v1"].includes("榜单格局")).toBe(false);
+});

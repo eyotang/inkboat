@@ -1,0 +1,68 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS 砚舟备份只读恢复", async () => {
+  const data = initial();
+  data.books[0].name = "霜降";
+  data.books[0].chapters[0].body = "秋风起，渡口的芦苇白了。";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(280);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const enter = async () => {
+    await a.press("设置");
+    await a.press("id:settings-sync");
+    await a.waitFor("修改目录");
+  };
+  await enter();
+  await a.press("恢复备份");
+  await a.wait(500);
+  await a.press("id:folder-pick");
+  await a.wait(2400);
+  expect(a.enabled("id:folder-pick")).toBe(true);
+  await a.press("id:folder-pick");
+  await a.wait(1500);
+  console.log("scan", a.texts().slice(-24));
+  await a.waitFor("id:folder-book-1");
+  await a.press("id:folder-all");
+  expect(a.enabled("id:folder-restore")).toBe(false);
+  await a.press("id:folder-book-0");
+  await a.press("id:folder-chapters-0");
+  await a.press("id:folder-warnings");
+  await capture("preview");
+  await a.press("id:folder-restore");
+  await a.waitFor("确认恢复");
+  await capture("confirmed");
+  expect(JSON.parse(a.storage()["probe.library"] || raw).books.length).toBe(1);
+  await a.press("确认恢复");
+  await a.wait(1200);
+  console.log("result", a.texts().slice(-16));
+  await a.waitFor("查看作品");
+  await capture("result");
+  expect(a.enabled("id:folder-book-0")).toBe(false);
+  const lib = JSON.parse(a.storage()["probe.library"]);
+  expect(lib.books.length).toBe(2);
+  expect(lib.books[0].name).toBe("霜降");
+  expect(lib.books[0].chapters[0].body).toBe(data.books[0].chapters[0].body);
+  const book = lib.books[1];
+  expect(book.name).toBe("第一部（恢复）");
+  expect(book.chapters.length).toBe(2);
+  expect(book.chapters[0].body).toBe("雪满归舟。");
+  expect(book.chapters[0].rich.type).toBe("doc");
+  expect(book.chapters[1].body).toBe("夜深了。");
+  expect(book.cards[0].title).toBe("沈映");
+  await a.press("查看作品");
+  await a.waitFor("第一部（恢复）");
+  expect(a.requests().length).toBe(0);
+  console.log("PASS original, rich, TXT, character, selection, shelf");
+});

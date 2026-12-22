@@ -149,7 +149,7 @@ test("失败不计进度，重开续拆剩余一章", async () => {
   const a = await launch(sample(), [card("第一张"), "非 JSON"]);
   await a.press("预览待拆 2 章");
   await a.press("确认结构化生成");
-  await a.waitFor("已完成 1 / 2 · 模型未返回有效的 JSON");
+  await a.waitFor("已完成 1 / 2 · 模型未返回有效的 JSON · 第2章失败，可单独重试");
   const b = await launch(a.storage(), [card("第二张")]);
   await b.press("预览待拆 1 章");
   await b.press("确认结构化生成");
@@ -193,4 +193,47 @@ test("拆书 ZIP 选择确认前不写入，另建后原书不变", async () => 
   expect(lib.books[lib.index].chapters[0].body).toBe("合成来稿");
   expect(lib.books[0].studyNotes.编辑手记).toBe("私人手记");
   expect(a.requests().length).toBe(0);
+});
+
+test("拆解预览与已授权请求使用相同自定义指令，两种结构与温度分开核对", async () => {
+  const lib = JSON.parse(sample()["library.v1"]);
+  lib.promptEdits = {
+    "breakdown.system": {
+      text: "按原文佐证 {{JSON形状}} {{补充要求}}",
+      temperature: 0,
+    },
+    "breakdown.chapterTask": { text: "解释开场动作" },
+    "breakdown.goldenNote": { text: "单列开场悬念" },
+    "breakdown.reportTask": { text: "归纳叙事起伏" },
+  };
+  const raw = JSON.stringify(lib);
+  const a = await launch({ "library.v1": raw, "library.v1.backup": raw }, [
+    card("开场一"),
+    card("开场二"),
+    report,
+  ]);
+  await a.press("预览待拆 2 章");
+  expect(a.requests().length).toBe(0);
+  expect(
+    a.texts().some((t) => t.includes("单列开场悬念") && t.includes("温度 0")),
+  ).toBe(true);
+  await a.press("确认结构化生成");
+  await a.waitFor("已保存 2 份拆解结果");
+  await a.press("全书报告");
+  await a.press("预览结构化全书报告");
+  expect(a.texts().some((t) => t.includes("归纳叙事起伏"))).toBe(true);
+  await a.press("确认结构化生成");
+  await a.waitFor("已保存 1 份拆解结果");
+  expect(a.requests().length).toBe(3);
+  for (const [i, row] of a.requests().entries()) {
+    const data = JSON.parse(row.body!);
+    expect(data.options.temperature).toBe(0);
+    expect((i === 2 ? data.prompt : data.system).includes("按原文佐证")).toBe(
+      true,
+    );
+    expect(data.prompt.includes("解释开场动作")).toBe(i !== 2);
+    expect(data.prompt.includes("归纳叙事起伏")).toBe(i === 2);
+    expect(data.prompt.includes("少年离船")).toBe(i !== 2);
+    expect(/私人|其他作品正文/.test(row.body!)).toBe(false);
+  }
 });

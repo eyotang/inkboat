@@ -1,0 +1,89 @@
+import { toolChat } from "./src/services/toolChat";
+const call = (name: string, args: object) => ({
+  role: "assistant",
+  content: "",
+  tool_calls: [{ function: { name, arguments: args } }],
+});
+const response = (content: string) => ({ role: "assistant", content });
+const directory = call("read_book", { view: "chapters" });
+const steps = [
+  directory,
+  call("run_batch", {
+    scope: "第一卷 · 雾港",
+    steps: [
+      { goal: "沈青在旧港发现一艘失踪三年的渡船" },
+      { goal: "他解开缆绳，在船舱里听到了钟声" },
+    ],
+  }),
+  directory,
+  call("prepare_writing", { target: "chapter", chapterId: "1" }),
+  call("write_prose", {
+    chapterId: "1",
+    plan: { summary: "一艘失踪三年的渡船靠了岸。" },
+  }),
+  response(
+    "潮水退得比往常更早。\n\n　　沈青踩着湿漉漉的石阶走下去，雾里传来木板撞击码头的闷响。三下，停一停，又是三下。\n\n　　那艘渡船正拴在他父亲留下的铁环上。船头漆着一行褪色的小字。\n\n　　他伸出手，把最后一个字上的水珠抹掉。\n\n　　是那艘三年前就该沉在海底的船。",
+  ),
+  directory,
+  call("prepare_writing", { target: "new_chapter", volumeId: "1" }),
+  call("write_prose", {
+    volumeId: "1",
+    title: "第2章 船舱",
+    plan: { summary: "他解开缆绳，在船舱里听到了钟声。" },
+  }),
+  response(
+    "缆绳松开的那一刻，船身轻轻颤了一下。\n\n　　第一声钟响从脚下传来。\n\n　　沈青低头去看。那块原本钉死的舱板，不知什么时候已经掀开了一条缝。",
+  ),
+  response(
+    "两章都已采用。下一章可以从舱板下的声音写起，暂时保留渡船失踪的原因。",
+  ),
+  call("read_book", { view: "info" }),
+  call("make_cover", {
+    prompt: "Ink wash mountains over misty water, pale sky, quiet composition",
+    summary: "水墨远山，江面上浮着薄雾",
+    size: "576x1024",
+  }),
+  response("封面用了水墨远山和大面积留白。你可以先预览，再决定是否采用。"),
+];
+async function simulate(url: string, options: { body: string }) {
+  if (
+    url !== "http://127.0.0.1:11434/api/chat" ||
+    !options.body ||
+    !steps.length
+  )
+    throw Error("Unexpected request");
+  const message = steps.shift();
+  return { ok: true, json: async () => ({ done: true, message }) };
+}
+async function sampleCover(prompt: string) {
+  if (!prompt.includes("Ink wash")) throw Error("Unexpected cover prompt");
+  return "data:image/jpeg;base64,SAMPLE_IMAGE";
+}
+
+// The native repository replaces the old storage value with @file. Read
+// each completed primary from disk and return only a small assertion record.
+import { decode } from "./src/core/library";
+const probeDisk = {
+  ...desktop,
+  async atomic(path: string, raw: string | Uint8Array) {
+    await desktop.atomic(path, raw);
+    if (path.endsWith("/inkboat-library.json")) {
+      const stored = await desktop.readText(path);
+      if (stored !== raw) throw Error("Primary content mismatch");
+      const book = decode(stored).books[0];
+      await desktop.storage.setItem(
+        "probe.saved",
+        JSON.stringify({
+          chapters: book.chapters.map(({ body }) => ({ body })),
+          agentBatches: book.agentBatches?.map(({ continuedAt }) => ({
+            continuedAt,
+          })),
+          agentCovers: book.agentCovers?.map(({ appliedAt }) => ({
+            appliedAt,
+          })),
+          coverOverride: book.coverOverride?.slice(0, 64) ?? null,
+        }),
+      );
+    }
+  },
+};

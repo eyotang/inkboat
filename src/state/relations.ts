@@ -2,12 +2,18 @@ import { compareEvents } from "../core/dates";
 import { signal } from "nsh";
 import { candidates, connect, linked } from "../core/relations";
 import type { Card } from "../core/cards";
+import type { Services } from "./ports";
 import type { Session } from "./session";
 import type { createCards } from "./cards";
+import {createStories} from "./stories";
 export function createRelations(
-  { edit, b, repo }: Session,
+  session: Session,
   m: ReturnType<typeof createCards>,
+  run: Services["runLocal"],
+  model: () => string,
 ) {
+  const {edit,b,repo}=session;
+  const stories=createStories(session,m,run,model);
   const label = signal("");
   const owner = signal<Card | null>(null);
   const title = () =>
@@ -47,6 +53,7 @@ export function createRelations(
     });
   }
   return {
+    stories,
     byDate,
     chronological,
     title,

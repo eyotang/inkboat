@@ -1,11 +1,13 @@
+import { claudeReply } from "./claude.ts";
 import { nativeReply } from "./nativeReply.ts";
 import { generation, completion } from "./compatible.ts";
-import { tasks, type Run, type Task } from "../core/writing.ts";
+import { EmptyReply, tasks, type Run, type Task } from "../core/writing.ts";
+import { inference, type InferenceOptions } from "./transport.ts";
 export async function runLocal(
   model: string,
   idea: string,
   task: Task,
-  config: typeof fetch | {temperature: number} = fetch,
+  config: InferenceOptions = fetch,
 ): Promise<Run> {
   if (
     !model.trim() ||
@@ -14,23 +16,24 @@ export async function runLocal(
     !Object.hasOwn(tasks, task)
   )
     throw Error("需要本地模型与输入");
-  const request = typeof config === "function" ? config : fetch;
-  const temperature = typeof config === "function" ? undefined : config.temperature;
-  const call = generation(model, tasks[task] + "\n" + idea, false, temperature);
-  const response = await request(call.url, {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(90000),
-    headers: { "Content-Type": "application/json" },
-    body: call.body,
-  });
+  const transport = inference(model, config);
+  const { signal, params } = transport;
+  const call = generation(
+    transport.model,
+    transport.workflowScene ? idea : tasks[task] + "\n" + idea,
+    false,
+    params,
+    transport.system,
+  );
+  const response = await transport.post(call.url, call.body, signal);
   if (!response.ok) throw Error("生成失败");
-  const data = await response.json();
+  const raw = await response.json();
+  const data = transport.claude ? claudeReply(raw) : raw;
   const result = call.compatible
     ? completion(data as Parameters<typeof completion>[0])
     : nativeReply(data);
   if (typeof result.response !== "string" || !result.response.trim())
-    throw Error("模型没有返回结果");
+    throw new EmptyReply();
   return {
     task,
     model: model.trim(),

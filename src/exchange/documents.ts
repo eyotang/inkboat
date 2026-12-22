@@ -1,3 +1,12 @@
+import { book, chapter } from "../core/library.ts";
+import { markdownToText, referenceSections } from "../core/referenceText.ts";
+import {
+  studyRevision,
+  storedContent,
+  type StudyDigest,
+} from "../core/studyFingerprint.ts";
+import { htmlToText, docxToText } from "./studyDocument.ts";
+import { decodeBookBytes } from "./bookEncoding.ts";
 import { unpackFiles } from "./archive.ts";
 import { breakdown } from "../core/studio.ts";
 
@@ -6,8 +15,11 @@ export const documentLimitTip = "文件超过 50 MB，请拆成较小文件再�
 function text(bytes: Uint8Array, limit = 32 * 1024 * 1024) {
   if (!bytes || bytes.length > limit) throw Error("文件异常");
   const encoding =
-    bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" :
-    bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+    bytes[0] === 0xff && bytes[1] === 0xfe
+      ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff
+        ? "utf-16be"
+        : "utf-8";
   const value = new TextDecoder(encoding, { fatal: true }).decode(bytes);
   if (/[\u0000\uFFFD]/u.test(value)) throw Error("编码不支持");
   return value;
@@ -36,22 +48,29 @@ function markup(bytes: Uint8Array) {
     throw Error("不支持的文档声明");
   return clean;
 }
-function relativePath(href: string) {
+function relativePath(href: string, base = "") {
   const path = decodeURIComponent(href.split("#")[0]);
   const segments = path.split("/");
-  if (segments.some((p) => !p || p === ".." || /[\\:\x00-\x1f]/.test(p)))
-    throw Error("非法文档路径");
-  const normalized = segments.filter((p) => p !== ".").join("/");
+  const parts = base.split("/").filter(Boolean);
+  for (const part of segments) {
+    if (!part || /[\\:\x00-\x1f]/.test(part)) throw Error("非法文档路径");
+    if (part === "..") {
+      if (!parts.pop()) throw Error("非法文档路径");
+    } else if (part !== ".") parts.push(part);
+  }
+  const normalized = parts.join("/");
   if (!normalized) throw Error("空文档路径");
   return normalized;
 }
-function attr(tag: string, key: string) {
-  const match = tag.match(new RegExp("\\s" + key + "\\s*=\\s*([\"'])(.*?)\\1"));
+function attr(tag: string, key: string, optional = false) {
+  const match = tag.match(
+    new RegExp("\\s" + key + "\\s*=\\s*([\"'])(.*?)\\1", "i"),
+  );
+  if (!match && optional) return "";
   if (!match) throw Error("缺少文件引用");
   return decode(match[2]);
 }
 function word(xml: string) {
-  if (!xml.includes("</w:body>")) throw Error("Word 正文缺失");
   const paragraphs = [];
   xml = xml.replace(/<w:p(?:\s[^>]*?)?\s*\/>/g, "<w:p></w:p>");
   for (const [p] of xml.matchAll(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g)) {
@@ -70,31 +89,49 @@ function word(xml: string) {
   }
   return paragraphs.join("\n");
 }
-function epub(files: Record<string, Uint8Array>) {
+function epub(files: Record<string, Uint8Array>, study: boolean) {
   const root = attr(
-    markup(files["META-INF/container.xml"]).match(/<rootfile\b[^>]*>/)?.[0] ??
+    markup(files["META-INF/container.xml"]).match(/<rootfile\b[^>]*>/i)?.[0] ??
       "",
     "full-path",
   );
   const opf = markup(files[root]),
     dir = root.slice(0, root.lastIndexOf("/") + 1);
-  const manifest = new Map<string, string>();
-  for (const [tag] of opf.matchAll(/<item\b[^>]*>/g)) {
+  const manifest = new Map<string, { href: string; type: string }>();
+  for (const [tag] of opf.matchAll(/<item\b[^>]*>/gi)) {
     const id = attr(tag, "id");
     if (manifest.has(id)) throw Error("重复文档");
-    manifest.set(id, attr(tag, "href"));
+    manifest.set(id, {
+      href: attr(tag, "href"),
+      type: attr(tag, "media-type", true),
+    });
   }
-  const spine = opf.match(/<spine\b[^>]*>([\s\S]*?)<\/spine>/)?.[1];
-  if (!spine) throw Error("缺少书脊");
+  const spine = opf.match(/<spine\b[^>]*>([\s\S]*?)<\/spine>/i)?.[1];
+  if (!study && !spine) throw Error("缺少书脊");
+  const ids = [];
+  for (const [tag] of (spine ?? "").matchAll(/<itemref\b[^>]*>/gi)) {
+    if (!study && /\slinear\s*=\s*(["'])no\1/.test(tag)) continue;
+    const id = attr(tag, "idref", study);
+    if (id) ids.push(id);
+  }
   const sections = [],
     seen = new Set<string>();
-  for (const [tag] of spine.matchAll(/<itemref\b[^>]*>/g)) {
-    if (/\slinear\s*=\s*(["'])no\1/.test(tag)) continue;
-    const href = manifest.get(attr(tag, "idref"));
-    if (!href) throw Error("缺少章节");
-    const path = dir + relativePath(href);
+  for (const id of study && !ids.length ? manifest.keys() : ids) {
+    const item = manifest.get(id);
+    if (!item && study) continue;
+    if (!item) throw Error("缺少章节");
+    if (study && item.type && !/html|xml/i.test(item.type)) continue;
+    const path = study
+      ? relativePath(item.href, dir)
+      : dir + relativePath(item.href);
     if (seen.has(path)) throw Error("重复章节");
     seen.add(path);
+    if (study) {
+      if (!Object.hasOwn(files, path)) continue;
+      const section = htmlToText(markup(files[path]));
+      if (section) sections.push(section);
+      continue;
+    }
     const body = markup(files[path]).match(
       /<body\b[^>]*>([\s\S]*?)<\/body>/i,
     )?.[1];
@@ -110,17 +147,88 @@ function epub(files: Record<string, Uint8Array>) {
       ).trim(),
     );
   }
-  return sections.join("\n");
+  if (study && !sections.length) throw Error("EPUB 里没有读到正文");
+  return sections.join(study ? "\n\n" : "\n");
 }
-export function readDocument(name: string, bytes: Uint8Array) {
+export function documentText(
+  name: string,
+  bytes: Uint8Array,
+  limit = documentLimit,
+  mode: "writing" | "study" = "writing",
+) {
   const ext = name.match(/\.(txt|md|markdown|docx|epub)$/i)?.[1]?.toLowerCase();
   if (!ext) throw Error("文件格式不支持");
-  if (bytes.length > documentLimit) throw Error(documentLimitTip);
+  if (bytes.length > limit) throw Error(documentLimitTip);
   let body = "";
   if (ext === "docx" || ext === "epub") {
     const files = unpackFiles(bytes);
-    body =
-      ext === "docx" ? word(markup(files["word/document.xml"])) : epub(files);
-  } else body = text(bytes, documentLimit);
+    if (ext === "docx") {
+      const xml = markup(files["word/document.xml"]);
+      if (!xml.includes("</w:body>")) throw Error("Word 正文缺失");
+      body = mode === "study" ? docxToText(xml) : word(xml);
+    } else body = epub(files, mode === "study");
+  } else body = decodeBookBytes(bytes, true);
+  return body;
+}
+export function readDocument(
+  name: string,
+  bytes: Uint8Array,
+  mode: "writing" | "study" = "writing",
+) {
+  const body = documentText(name, bytes, documentLimit, mode);
+  const ext = name.substring(name.lastIndexOf(".") + 1).toLowerCase();
   return breakdown(name.slice(0, -ext.length) + "txt", body, ext);
+}
+
+// Desktop reference imports store paragraph text, independently of editor attachments.
+// Title rules from inkboat 819f83e, writing-service/reference-book.ts (AGPL-3.0-only).
+const bookTitle = (filename: string) =>
+  filename
+    .replace(/\.[^.]+$/, "")
+    .replace(/^《(.+)》/, "$1")
+    .replace(
+      /[（(【[](?:全本|完本|校对版|精校版|全集|完结|txt)[^）)】\]]*[）)】\]]/gi,
+      "",
+    )
+    .trim() || "参考书";
+
+export class StudyDocumentError extends Error {}
+export function readStudyDocument(
+  name: string,
+  bytes: Uint8Array,
+  hash: StudyDigest,
+) {
+  if (!bytes.length) throw new StudyDocumentError("文件是空的");
+  const raw = documentText(name, bytes, documentLimit, "study");
+  const text = /\.(md|markdown)$/i.test(name) ? markdownToText(raw) : raw;
+  if (!text.trim()) throw new StudyDocumentError("文件是空的");
+  const sections = referenceSections(text);
+  if (!sections.length || sections.length > 20000)
+    throw new StudyDocumentError("章节数量无效，请检查目录和正文");
+  const value = book(1);
+  value.name = bookTitle(name);
+  value.chapters = sections.map((section, i) => {
+    if (
+      section.text.length > 120000 &&
+      (section.text.length > 240000 || Array.from(section.text).length > 120000)
+    )
+      throw new StudyDocumentError("章节过长，请重新分章");
+    const body = section.text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("\n");
+    return {
+      ...chapter(i + 1),
+      title: section.title,
+      volume: section.volume,
+      body,
+    };
+  });
+  const fingerprint = {
+    revision: studyRevision(value, hash),
+    sourceHash: hash(text),
+    normalizedHashV2: hash(storedContent(value)),
+  };
+  return { value, fingerprint };
 }

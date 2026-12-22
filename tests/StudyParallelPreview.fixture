@@ -1,0 +1,65 @@
+import { open, test, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+test("第一本生成时导入第二本，两个项目同时拆解并回读磁盘", async () => {
+  const d = initial();
+  delete d.starterId;
+  const b = d.books[0];
+  b.name = "潮声";
+  b.studySource = true;
+  b.chapters = ["潮声拍岸。", "海燕归来。"].map((body, i) => ({
+    ...chapter(i + 1),
+    body,
+  }));
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1320,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  const shot = async (name: string) => {
+    await a.wait(260);
+    await a.screenshot("./" + name + ".png");
+  };
+  await a.waitFor("已保存");
+  await a.press("id:rail-竞品拆书");
+  await a.press("进入拆解工作台");
+  await a.type("id:studyModel", "fixture");
+  await a.press("id:studyBatch");
+  await a.press("确认结构化生成");
+  await a.waitFor("正在生成 1 / 2");
+  await a.press("返回");
+  await a.press("选择文件");
+  await a.waitFor("项目已创建");
+  await a.waitFor("《潮声》正在后台拆解");
+  await shot("import");
+  await a.press("进入拆解工作台");
+  await a.waitFor("星火照亮山路。");
+  await a.press("继续拆解");
+  await a.press("确认结构化生成");
+  await a.waitFor("正在生成 1 / 1");
+  await a.press("返回");
+  await a.waitFor("《潮声》正在后台拆解");
+  await a.waitFor("《星火》正在后台拆解");
+  await shot("tasks");
+  await a.press("拆书历史");
+  await a.waitFor("已拆解 0 / 2 章 · 0%");
+  await a.waitFor("已拆解 0 / 1 章 · 0%");
+  await shot("history");
+  await a.waitFor("已拆解 2 / 2 章 · 100%");
+  await a.waitFor("已拆解 1 / 1 章 · 100%");
+  await a.waitFor("已保存");
+  await shot("done");
+  const saved = JSON.parse(a.storage()["probe.saved"]!);
+  expect(saved.books.length).toBe(2);
+  expect(saved.index).toBe(1);
+  expect(
+    saved.books[0].runs
+      .map((r: { output: string }) => JSON.parse(r.output).summary)
+      .join(","),
+  ).toBe("海燕,海岸");
+  expect(JSON.parse(saved.books[1].runs[0].output).summary).toBe("登山");
+  expect(saved.books[1].runs.length).toBe(1);
+  expect(a.requests().length).toBe(0);
+});

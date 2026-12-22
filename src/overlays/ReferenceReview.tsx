@@ -41,7 +41,7 @@ export function ReferenceReview(p: { app: ApplicationState }) {
                 </View>
               ))}
               <Text class="dark:text-white">
-                请先留存本机全库备份。若缺原文件，选择原始易作
+                请先留存本机全库备份。若缺原文件，选择原始砚舟
                 ZIP，校验通过后取消恢复，再点核对旧卡来源。若原包本身归属异常，请勿覆盖旧库。可在隔离库中修正来源后追加为新书，对照原卡保留改稿。
               </Text>
             </View>

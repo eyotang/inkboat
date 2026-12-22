@@ -1,7 +1,16 @@
+import { hasAgentBatch } from "../core/agentBatch.ts";
 import { signal } from "nsh";
 import { createBatch } from "./batch";
-import { attach, brief, enqueue, result, unchanged } from "../core/queue";
+import {
+  attach,
+  brief,
+  enqueue,
+  result,
+  unchanged,
+  planned,
+} from "../core/queue";
 import { snapshot, write } from "../core/library";
+import { isUnfinished } from "../core/workflowTask";
 import type { Session } from "./session";
 import type { Services } from "./ports";
 export function createQueue(
@@ -18,15 +27,25 @@ export function createQueue(
       .sort((a, b) => (a.step?.order ?? 0) - (b.step?.order ?? 0));
   const next = () => pending()[0];
   const after = () => pending()[1];
-  const batch = createBatch(session, model, () => busy() || !!next(), generate);
+  const automatic = () => isUnfinished(b().workflow) || hasAgentBatch(b());
+  const batch = createBatch(
+    session,
+    model,
+    () => automatic() || busy() || !!next(),
+    generate,
+  );
   const canContinue = () =>
-    !!next()?.step?.goal &&
-    !!after()?.step?.goal &&
+    !!next() &&
+    !!after() &&
+    ((!!next().step?.goal && !!after().step?.goal) ||
+      (!!planned(next(), b().prosePlan) &&
+        !!planned(after(), b().prosePlan))) &&
     unchanged(after()) &&
     !after().step?.key &&
     !!model().trim();
   const output = () => (next() ? result(b(), next()) : undefined);
   function start() {
+    if (automatic()) return message.set("请先完成或停止自动生文");
     if (busy() || failed() || next() || batch.planning()) return;
     edit(() => enqueue(b()));
     message.set(next() ? "" : "没有空白纯文本章节");
@@ -38,10 +57,19 @@ export function createQueue(
   async function generate(previous?: string) {
     const owner = b(),
       c = next();
-    if (busy() || failed() || !ready() || !c || !unchanged(c) || c.step?.key)
+    if (
+      automatic() ||
+      busy() ||
+      failed() ||
+      !ready() ||
+      !c ||
+      !unchanged(c) ||
+      c.step?.key
+    )
       return;
     const step = c.step,
-      chosen = model();
+      chosen = model(),
+      input = brief(c, previous, owner.prosePlan);
     busy.set(true);
     message.set("");
     try {
@@ -55,12 +83,13 @@ export function createQueue(
         model() !== chosen ||
         next() !== c ||
         c.step !== step ||
+        input !== brief(c, previous, owner.prosePlan) ||
         !unchanged(c)
       ) {
         message.set("断点未保存或章节已变更，请核对后重试");
         return;
       }
-      const r = await run(chosen, brief(c, previous), "正文");
+      const r = await run(chosen, input, "正文");
       if (
         !ready() ||
         !data().books.includes(owner) ||
@@ -80,7 +109,7 @@ export function createQueue(
     const owner = b(),
       c = next(),
       r = output();
-    if (!ready() || failed() || busy() || !c) return;
+    if (automatic() || !ready() || failed() || busy() || !c) return;
     if (accept && (!r || !unchanged(c))) return;
     if (more && (!accept || !canContinue())) return;
     const previous = includeTail ? tail() : undefined;
@@ -103,7 +132,7 @@ export function createQueue(
     model,
     canContinue,
     tail,
-    following: () => (after() ? brief(after()) : ""),
+    following: () => (after() ? brief(after(), undefined, b().prosePlan) : ""),
     start,
     pending,
     next,
@@ -113,6 +142,6 @@ export function createQueue(
     generate: () => generate(),
     advance,
     valid: () => !!next() && unchanged(next()),
-    preview: () => (next() ? brief(next()) : ""),
+    preview: () => (next() ? brief(next(), undefined, b().prosePlan) : ""),
   };
 }

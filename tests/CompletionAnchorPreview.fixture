@@ -1,0 +1,133 @@
+import { test, open, expect } from "nsh/test";
+import { initial, type DocumentNode } from "./src/core/library";
+test("原生富文本按光标位置补全，保留尾部空段与角色高亮", async () => {
+  const data = initial(),
+    b = data.books[0],
+    c = b.chapters[0];
+  data.preferences.theme = "light";
+  b.name = "西库来信";
+  b.cards.push({
+    kind: "角色",
+    title: "沈川",
+    character: {
+      aliases: ["阿川"],
+      role: 0,
+      appearance: "穿着褪色的蓝布外套。",
+    },
+    removed: false,
+    content: "",
+  });
+  b.cards.push({
+    kind: "设定",
+    title: "旧码头",
+    world: { type: 0 },
+    removed: false,
+    content: "西库的货船在此卸货。",
+  });
+  c.title = "第1章 雨夜";
+  const tail = "\n".repeat(9);
+  const first = [
+    "沈川把伞靠在墙角，抖落大衣上的雨水。",
+    "窗外，旧码头的灯光在雨里晃了两下。",
+    "屋里的人背对着门，正坐在煤油灯下读信。",
+    "“阿川，你来迟了。”",
+    "他从衣袋里取出一张折成四折的船票，递了过去。",
+    "那人看也没看，只把一封信推到桌边。",
+    "纸面上有一圈淡淡的水痕。",
+    "信里说，下一班渡船要等明天早上才能到。",
+    "沈川听见远处有汽笛声传来。",
+    "他走到窗前，隔着雨幕往旧码头望去。",
+    "水面上多了一道熟悉的灯影。",
+    "沈川把那封信收进了口袋，",
+  ].join("\n");
+  c.body = first + tail;
+  const doc: DocumentNode = {
+    type: "doc",
+    content: c.body.split("\n").map((text, i) => ({
+      type: "paragraph",
+      content: text
+        ? [{ type: "text", text, marks: i === 11 ? [{ type: "bold" }] : [] }]
+        : [],
+    })),
+  };
+  c.formatted = { body: c.body, doc };
+  c.rich = doc;
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "model.local.remembered": "fiction",
+    },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  async function snap(name: string, body: string) {
+    await a.wait(430);
+    expect(a.value("id:draft")).toBe(body + tail);
+    console.log(
+      name,
+      "ghost",
+      a.layout("id:inlineGhost"),
+      "scroll",
+      a.layout("id:chapterThumb")?.y,
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await snap("before", first);
+  await a.drag("id:draft", { x: 1, y: 0 });
+  await a.keyboard.press("mod+down");
+  await a.wait(250);
+  for (let j = 0; j < tail.length; j++) await a.keyboard.press("left");
+  const typed = "低声说，",
+    entered = first + typed,
+    accepted = entered + "船已经靠岸。";
+  await a.type("id:draft", typed);
+  await a.wait(380);
+  expect(a.value("id:draft")).toBe(entered + tail);
+  await a.waitFor("id:inlineGhost");
+  await snap("ghost", entered);
+  const { x, y } = a.layout("id:inlineGhost")!;
+  const delta = -95;
+  await a.scroll("id:draft", delta);
+  await snap("moved", entered);
+  expect(Math.abs(a.layout("id:inlineGhost")!.y - y + delta) < 2).toBe(true);
+  expect(a.layout("id:inlineGhost")!.x).toBe(x);
+  const scroll = a.layout("id:chapterThumb")!.y;
+  async function verify(body: string, words: number) {
+    expect(Math.abs(a.layout("id:chapterThumb")!.y - scroll) < 2).toBe(true);
+    for (const key of ["primary", "copy"]) {
+      const rich = JSON.parse(a.storage()["probe.rich." + key]);
+      expect(rich.formatted.body).toBe(body + tail);
+      expect(rich.formatted.doc.content.length).toBe(21);
+      expect(rich.formatted.doc.content[11].content[0].marks[0].type).toBe(
+        "bold",
+      );
+      expect(Object.values(rich.aiDays)[0] ?? 0).toBe(words);
+      expect(rich.runs).toBe(1);
+      console.log(
+        key,
+        body.length,
+        rich.formatted.doc.content.length,
+        words,
+        "AI",
+      );
+    }
+  }
+  await a.keyboard.press("tab");
+  await snap("accepted", accepted);
+  await verify(accepted, 6);
+  await a.press("id:draft-undo");
+  await snap("undo", entered);
+  await verify(entered, 0);
+  await a.press("id:draft-redo");
+  await snap("redo", accepted);
+  await verify(accepted, 6);
+  expect(a.requests().length).toBe(0);
+}, 60000);

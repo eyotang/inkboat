@@ -1,0 +1,53 @@
+import { LibraryLock, StudyLock } from "inkboat-native";
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+import { createRepository } from "./src/persistence/repository";
+import { studyPlan } from "./src/core/report";
+import { studyHash } from "./src/exchange/breakdown";
+desktop.libraryLock = LibraryLock;
+desktop.studyLock = StudyLock;
+desktop.pick = async () => {
+  const repo = createRepository(desktop, () => {});
+  const { data } = await repo.load();
+  const b = data.books[0];
+  const id = StudyLock.enter(String(b.localBookId), "[1]");
+  if (!id || StudyLock.enter(String(b.localBookId), "[1]"))
+    throw Error("锁失效");
+  const row = studyPlan(b, studyHash).items[0];
+  const c = b.chapters[0];
+  c.studyWork = { key: row.key, state: "pending" };
+  repo.save(JSON.stringify(data));
+  await repo.drain();
+  setTimeout(async () => {
+    delete c.studyWork;
+    c.studyId = 1;
+    b.runs.push({
+      task: "拆解",
+      model: "样例",
+      time: Date.parse("2026-12-22T09:50:00+08:00"),
+      inputTokens: 0,
+      outputTokens: 0,
+      applied: false,
+      studyId: 1,
+      study: row.key,
+      output: JSON.stringify({
+        summary: "一封旧信把船娘引向渡口。",
+        outline: [
+          {
+            title: "来信",
+            text: "旧信落在船头。",
+            startPara: 1,
+            endPara: 2,
+            tags: [{ text: "悬念" }],
+          },
+        ],
+      }),
+    });
+
+    repo.save(JSON.stringify(data));
+    await repo.drain();
+    StudyLock.leave(id);
+  }, 4500);
+  return undefined;
+};
+start(undefined, "desktop");

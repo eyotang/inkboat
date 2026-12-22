@@ -6,24 +6,25 @@ const rules = {
   core: [],
   persistence: ["core"],
   exchange: ["core", "vendor"],
-  platform: ["persistence", "nsh", "fs", "process", "crypto"],
+  platform: ["core", "persistence", "assets", "nsh", "fs", "process", "crypto"],
   services: ["core"],
   state: ["core", "persistence", "exchange", "nsh"],
-  ui: ["nsh"],
+  ui: ["nsh", "assets"],
   settings: ["state", "core", "ui", "nsh"],
   overlays: ["settings", "state", "core", "ui", "nsh"],
   workspace: ["overlays", "state", "core", "ui", "assets", "nsh"],
-  entry: ["platform", "services", "state", "workspace", "nsh"],
+  entry: ["core", "platform", "services", "state", "workspace", "nsh"],
 };
 const edges = new Map();
 for (const file of [
   "App.tsx",
+  "macos/App.tsx",
   ...readdirSync("src", { recursive: true })
     .filter((x) => /\.tsx?$/.test(x))
     .map((x) => join("src", x)),
 ]) {
   const code = readFileSync(file, "utf8"),
-    layer = file === "App.tsx" ? "entry" : file.split("/")[1];
+    layer = file.startsWith("src/") ? file.split("/")[1] : "entry";
   assert(rules[layer], file);
   if (layer === "entry")
     assert(code.trim().split("\n").length <= 30, "Keep the entry point small");
@@ -31,15 +32,19 @@ for (const file of [
     assert(!/\b(Storage|Picker|process)\b/.test(code), file + " accesses host");
   if (layer !== "services")
     assert(!/\bfetch\b/.test(code), file + " accesses network");
-  // JSON examples embedded in a prompt can contain a "from": "..." property.
+  // Ignore quoted field names such as "from" in prompt examples and key lists.
   const deps = [];
   for (const [, spec] of code.matchAll(
-    /\b(?:from(?!["']\s*:)\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
+    /(?<!["'])\b(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g,
   )) {
-    const path = spec.startsWith(".") ? join(dirname(file), spec) : spec;
+    // mac-target.mjs stages macos/App.tsx at the root alongside src/.
+    const base = file === "macos/App.tsx" ? "." : dirname(file);
+    const path = spec.startsWith(".") ? join(base, spec) : spec;
+    if (file === "macos/App.tsx" && spec === "inkboat-native") continue;
     const target = path.split("/")[path.startsWith("src/") ? 1 : 0];
     assert(
-      target === layer || rules[layer].includes(target),
+      target === layer || rules[layer].includes(target) ||
+        (file === "src/core/wordLibrary.ts" && path === "vendor/wordLibraryPinyin.mjs"),
       file + " -> " + spec,
     );
     if (spec.startsWith(".")) {

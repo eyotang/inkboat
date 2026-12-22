@@ -1,0 +1,94 @@
+import { test, open, expect } from "nsh/test";
+import { historyBook } from "./tests/historyBook";
+test("输入后立即请求关闭窗口，主副文件都留有本次短稿", async () => {
+  const lib = historyBook();
+  lib.books[0].index = 1;
+  const [first, second] = lib.books[0].chapters;
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("继续写作");
+  await a.type("id:draft", "关窗稿");
+  const body = second.body + "关窗稿";
+  expect(a.value("id:draft")).toBe(body);
+  await a.window("main").pressClose();
+  await a.wait(1800);
+  expect(a.windowIds().length).toBe(0);
+  for (const slot of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe.history." + slot]);
+    expect(saved.index).toBe(1);
+    expect(saved.first).toBe(first.body);
+    expect(saved.second).toBe(body);
+    expect(saved.history).toEqual([body, ...second.history]);
+    console.log(
+      "closed",
+      slot,
+      saved.index,
+      saved.history.length,
+      saved.second.slice(-3),
+    );
+  }
+}, 30000);
+for (const fault of ["primary", "copy"])
+  test(
+    "关窗时拒绝丢稿，继续编辑重试 " + fault,
+    async () => {
+      const lib = historyBook();
+      lib.books[0].index = 1;
+      const [first, second] = lib.books[0].chapters;
+      const raw = JSON.stringify(lib);
+      const a = await open("./App.tsx", {
+        platform: "macos",
+        width: 1512,
+        height: 875,
+        network: {},
+        storage: {
+          "library.v1": raw,
+          "library.v1.backup": raw,
+          "probe.fault": fault,
+        },
+      });
+      await a.waitFor("已保存");
+      await a.press("继续写作");
+      await a.type("id:draft", "关窗故障样本");
+      await a.window("main").pressClose();
+      const warning =
+        fault === "primary"
+          ? "本次修改未保存，退出将丢失修改"
+          : "主文件已写入，副本写入失败";
+      await a.waitFor(warning);
+      expect(a.windowIds().length).toBe(1);
+      await a.waitFor("确认仍要关闭");
+      const body = second.body + "关窗故障样本";
+      expect(a.value("id:draft")).toBe(body);
+      console.log("blocked", fault, warning);
+      await a.press("继续编辑");
+      await a.type("id:draft", "重试");
+      expect(a.shows("确认仍要关闭")).toBe(false);
+      await a.waitFor("已保存");
+      await a.window("main").pressClose();
+      await a.wait(1500);
+      expect(a.windowIds().length).toBe(0);
+      for (const slot of ["primary", "copy"]) {
+        const saved = JSON.parse(a.storage()["probe.history." + slot]);
+        expect(saved.first).toBe(first.body);
+        expect(saved.second).toBe(body + "重试");
+        expect(saved.history[0]).toBe(saved.second);
+        expect(saved.history.slice(-3)).toEqual(second.history);
+        console.log(
+          "retry",
+          fault,
+          slot,
+          saved.history.length,
+          saved.second.slice(-2),
+        );
+      }
+    },
+    30000,
+  );

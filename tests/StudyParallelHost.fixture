@@ -1,0 +1,87 @@
+import { LibraryLock } from "inkboat-native";
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+desktop.libraryLock = LibraryLock;
+desktop.pick = async () => {
+  const bytes = new TextEncoder().encode("第一章 夜航\n星火照亮山路。");
+  const name = "星火.txt";
+  return {
+    name,
+    file: {
+      size: bytes.length,
+      async arrayBuffer() {
+        return bytes.buffer;
+      },
+      async text() {
+        throw Error();
+      },
+    },
+  };
+};
+const atomic = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await atomic(path, raw);
+  if (path.endsWith("/inkboat-library.json")) {
+    const stored = await desktop.readText(path);
+    if (stored !== raw) throw Error("主库回读不一致");
+    await desktop.storage.setItem("probe.saved", stored);
+  }
+};
+
+let release: () => void;
+const ready = new Promise<void>((resolve) => {
+  release = resolve;
+});
+let calls = 0;
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (model, idea, task) => {
+          const expected = ["潮声拍岸", "星火照亮山路", "海燕归来"];
+          const n = calls++;
+          if (task !== "拆解" || !expected[n] || !idea.includes(expected[n]))
+            throw Error("请求章节错误");
+          if (n === 0) await ready;
+          if (n === 1) release();
+          await new Promise<void>((resolve) =>
+            setTimeout(resolve, [2600, 3950, 120][n]),
+          );
+          return {
+            model,
+            task,
+            time: Date.now(),
+            inputTokens: 1,
+            outputTokens: 1,
+            applied: false,
+            output: JSON.stringify({ summary: ["海岸", "登山", "海燕"][n] }),
+          };
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

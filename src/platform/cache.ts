@@ -1,12 +1,12 @@
 import { readdir, lstat, unlink } from "fs/promises";
 import process from "process";
-const allowed = /^rank-[124]-[01]-[0-5]\.json$/;
+import { rankFileName } from "../core/space";
 export async function rankFiles() {
   const base = process.dataDir;
   if (!base) throw Error();
   const rows = [];
   for (const name of await readdir(base)) {
-    if (!allowed.test(name)) continue;
+    if (!rankFileName(name)) continue;
     const s = await lstat(base + "/" + name);
     if (s.isFile()) rows.push({ name, size: s.size, time: s.mtimeMs });
   }
@@ -17,7 +17,7 @@ export async function removeRank(entry: {
   size: number;
   time: number;
 }) {
-  if (!process.dataDir || !allowed.test(entry.name)) throw Error();
+  if (!process.dataDir || !rankFileName(entry.name)) throw Error();
   const path = process.dataDir + "/" + entry.name;
   const s = await lstat(path);
   if (!s.isFile() || s.size !== entry.size || s.mtimeMs !== entry.time)

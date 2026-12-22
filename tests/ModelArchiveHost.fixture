@@ -1,0 +1,195 @@
+import { initial, chapter } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  d.books[0].chapters.push({
+    ...chapter(2),
+    title: "潮生",
+    body: "岸上有人提着灯。船夫指向河对岸。\n雨落在他的斗笠上。",
+  });
+  d.books[0].chapters.push({
+    ...chapter(3),
+    title: "归航",
+    body: "这是写作时的章节。",
+  });
+  d.books[0].index = 2;
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        const pkg = unpack(exportArchive(d));
+        delete pkg.files["local-storage.json"];
+        const row = {
+          protocol: "openai_compatible",
+          scene: "text",
+          baseUrl: "https://api.deepseek.com",
+          provider: "deepseek",
+          status: 1,
+          maxContext: 128000,
+          maxOutputTokens: 8192,
+          apiKey: "model-secret-fixture",
+          testWaitSeconds: 300,
+        };
+        pkg.settings["ew-local-ai-models"] = JSON.stringify({
+          version: 1,
+          models: [
+            {
+              ...row,
+              id: -1,
+              modelCode: "deepseek-chat",
+              name: calls ? "同编号的其他名称" : "墨海助手",
+              sort: 1,
+            },
+            {
+              ...row,
+              id: -2,
+              modelCode: "qwen3:8b",
+              name: "本机提纲",
+              baseUrl: "http://127.0.0.1:11434/v1",
+              provider: "local",
+              sort: 2,
+            },
+            {
+              ...row,
+              id: -3,
+              scene: "image",
+              modelCode: "gpt-image-1",
+              name: "云舟画师",
+              provider: "openai",
+              baseUrl: "https://api.openai.com/v1",
+              sort: 3,
+            },
+            {
+              ...row,
+              id: -4,
+              modelCode: "deepseek-reasoner",
+              name: "停用的旧模型",
+              status: 0,
+              sort: 4,
+            },
+            ...(calls
+              ? [
+                  {
+                    ...row,
+                    id: -5,
+                    modelCode: "gpt-4.1",
+                    name: "新评审",
+                    provider: "openai",
+                    baseUrl: "https://api.openai.com/v1",
+                    sort: 5,
+                  },
+                ]
+              : []),
+          ],
+          preferences: {
+            text_assist: calls ? "-5" : "-1",
+            workflow_book: "-2",
+            image_generation: "-3",
+            agent_planner: "-1",
+            agent_writer: "-2",
+            agent_critic: "-1",
+            agent_indexer: "-1",
+            weixin: "-2",
+            background: "-2",
+          },
+        });
+        const incoming = pack(pkg);
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const slots = app.models.slots;
+        const bank = await slots.snapshot();
+        const assistant = "[远程:deepseek] deepseek-chat";
+        if (
+          bank.text.length !== 3 + calls ||
+          bank.text[0].name !== "墨海助手" ||
+          bank.text[2].enabled ||
+          slots.saved("text_assist") !== assistant ||
+          app.completion.selected() !== assistant ||
+          app.models.scenes.writer.resolve() !== assistant ||
+          slots.saved("workflow_book") !== "[v1] qwen3:8b" ||
+          slots.saved("image_generation") !== "[远程:openai] gpt-image-1" ||
+          Object.keys(bank.choices).length !== 8 ||
+          JSON.stringify(bank).includes("model-secret-fixture")
+        )
+          throw Error("model mapping");
+        console.log(
+          "PASS nine model choices, writing and completion",
+          bank.text.length,
+          "text, one image, no API key",
+        );
+        calls++;
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(await desktop.readBytes(path), "probe");
+          const safety = path.includes("/砚舟安全备份-");
+          const model = saved.models?.bank;
+          if (
+            !safety &&
+            (!model ||
+              model.text.length !== 3 ||
+              model.text[0].ewId !== -1 ||
+              JSON.stringify(
+                unpack(await desktop.readBytes(path)).settings,
+              ).includes("model-secret-fixture"))
+          )
+            throw Error("ZIP");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            model?.text.length ?? 0,
+            "text models",
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

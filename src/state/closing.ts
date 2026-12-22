@@ -1,30 +1,51 @@
 import { signal } from "nsh";
 import { snapshot } from "../core/library";
 import type { Session } from "./session";
-export function createClosing({
-  c,
-  ready,
-  edit,
-  repo,
-  status,
-  hasFiles,
-  resolving,
-  loading,
-  conflict,
-}: Session) {
+export function createClosing(
+  {
+    c,
+    access,
+    ready,
+    edit,
+    repo,
+    status,
+    hasFiles,
+    resolving,
+    loading,
+    conflict,
+  }: Session,
+  interrupt?: () => void,
+  drainPosition?: () => Promise<void>,
+  backupOnExit?: () => Promise<boolean>,
+  restartApp?: () => void | Promise<void>,
+  onCancel?: () => void,
+) {
   const warning = signal(""),
     composing = signal(false);
   const busy = signal(false);
   let bypass = -1;
+  const pending = new Set<() => boolean>();
+  function beforeLeave(check: () => boolean) {
+    pending.add(check);
+    return () => {
+      pending.delete(check);
+    };
+  }
+  const flush = () =>
+    !composing() && Array.from(pending).every((check) => check());
   function cancel() {
     bypass = -1;
     warning.set("");
   }
-  async function request() {
+  async function check(afterRestore = false) {
     if (busy()) return false;
     cancel();
     if (composing()) {
       warning.set("请先完成或取消输入法组词，再关闭");
+      return false;
+    }
+    if (!flush()) {
+      warning.set("请先保存或取消当前编辑");
       return false;
     }
     if (!ready()) {
@@ -40,11 +61,34 @@ export function createClosing({
     }
     busy.set(true);
     try {
-      if (!repo.current()) return true;
-      if (hasFiles && c().body && !status().includes("失败")) {
-        const before = c().history;
-        snapshot(c());
-        if (before !== c().history) edit(() => {});
+      // Interrupting a workflow can remove its lock while the preview is still visible.
+      if (afterRestore) await repo.retryRestoredCopy();
+      const draft = c();
+      const capture =
+        !afterRestore &&
+        hasFiles &&
+        !draft.workflowIncomplete &&
+        !access.contentLocked(draft);
+      interrupt?.();
+      await drainPosition?.();
+      if (!repo.current() && !backupOnExit) return true;
+      if (
+        repo.current() &&
+        capture &&
+        c() === draft &&
+        draft.body &&
+        !draft.workflowIncomplete &&
+        !access.contentLocked(draft) &&
+        !status().includes("失败")
+      ) {
+        if (snapshot(draft)) edit(() => {});
+      }
+      const backup = backupOnExit?.();
+      const revision = repo.current();
+      const backedUp = await backup;
+      if (backup && revision !== repo.current()) {
+        warning.set("内容已变化，请重新确认关闭");
+        return false;
       }
       const saved = await repo.drain();
       if (!ready() || composing() || saved.revision !== repo.current()) {
@@ -60,6 +104,11 @@ export function createClosing({
         );
         return false;
       }
+      if (backedUp === false) {
+        bypass = saved.revision;
+        warning.set("书库已保存，部分砚舟备份写入失败。可重试或继续退出");
+        return false;
+      }
       return true;
     } catch {
       warning.set("关窗检查失败，请先导出备份");
@@ -70,5 +119,25 @@ export function createClosing({
   }
   const canLeave = () =>
     bypass === repo.current() && ready() && !composing() && !busy();
-  return { request, cancel, canLeave, warning, composing };
+  return {
+    request: () => check(),
+    // NSH restarts directly without a quitRequest event.
+    restart:
+      restartApp &&
+      (async () => {
+        if (!(await check(true))) return false;
+        await restartApp();
+        return true;
+      }),
+    cancel() {
+      cancel();
+      onCancel?.();
+    },
+    canLeave,
+    warning,
+    composing,
+    beforeLeave,
+    flush,
+    busy,
+  };
 }

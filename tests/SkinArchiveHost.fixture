@@ -1,0 +1,114 @@
+import { initial } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  const image = "data:image/jpeg;base64,SAMPLE_IMAGE";
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        d.preferences.skin = calls ? "竹影清风" : "自定义背景";
+        d.preferences.theme = "light";
+        d.preferences.paperTone = calls ? "green" : "yellow";
+        const incoming = exportArchive(
+          d,
+          undefined,
+          true,
+          true,
+          undefined,
+          undefined,
+          true,
+          undefined,
+          calls ? null : image,
+        );
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const p = app.session.data().preferences;
+        if (calls === 0) {
+          if (
+            p.skin !== "自定义背景" ||
+            p.paperTone !== "yellow" ||
+            !p.skinFile ||
+            (await app.skin.snapshot(p)) !== image
+          )
+            throw Error("custom");
+        } else if (
+          p.skin !== "竹影清风" ||
+          p.paperTone !== "green" ||
+          p.skinFile
+        )
+          throw Error("preset");
+        console.log("PASS restored", p.skin, p.paperTone);
+        calls++;
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.includes("/custom-skin-"))
+          await desktop.storage.setItem("probe.staged", "1");
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(
+            await desktop.readBytes(path),
+            "probe",
+          ).appearance;
+          const safety = path.includes("/砚舟安全备份-");
+          if (
+            safety
+              ? saved.patch.skin !== "水墨云烟" || saved.image
+              : saved.image !== image || saved.patch.paperTone !== "yellow"
+          )
+            throw Error("wrong ZIP");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            saved.patch.skin,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

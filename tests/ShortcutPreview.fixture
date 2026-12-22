@@ -1,0 +1,132 @@
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+test("取词、撤销重做、妙笔段落和整章、侧栏伸缩、跨章和焦点隔离", async () => {
+  const data = editingBook(),
+    raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  const [first, second] = data.books[0].chapters;
+  let draft = first.body;
+  const keys = async (...names: string[]) => {
+    for (const k of names) await a.keyboard.press(k);
+  };
+  async function select(n: number) {
+    await a.wait(380);
+    await a.hover("id:sheetLeft");
+    await a.press("取词");
+    await a.waitFor("id:wordPickerSearch");
+    await keys("escape");
+    await a.hover("id:sheetLeft");
+    await a.wait(250);
+    await keys("mod+up");
+    for (let i = 0; i < n; i++) await keys("shift+right");
+    if (n) await a.waitFor("id:selectionMenu");
+  }
+  async function shot(name: string, wait = 340) {
+    await a.wait(wait);
+    console.log("scene", name);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(draft);
+    for (const id of "selectionMenu wordLibraryPicker wordPickerHeader wordPickerField wordChoice-0 wordChoice-1 wordChoice-2 wordChoice-3 wordPickerEmpty wordPickerFooter miaobiPanel miaobiHeader miaobiWand miaobiGreeting miaobiSuggestions miaobiHint-0 miaobiComposer miaobiBar miaobiQuotes miaobiDrop-0 miaobiDrop-1 miaobiDrop-2 miaobiInput miaobiFooter findPanel".split(
+      " ",
+    )) {
+      const rect = a.layout("id:" + id);
+      if (rect) console.log("bounds", id, rect);
+    }
+    await a.screenshot("./" + name + ".png");
+  }
+  async function quote(count: number, label: string, name: string) {
+    await keys("mod+l");
+    await a.waitFor(label);
+    await a.waitFor("共 " + count + " 字");
+    console.log("quote", count, label);
+    await shot(name, 2050);
+  }
+  await select(2);
+  await shot("selection");
+  await keys("mod+shift+l");
+  await a.waitFor("id:wordPickerSearch");
+  await keys("mod+shift+l");
+  await shot("picker");
+  await a.type("id:wordPickerSearch", "zzzz");
+  await keys("enter");
+  await a.waitFor("没有匹配的词条");
+  await shot("missing");
+  await a.press("清空词条搜索");
+  await a.type("id:wordPickerSearch", "lzx");
+  await a.waitFor("id:wordChoice-0");
+  await shot("initials");
+  await a.press("清空词条搜索");
+  await keys("down", "down");
+  await shot("choice");
+  await keys("enter");
+  draft = "岑野" + first.body.slice(2);
+  await shot("insert", 920);
+  await keys("mod+z");
+  draft = first.body;
+  await shot("undo");
+  await keys("mod+shift+z");
+  draft = "岑野" + first.body.slice(2);
+  await shot("redo");
+  await keys("mod+z", "mod+shift+l");
+  await a.waitFor("id:wordPickerSearch");
+  await keys("escape");
+  draft = first.body;
+  await keys("mod+l");
+  await a.waitFor("选区已添加到妙笔对话");
+  await a.waitFor("共 2 字");
+  await shot("quote");
+  await shot("line", 1900);
+  await quote(4, "第1章 回潮 · 第1段", "duplicate");
+  await keys("right");
+  await quote(337, "第1章 回潮 · 全文", "whole");
+  await a.press("id:miaobiDrop-0");
+  await a.waitFor("共 335 字");
+  await shot("drop");
+  await a.press("清空引用");
+  await a.waitFor("共 0 字");
+  await shot("clear");
+  await select(13);
+  await quote(13, "第1章 回潮 · 1-2段", "multi");
+  await a.press("展开妙笔");
+  await shot("wide");
+  await a.press("缩小妙笔");
+  await a.press("id:chapter-1");
+  draft = second.body;
+  await select(0);
+  await quote(53, "第2章 灯塔 · 全文", "cross");
+  await a.type("id:bookSearch", "");
+  await keys("mod+shift+l");
+  expect(a.shows("id:wordPickerSearch")).toBe(false);
+  await shot("guard");
+  await a.type("id:miaobiInput", "灯塔值班记录是谁写的？");
+  await keys("mod+shift+l");
+  expect(a.shows("id:wordPickerSearch")).toBe(false);
+  await a.waitFor("共 64 字");
+  await shot("question");
+  await a.press("收起妙笔");
+  await select(3);
+  await keys("mod+f");
+  await a.waitFor("id:find");
+  expect(a.value("id:find")).toBe("林知夏");
+  await shot("find");
+  await a.clear("id:find");
+  await a.type("id:find", "灯塔");
+  await keys("enter", "mod+shift+l");
+  expect(a.shows("id:wordPickerSearch")).toBe(false);
+  await shot("match", 800);
+  for (const slot of ["primary", "copy"]) {
+    const row = JSON.parse(a.storage()["probe." + slot]);
+    expect(row.body).toBe(first.body);
+    console.log("verified", slot, row.body.slice(0, 10));
+  }
+}, 120000);

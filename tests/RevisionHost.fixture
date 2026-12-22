@@ -1,0 +1,68 @@
+import { createSound } from "./src/platform/sound";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { desktop } from "./src/platform/desktop";
+import { createApplication } from "./src/state/application";
+import { networkServices } from "./src/services/network";
+import { toolChat } from "./src/services/toolChat";
+import { Workspace } from "./src/workspace/Workspace";
+import { decode } from "./src/core/library";
+const call = (name: string, args: object) => ({
+  role: "assistant",
+  content: "",
+  tool_calls: [{ function: { name, arguments: args } }],
+});
+const messages = [
+  call("read_chapter", { chapterId: "1", purpose: "revision" }),
+  call("write_prose", { chapterId: "1", selection: "船头的灯一闪。" }),
+  { role: "assistant", content: "船头只剩一点微光。" },
+  ...[
+    "汽笛响了。沈川看着灯塔没入夜色。",
+    "汽笛声在雨中响起。\n沈川站在甲板上，直到旧港的最后一盏灯消失。",
+  ].flatMap((content) => [
+    call("read_chapter", { chapterId: "1", purpose: "revision" }),
+    call("write_prose", { chapterId: "1" }),
+    { role: "assistant", content },
+  ]),
+];
+const disk = {
+  ...desktop,
+  async atomic(path: string, raw: string | Uint8Array) {
+    await desktop.atomic(path, raw);
+    if (path.endsWith("/inkboat-library.json")) {
+      const stored = await desktop.readText(path);
+      if (stored !== raw) throw Error("primary mismatch");
+      const book = decode(stored).books[0];
+      await desktop.storage.setItem(
+        "probe.saved",
+        JSON.stringify({ chapter: book.chapters[0], run: book.runs[0] }),
+      );
+    }
+  },
+};
+function App() {
+  const app = createApplication(disk, {
+    sound: createSound(),
+    ...networkServices(),
+    toolChat: (model, text, steps, signal) =>
+      toolChat(model, text, steps, signal, async (url, options) => {
+        if (
+          url !== "http://127.0.0.1:11434/api/chat" ||
+          !messages.length ||
+          !options.body
+        )
+          throw Error("unexpected request");
+        const message = messages.shift();
+        return { ok: true, json: async () => ({ done: true, message }) };
+      }),
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

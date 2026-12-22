@@ -1,0 +1,80 @@
+import { expect, open, test } from "nsh/test";
+import { annotationBook } from "./tests/annotationBook";
+test("长章的角色别名与设定高亮随视口更新", async () => {
+  const data = annotationBook(),
+    b = data.books[0],
+    c = b.chapters[0];
+  const middle =
+    "潮生记得，雾散开的时候，沈川曾在这座旧港等了一夜。那时他还叫阿川，喜欢在海边的礁石上画画。远处的船影起初只有针尖那么大，几乎融进了天边的一线白光里。船靠岸后，林知夏提着一只柳条箱走下来，隔着半条街向他招手。";
+  c.body = [
+    c.body,
+    ...Array.from({ length: 1500 }, (_, i) => "第" + (i + 1) + "日。" + middle),
+    "最后一日。沈川在信末写下了两个字：潮生。",
+  ].join("\n");
+  expect(c.body.length > 150000).toBe(true);
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 905,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 905);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  async function capture(name: string) {
+    await a.wait(480);
+    expect(a.value("id:draft") === c.body).toBe(true);
+    console.log(name, c.body.length, a.layout("id:chapterThumb")?.y);
+    await a.screenshot("./" + name + ".png");
+  }
+  await capture("opening");
+  await a.setViewport(1512, 875);
+  await a.wait(240);
+  await a.setViewport(1512, 905);
+  await a.wait(330);
+  const start = a.layout("id:chapterThumb")!.y;
+  await a.scroll("id:draft", 42);
+  await a.wait(280);
+  await a.hover("id:draft");
+  await a.waitFor("2条关联");
+  await capture("hover");
+  await a.press("id:dismissEntity");
+  await a.waitFor("id:entityNotice");
+  await capture("dismissed");
+  await a.press("偏好");
+  await a.press("id:dismissedList");
+  await a.scroll("id:writingPrefScroll", 215);
+  await a.press("恢复 潮生 的高亮");
+  await a.press("完成");
+  await a.waitFor("已恢复“潮生”的自动高亮");
+  await capture("restored");
+  await a.drag("id:chapterThumb", { x: 0, y: 340 });
+  await capture("middle");
+  const y = a.layout("id:chapterThumb")!.y;
+  expect(y > start + 10).toBe(true);
+  await a.wait(240);
+  await a.drag("id:chapterThumb", { x: 0, y: 450 });
+  await a.wait(280);
+  await a.drag("id:chapterThumb", { x: 0, y: 86 });
+  await a.wait(280);
+  await a.scroll("id:draft", 12500);
+  await capture("ending");
+  const track = a.layout("id:chapterTrack")!,
+    thumb = a.layout("id:chapterThumb")!;
+  console.log("bottom inset", track.y + track.height - thumb.y - thumb.height);
+  expect(
+    Math.abs(track.y + track.height - thumb.y - thumb.height - 4) < 2,
+  ).toBe(true);
+  expect(a.layout("id:chapterThumb")!.y > y).toBe(true);
+  await a.press("id:chapterTop");
+  await capture("back");
+  expect(a.layout("id:chapterThumb")!.y < start + 10).toBe(true);
+  const saved = JSON.parse(a.storage()["probe.chapter"]);
+  expect(saved.body === c.body).toBe(true);
+  expect(saved.formatted).toBe(null);
+  expect(saved.dismissed).toEqual([]);
+  expect(a.requests().length).toBe(0);
+});

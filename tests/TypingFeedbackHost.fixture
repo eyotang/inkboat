@@ -1,0 +1,125 @@
+import {
+  Canvas,
+  View,
+  Text,
+  Sound,
+  createAnimatedValue,
+  signal,
+  mount,
+} from "nsh";
+import { Button } from "nsh/base";
+import { Window } from "nsh/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createSound } from "./src/platform/sound";
+import { typingEffects } from "./src/core/library";
+import { typingSounds } from "./src/core/typingSound";
+import { typingBurst } from "./src/core/typingBurst";
+import { themes } from "./src/core/skin";
+import { paintBurst, burstStyle } from "./src/workspace/TypingPaint";
+const times = [0, 50, 120, 200, 350, 500, 750, 1000];
+function Frames() {
+  const dark = signal(false);
+  const status = signal("加载中");
+  async function audio() {
+    if (!(await Sound.available())) throw Error("当前宿主无法播放");
+    let played = 0,
+      freed = 0;
+    let selected = 0;
+    const player = createSound(async (src) => {
+      const clip = await Sound.load(src);
+      const ms = Math.round(clip.duration * 1000);
+      if (Math.abs(ms - [0, 80, 60, 50, 85, 500][selected]) > 1)
+        throw Error("音频长度 " + ms);
+      console.log("decoded", selected, ms);
+      return {
+        play(options) {
+          clip.play({ ...options, volume: 0 });
+          played++;
+        },
+        stop() {
+          clip.stop();
+        },
+        dispose() {
+          clip.dispose();
+          freed++;
+        },
+      };
+    });
+    for (const item of typingSounds) {
+      selected = item.tone;
+      await player.set(selected);
+      player.play();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (played !== 5 || freed !== 5)
+      throw Error("音频计数 " + played + "/" + freed);
+    console.log("played at volume 0", played, "disposed", freed);
+    status.set("五种声音已解码");
+  }
+  void audio().catch((e) => status.set(String(e)));
+  const theme = () => (dark() ? themes.dark : themes.new);
+  function row(
+    kind: Exclude<(typeof typingEffects)[number]["value"], "none">,
+    name: string,
+  ) {
+    const samples = [
+      0.112, 0.74, 0.79, 0.11, 0.66, 0.45, 0.9, 0.95, 0.6, 0.43, 0.66, 0.5,
+      0.78, 0.2, 0.8, 0.57, 0.02, 0.69, 0.32, 0.17, 0.5,
+    ];
+    const burst = () => {
+      let index = 0;
+      return typingBurst(kind, theme(), () => samples[index++]);
+    };
+    return (
+      <View class="flex-row items-center" style={{ height: 159 }}>
+        <Text style={{ width: 140, color: theme().ink, fontSize: 18 }}>
+          {name}
+        </Text>
+        {times.map((ms) => {
+          const elapsed = createAnimatedValue(ms);
+          return (
+            <Canvas
+              style={{ width: 164, height: 158, ...burstStyle(kind, elapsed) }}
+              draw={(cx) => paintBurst(cx, elapsed, burst())}
+            />
+          );
+        })}
+      </View>
+    );
+  }
+  return (
+    <View
+      class="flex-1"
+      style={{ paddingHorizontal: 28, backgroundColor: theme().surface }}
+    >
+      <View class="flex-row items-center" style={{ height: 75 }}>
+        <Button
+          onPress={() => dark.set(!dark())}
+          testID="theme"
+          style={{ width: 140 }}
+        >
+          <Text style={{ color: theme().secondary }}>{status()}</Text>
+        </Button>
+        {times.map((ms) => (
+          <Text
+            style={{
+              color: theme().secondary,
+              width: 164,
+              textAlign: "center",
+            }}
+          >
+            {ms + " ms"}
+          </Text>
+        ))}
+      </View>
+      {typingEffects.map((item) =>
+        item.value === "none" ? null : row(item.value, item.label),
+      )}
+    </View>
+  );
+}
+mount(() => (
+  <Window id="main" {...mainWindow("desktop")}>
+    {Frames}
+  </Window>
+));

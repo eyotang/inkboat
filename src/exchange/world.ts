@@ -94,6 +94,8 @@ export function writeWorld(
     if (card.world) {
       if (card.world.type !== (row.type ?? 5)) row.type = card.world.type;
       const group = card.world.group?.trim() ?? "";
+      const selected=groups.find(g=>String(g.id)===card.material?.groupId&&g.title.trim()===group);
+      if(selected&&String(row.groupId)!==String(selected.id))row.groupId=selected.id;
       if ((names.get(String(row.groupId))?.trim() ?? "") !== group) {
         const matches = groups.filter((g) => g.title.trim() === group);
         if (matches.length > 1) throw Error("设定归属存在同名分组");

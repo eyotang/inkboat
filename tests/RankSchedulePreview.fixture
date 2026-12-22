@@ -1,0 +1,50 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS 常看榜单、首页风向及频控", async () => {
+  const d = initial();
+  d.books[0].name = "旧港";
+  d.preferences.archiveDir = "归档";
+  d.preferences.theme = "light";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "ranks.mode.v1": "auto",
+      "ranks.settings.v1": JSON.stringify({ viewedSourceIds: [1, 2] }),
+    },
+  });
+  await a.waitFor("已保存", { timeout: 30000 });
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  await a.press("榜单风向");
+  await a.waitFor("今日自动抓取 2 个榜单", { timeout: 20000 });
+  await a.waitFor("共 10 本作品");
+  await capture("auto");
+  await a.press("都市高武");
+  await a.waitFor("共 5 本作品");
+  await a.press("设为首页风向");
+  await a.waitFor("取消首页风向");
+  expect(
+    JSON.parse(a.storage()["ranks.settings.v1"]).homePreference.sourceId,
+  ).toBe(1);
+  await capture("pinned");
+  await a.setViewport(548, 790);
+  await capture("narrow");
+  await a.setViewport(1512, 875);
+  await a.press("手动");
+  await a.press("读取当前分类榜单");
+  await a.waitFor("半小时内已抓取过，展示当前数据");
+  await capture("manual");
+  await a.press("取消首页风向");
+  await a.waitFor("已取消首页风向");
+  expect(a.requests().length).toBe(0);
+});

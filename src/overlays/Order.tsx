@@ -5,7 +5,7 @@ export function Order(p: { app: ApplicationState }) {
   const { expanded, message, volumes, payload, drop } = p.app.order;
   const { b } = p.app.session;
   return (
-    <View class="gap-2">
+    <View class={p.app.session.access.structureLocked() ? "hidden" : "gap-2"}>
       <Action
         label={expanded() ? "收起排序" : "拖动卷章排序"}
         run={() => expanded.set(!expanded())}

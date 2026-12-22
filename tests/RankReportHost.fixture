@@ -1,0 +1,53 @@
+import "./tests/rankAnalysisSeed";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { desktop } from "./src/platform/desktop";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+import { networkServices } from "./src/services/network";
+let count = 0;
+function App() {
+  const app = createApplication(
+    desktop,
+    {
+      ...networkServices(),
+      sound: { play() {}, async set() {} },
+      async runLocal(model, prompt, task, options) {
+        if (
+          model !== "fixture" ||
+          task !== "榜单解读" ||
+          options?.workflowScene !== "榜单趋势解读"
+        )
+          throw Error("unexpected model call");
+        const id = ++count;
+        await desktop.storage.setItem("mock.calls", String(id));
+        await desktop.storage.setItem(
+          "mock.request",
+          JSON.stringify({ system: options.system, prompt }),
+        );
+        if (id === 2) throw Error("simulated model failure");
+        await new Promise<void>((resolve) => setTimeout(resolve, 1900));
+        options.signal?.throwIfAborted();
+        return {
+          task,
+          model,
+          output: (await desktop.storage.getItem("mock.reply"))!,
+          time: Date.now(),
+          inputTokens: 0,
+          outputTokens: 0,
+          applied: false,
+        };
+      },
+    },
+    "desktop",
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("desktop")}>
+    {App}
+  </Window>
+));

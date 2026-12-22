@@ -1,0 +1,163 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+test("设置中心和写作台跨字号保留行距倍数", async () => {
+  const d = initial(),
+    b = d.books[0],
+    c = b.chapters[0];
+  b.name = "听雨记";
+  b.miaobi = [];
+  c.title = "第1章 山间小舍";
+  d.preferences.theme = "light";
+  d.preferences.grid = true;
+  d.preferences.rulerStyle = "solid";
+  c.body = [
+    "落雨的时候，屋檐下最热闹。",
+    "三两只麻雀挤在一根竹竿上，羽毛被水汽打湿了。",
+    "我把椅子挪到门边。",
+    "从这里可以看见半座山。",
+    "云雾沿着溪谷往上走，转眼就把远处的松林藏了起来。",
+    "一把青伞出现在石阶尽头。",
+    "伞下的人走得很慢，每走几步都要停一停。",
+    "院门前的石板路已经有了积水。",
+    "我起身去开门。",
+    "来的是山脚下那间茶铺的主人。",
+    "他从怀里掏出一封信，仔细放在桌上。",
+    "信纸边缘洇开了一圈淡淡的水痕。",
+    "“这是从哪儿寄来的？”",
+    "他摇了摇头。",
+    "我翻过信封，看见背面有一行小字。",
+    "那字迹有些眼熟。",
+    "雨越下越大，屋顶响成一片。",
+    "我用小刀慢慢挑开了封口。",
+    "里面只有一张旧照片。",
+    "拍的是这座院子。",
+  ].join("\n");
+  const long = [
+    "山脚下的村庄与记忆里并没有太大分别，沿着清溪向北走过几座石桥，转过一道弯，便能看见旧时的学堂。",
+    "一株高大的香樟树从墙内探出头来，立在远处的茶铺门口也能看见它，树下的石凳被雨水洗得发亮。",
+    "我把信拿到窗前仔细看了看，那行铅笔写的小字已经有些模糊了，最后两个字却依然清晰可辨。",
+    "等我再抬起头时，送信的人已经走远了。那把青色的伞穿过石板铺成的长街，在桥头停留了片刻。",
+    "一阵凉风穿过院门，吹落了一树的雨水。远处有人撑着竹筏顺流而下，筏子上站着几只黑色的水鸟。",
+    "我记得小时候我们也曾这样渡河，水流急的时候，爷爷会让我拉住他衣服的一角，另一只手紧紧攥住书包。",
+  ];
+  b.chapters.push({
+    ...chapter(2),
+    title: "第2章 石桥",
+    body: [...long, ...long].join("\n"),
+  });
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  console.log("density", a.window("main").state()?.scaleFactor);
+  const settings = async () => {
+    await a.press("设置");
+    await a.press("id:settings-appearance");
+    await a.scroll("id:settings-scroll", 900);
+    await a.wait(350);
+  };
+  const shot = async (name: string) => {
+    await a.wait(500);
+    const box = a.layout("id:formattedDraft");
+    if (box)
+      expect(a.value("id:draft")).toBe(
+        name === "wrapped" ? b.chapters[1].body : c.body,
+      );
+    console.log(
+      "scene",
+      name,
+      box,
+      a.layout("id:chapterTitle")?.y,
+      a.layout("id:phoneParagraph-0")?.height,
+    );
+    await a.screenshot("./" + name + ".png");
+  };
+  const leave = async (save = false) => {
+    await a.press(save ? "id:settings-save" : "id:settings-cancel");
+    await a.waitUntil(() => !a.shows("id:settings-save"));
+    await a.wait(350);
+  };
+  await settings();
+  const font = a.layout("id:settings-fontSize")!,
+    line = a.layout("id:settings-lineRatio")!;
+  await a.drag("label:正文字号", { x: -font.width });
+  await a.drag("label:行距", { x: -(line.width - 20) / 16 });
+  console.log(
+    "ratio",
+    a.texts().filter((t) => /^\d\.\d\d$/.test(t)),
+  );
+  await a.waitFor("1.75");
+  await a.press("id:settings-width-72");
+  await a.press("id:settings-align-justify");
+  await shot("settings");
+  await leave(true);
+  await settings();
+  await a.waitFor("1.75");
+  expect(a.accessibility("id:settings-width-72")?.selected).toBe(true);
+  expect(a.accessibility("id:settings-align-justify")?.selected).toBe(true);
+  await shot("reopen");
+  await leave();
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  await shot("fourteen");
+  const set = async (key: string) => {
+    await a.press("字体");
+    await a.press(key);
+    await a.press("完成");
+  };
+  await set("排版稿段间自动空1行");
+  await shot("gapless");
+  await set("字号增大");
+  await shot("fifteen");
+  await a.press("id:chapter-1");
+  await shot("wrapped");
+  await a.press("id:chapter-0");
+  await a.wait(380);
+  await a.press("id:rail-预览");
+  await a.waitFor("id:phoneParagraph-0");
+  await shot("phone");
+  await a.press("id:writingPanelClose");
+  await a.press("书架");
+  await settings();
+  await a.waitFor("1.75");
+  await a.waitFor("15px");
+  await shot("saved");
+  await leave();
+  const verify = (ratio: number, size: number, width: number) => {
+    for (const key of ["primary", "copy"]) {
+      const saved = JSON.parse(a.storage()["probe.chat." + key]),
+        p = saved.preferences;
+      console.log(
+        key,
+        p.fontSize,
+        p.lineHeight,
+        p.fontLineHeight,
+        p.contentWidth,
+        p.alignMode,
+        p.rulerStyle,
+      );
+      expect(p.fontSize).toBe(size);
+      expect(p.fontLineHeight).toBe(ratio);
+      expect(p.contentWidth).toBe(width);
+      expect(p.alignMode).toBe(width === 60 ? "left" : "justify");
+      expect(saved.books[0].chapters[0].body).toBe(c.body);
+      expect(saved.books[0].chapters[0].history).toEqual([]);
+    }
+  };
+  verify(1.75, 15, 72);
+  await a.press("继续写作");
+  await a.press("字体");
+  await a.press("重置为默认");
+  await a.wait(460);
+  await shot("reset");
+  await a.press("完成");
+  await a.waitFor("已保存");
+  verify(1.8, 16, 60);
+  expect(a.requests().length).toBe(0);
+}, 75000);

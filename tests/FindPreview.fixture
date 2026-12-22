@@ -1,0 +1,233 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter, write } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+test("四章八处匹配，点选和回车、跨章循环、本章撤销及全书确认重开", async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  const bodies = [
+    "沈川把渡船停在旧码头。雨下了整整一夜，木桩上的潮痕又高了一寸。\n他从大衣口袋里摸出一把钥匙，钥匙背面刻着「西库」两个小字。\n林澈坐在石阶上，手边搁着一只褪色的帆布包。听见脚步声，她抬头问沈川，船上还有没有别人。\n“没有。只有一盏油灯。”沈川说。\n码头的钟慢了七分钟。窗后掠过一道影子，沿着空荡荡的长廊往北走去。\n他推开门，门后是半张泛黄的航海图。图上那些铅笔画的航线，都汇到同一个不曾标名的小岛。\n“你看看这里。”\n林澈用指甲轻轻划过纸面。那儿有一道比头发丝还细的缝，正好藏在海岸线里。\n沈川沿着折痕揭开夹层，取出两张船票。票根上写着同一个日子，十月初三。\n他们对视了一眼。那年十月，港口因为暴风雨停航了半个月。\n岸边传来铃声。一下，又一下。\n“来不及了。”她低头收好船票，跑向通往堤岸的台阶。\n远处的灯塔忽然亮了。海面被雪白的灯光切开，露出一道长长的浪迹。\n沈川留在原地，直到那艘船驶进雾里。",
+    "岸上的人都走了。沈川弯下腰，拾起掉在石缝里的铜扣。\n他把它和另一只放在一起，发现两只铜扣严丝合缝。",
+    "船尾的雨棚还在滴水。\n林澈把摊开的地图塞回帆布包。",
+    "午后，沈川回到了车站。\n售票员递来一封没有邮票的信。落款处，清清楚楚写着沈川的名字。",
+  ];
+  book.name = "归港的夜船";
+  book.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  book.chapters = bodies.map((body, i) => {
+    const c = chapter(i + 1);
+    write(c, body, new Date(), false, "key");
+    return c;
+  });
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  const id = (name: string) => "id:" + name;
+  const press = (name: string) => a.press(id(name));
+  const bounds = (list: string) => {
+    for (const name of list.split(" "))
+      console.log("bounds", name, a.layout(id(name)));
+  };
+  const shot = async (key: string, words?: string) => {
+    if (words) await a.waitFor(words);
+    if (!["delete", "confirm"].includes(key)) await a.hover("id:sheetLeft");
+    await a.wait(360);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + key + ".png");
+    console.log("captured", key);
+    bounds("chapterTitle formattedDraft chapterTrack chapterThumb chapterTop");
+    if (a.shows(id("findPanel"))) bounds("findPanel");
+    expect(a.shows("清除选择")).toBe(false);
+    expect(a.layout("id:formattedDraft")?.y).toBe(96);
+    expect(a.layout("id:formattedDraft")?.height).toBe(747);
+  };
+  const changed = (i: number) => bodies[i].replaceAll("沈川", "江平");
+  const verify = (i: number, after = false) =>
+    expect(a.value(id("draft"))).toBe(after ? changed(i) : bodies[i]);
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  await shot("start");
+  expect(a.layout(id("chapterThumb"))?.height).toBe(530);
+  expect(a.layout(id("chapterThumb"))?.y).toBe(100);
+  await a.scroll("id:draft", 24);
+  await shot("partial");
+  expect(a.layout(id("chapterTitle"))?.y).toBe(112);
+  await a.scroll("id:draft", 130);
+  await shot("mid");
+  await a.waitFor(id("chapterTop"));
+  await a.wait(1800);
+  await shot("idle");
+  expect(a.shows(id("chapterTop"))).toBe(false);
+  await a.scroll("id:draft", 600);
+  await a.wait(1850);
+  await shot("bottom");
+  expect(a.layout(id("chapterThumb"))?.y).toBe(309);
+  expect(a.shows(id("chapterTop"))).toBe(true);
+  await press("chapterTop");
+  await a.wait(560);
+  await shot("back");
+  expect(a.layout(id("chapterTitle"))?.y).toBe(136);
+  expect(a.shows(id("chapterTop"))).toBe(false);
+  verify(0);
+  // In the original browser the first chapter reopens with the bottom
+  // of the last line at the viewport edge (its 29 + 40 pt gap is below).
+  await a.scroll("id:draft", 221);
+  await a.wait(3300);
+  const before = a.layout(id("chapterThumb"));
+  expect(before?.y).toBe(259);
+  await press("chapter-1");
+  await a.wait(340);
+  verify(1);
+  expect(a.shows(id("chapterThumb"))).toBe(false);
+  await press("chapter-0");
+  await a.wait(1850);
+  expect(a.layout(id("chapterThumb"))).toEqual(before);
+  console.log("readback chapter 1 at 221 pt, switched to chapter 2 and back");
+  await shot("draft");
+  verify(0);
+  await press("findOpen");
+  await shot("open");
+  bounds(
+    "findTitle findClose findField replaceField find replacement searchBook findActions findNavigation findPrevious matchCount findOne findLocal findAll",
+  );
+  await a.type(id("find"), "沈川");
+  await shot("first", "1/5");
+  await a.keyboard.press("enter");
+  await shot("second", "2/5");
+  await press("findPrevious");
+  await shot("begin", "1/5");
+  await a.type(id("replacement"), "江平");
+  await shot("filled");
+  await a.press("搜索全书");
+  await shot("matches", "全书正文 · 3 章 · 8 处");
+  bounds(
+    "findBook findSummary findResults findChapter-0 resultTitle-0 resultVolume-0 resultSnippet-0",
+  );
+  for (const [i, name] of [
+    "avoid",
+    "third",
+    "fourth",
+    "fifth",
+    "chapter-two",
+    "chapter-four",
+    "end",
+    "wrap",
+  ].entries()) {
+    await press("findNext");
+    await shot(name, ((i + 1) % 8) + 1 + "/8");
+    verify(i < 4 || i === 7 ? 0 : i === 4 ? 1 : 3);
+  }
+  await press("findChapter-1");
+  await shot("pick", "6/8");
+  verify(1);
+  await a.press("返回本章");
+  await shot("local", "1/1");
+  await a.type("id:replacement", "");
+  await a.keyboard.press("enter");
+  await shot("replace");
+  verify(1, true);
+  await press("draft-undo");
+  await shot("undo", "1/1");
+  bounds("selectionMenu");
+  expect(a.layout("id:draft")?.y).toBe(96);
+  expect(a.layout("id:chapterTitle")?.y).toBe(136);
+  verify(1);
+  await press("draft-redo");
+  await shot("redo");
+  verify(1, true);
+  await press("draft-undo");
+  await a.waitFor("1/1");
+  await a.press("搜索全书");
+  await shot("again", "6/8");
+  await a.press("本章替换");
+  await shot("stale", "正文已变化，下次定位时将重新搜索。");
+  verify(1, true);
+  bounds("findNotice findStale findResults");
+  await press("findNext");
+  await shot("refresh", "1/7");
+  verify(0);
+  bounds("findBook findResults");
+  await a.press("返回本章");
+  await shot("chapter", "1/5");
+  await a.press("本章替换");
+  await shot("all-local", "本章已替换 5 处");
+  verify(0, true);
+  await press("draft-undo");
+  await shot("all-undo", "1/5");
+  bounds("selectionMenu");
+  expect(a.layout("id:draft")?.y).toBe(96);
+  expect(a.layout("id:chapterTitle")?.y).toBe(136);
+  verify(0);
+  await a.clear("id:replacement");
+  await a.press("全书替换");
+  await shot("delete", "确认全书替换");
+  expect(a.texts().join("").includes("2 个章节中删除 7 处")).toBe(true);
+  await press("findCancel");
+  await shot("cancel");
+  verify(0);
+  await a.type(id("replacement"), "江平");
+  await a.press("全书替换");
+  await shot("confirm", "确认全书替换");
+  bounds("findConfirmTitle findWarning findConfirmCopy findCancel findConfirm");
+  await press("findConfirm");
+  await shot("applied", "已替换 2 章，共 7 处。原文可在章节历史中恢复。");
+  verify(0, true);
+  const stored = a.storage();
+  expect(stored["library.v1"]).toBe("@file");
+  expect(stored["library.v1.backup"]).toBe("@file");
+  expect(stored["probe.primary"]).toBe(stored["probe.copy"]);
+  const chapters = JSON.parse(stored["probe.primary"]);
+  expect(chapters.length).toBe(4);
+  for (let i = 0; i < 4; i++) {
+    expect(chapters[i].body).toBe(changed(i));
+    if (i === 0 || i === 3) expect(chapters[i].history[0]).toBe(bodies[i]);
+  }
+  console.log(
+    "readback primary and recovery, 4 bodies and 2 chapter snapshots verified",
+  );
+  for (const [query, key, words] of [
+    ["铜铃", "empty", "全书正文 · 0 章 · 0 处"],
+    ["江平", "after", "全书正文 · 3 章 · 8 处"],
+  ]) {
+    await a.clear(id("find"));
+    await a.type(id("find"), query);
+    await a.press("搜索全书");
+    await shot(key, words);
+    if (key === "empty") bounds("findEmpty");
+  }
+  await press("findClose");
+  await shot("closed");
+  await press("findOpen");
+  await shot("reopen", "1/8");
+  await a.press("返回本章");
+  await press("findClose");
+  await a.keyboard.press("mod+f");
+  await shot("hotkey", "1/5");
+  expect(a.value("id:replacement")).toBe("江平");
+  await a.press("搜索全书");
+  await a.waitFor("1/8");
+  await a.type(id("find"), "");
+  for (let i = 2; i <= 9; i++) {
+    await a.keyboard.press("enter");
+    await a.waitFor((i === 9 ? 1 : i) + "/8");
+    verify(i <= 5 || i === 9 ? 0 : i === 6 ? 1 : 3, true);
+    expect(a.shows("清除选择")).toBe(false);
+  }
+  await a.wait(550);
+  expect(a.storage()["probe.primary"]).toBe(stored["probe.primary"]);
+  expect(a.requests().length).toBe(0);
+  console.log(
+    "readback 8 consecutive Enter presses, unchanged bodies and snapshots",
+  );
+}, 180000);

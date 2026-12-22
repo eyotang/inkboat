@@ -4,7 +4,7 @@ test("总览、界面字号、网格与背景重开，错误图片不替换", as
   const app = await open("./App.tsx", opts);
   await app.waitFor("尚未写入");
   await app.press("管理书架");
-  await app.waitFor("书架概览 · 1 部 · 今日 0 字 · 连续 0 天");
+  await app.waitFor("书架概览 · 0 部 · 今日 0 字 · 连续 0 天");
   await app.press("继续写作");
   await app.type("id:draft", "春来");
   await app.press("工具");
@@ -45,7 +45,7 @@ test("按章标记位置，重启回到标记后插入", async () => {
   await app.type("id:draft", "甲乙丙");
   await app.press("替换");
   await app.type("id:find", "乙");
-  await app.press("找下一处");
+  await app.press("下一个匹配");
   await app.press("工具");
   await app.press("记住本章位置");
   await app.waitFor("已记住本章位置");
@@ -58,7 +58,7 @@ test("按章标记位置，重启回到标记后插入", async () => {
   expect(next.value("id:draft")).toBe("甲x乙丙");
 });
 test("500 宽放大后工具可达，网格与编辑区重合，光标脉冲自动消失", async () => {
-  const app = await open("./App.tsx", { ...opts, width: 500 });
+  const app = await open("./App.tsx", { ...opts, width: 500, clock: {} });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.press("工具");
@@ -69,14 +69,21 @@ test("500 宽放大后工具可达，网格与编辑区重合，光标脉冲自�
   expect(tool.x + tool.width <= 500).toBe(true);
   await app.press("工具");
   const rect = app.layout("id:draft")!,
+    sheet = app.layout("id:draftScroll")!,
     grid = app.layout("id:paperGrid")!;
   expect(
     grid.width === rect.width &&
-      grid.height === rect.height &&
+      grid.y === sheet.y &&
+      grid.height === sheet.height &&
+      grid.y + grid.height === rect.y + rect.height &&
+      rect.y > app.layout("id:chapterTitle")!.y &&
       grid.width > 200,
   ).toBe(true);
+  app.clock!.pause();
   await app.type("id:draft", "点");
-  await app.waitFor("id:caretPulse", { timeout: 650 });
-  await new Promise((r) => setTimeout(r, 400));
+  await app.clock!.runFor(65);
+  expect(app.shows("id:caretPulse")).toBe(true);
+  expect(app.shows("id:typing-ripple")).toBe(true);
+  await app.clock!.runFor(335);
   expect(app.shows("id:caretPulse")).toBe(false);
 });

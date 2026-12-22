@@ -27,21 +27,23 @@ test("首页首屏和直接入口，宽窄窗不自动发送", async () => {
       "封面制作",
       "灵感速记",
     ]) {
-      console.log(width, label, a.layout(label));
-      expect(a.layout(label)?.clipped).toBe(false);
+      const target = label === "继续写作" ? label : "id:quick-" + label;
+      console.log(width, label, a.layout(target));
+      expect(a.layout(target)?.clipped).toBe(false);
     }
     for (const [label, target] of [
       ["听书", "从头朗读本章"],
-      ["模型管理", "读取本机兼容模型"],
+      ["模型管理", "我的模型"],
       ["工作流建书", "新建工作流草稿"],
       ["封面制作", "确认本机生成封面"],
-      ["备份与恢复", "选择易作 ZIP"],
+      ["备份与恢复", "选择砚舟 ZIP"],
     ]) {
       await a.press(label);
       await a.waitFor(target);
       await a.press("书架");
+      if (label === "听书") await a.press("返回首页");
     }
-    await a.press("竞品拆书");
+    await a.press("id:quick-竞品拆书");
     await a.waitFor("筛选与选章");
     await a.press("返回首页");
     await a.press("Agent 写作");
@@ -76,14 +78,21 @@ test("首页汇总两本书，净增与统计页一致，未标来源不会归�
   await a.waitFor("今日手写输入 3 · 粘贴 2 · 来源未明 1");
   expect(a.requests().length).toBe(0);
 });
-test("首页速记跨书隔离，未收录草稿重开可续，收录后只入本书一次", async () => {
+async function openBookNote(a: Awaited<ReturnType<typeof open>>) {
+  await a.keyboard.press("mod+k");
+  await a.type("id:globalQuery", "灵感速记");
+  await a.keyboard.press("enter");
+  await a.waitFor("查看本书灵感");
+}
+test("全局搜索的本书速记跨书隔离，未收录草稿重开可续，收录后只入本书一次", async () => {
   const a = await open("./App.tsx", { ...opts, storage: fixture() });
   await a.waitFor("已保存");
-  await a.press("灵感速记");
+  await openBookNote(a);
   await a.type("id:homeNote", "#航线 北风起");
   await a.wait(360);
   const b = await open("./App.tsx", { ...opts, storage: a.storage() });
   await b.waitFor("已保存");
+  await openBookNote(b);
   expect(b.value("id:homeNote")).toBe("#航线 北风起");
   await b.press("存为灵感卡");
   await b.wait(350);
@@ -102,12 +111,17 @@ test("设置隐藏首页入口后重开可恢复，搜索仍可访问", async ()
   await a.waitFor("已保存");
   await a.press("设置");
   await a.press("菜单管理");
-  await a.press("隐藏榜单风向");
-  await a.press("书架");
-  await a.wait(350);
+  await a.press("id:settings-menu-榜单风向");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
   const b = await open("./App.tsx", { ...opts, storage: a.storage() });
   await b.waitFor("已保存");
   expect(b.shows("榜单风向")).toBe(false);
+  await b.press("打开导航");
+  await b.waitFor("id:nav-我的作品");
+  expect(b.shows("id:nav-榜单风向")).toBe(false);
+  await b.press("id:nav-首页");
+  await b.waitUntil(() => !b.shows("id:homeDrawer"));
   await b.keyboard.press("mod+k");
   await b.type("id:globalQuery", "榜单风向");
   await b.keyboard.press("enter");
@@ -116,7 +130,9 @@ test("设置隐藏首页入口后重开可恢复，搜索仍可访问", async ()
   await b.press("设置");
   await b.press("菜单管理");
   await b.press("恢复默认菜单");
-  await b.press("书架");
+  await b.press("id:settings-save");
+  await b.waitUntil(() => !b.shows("id:settings-save"));
+  if (!b.shows("榜单风向")) await b.press("书架");
   await b.waitFor("榜单风向");
   expect(b.requests().length).toBe(0);
 });
@@ -221,7 +237,7 @@ test("建书后重开和改名，工作流历史仍按编号打开，复制方�
   expect("resultBookId" in rows[1]).toBe(false);
   expect(b.requests().length).toBe(0);
 });
-test("首页收录联动速记不重复或清空原卡，下一条单独保存", async () => {
+test("本书收录联动速记不重复或清空原卡，下一条单独保存", async () => {
   const l = JSON.parse(fixture()["library.v1"]);
   l.books[0].jot = "潮汐";
   l.books[0].cards.push({
@@ -236,6 +252,7 @@ test("首页收录联动速记不重复或清空原卡，下一条单独保存",
     storage: { "library.v1": JSON.stringify(l) },
   });
   await a.waitFor("已保存");
+  await openBookNote(a);
   await a.press("存为灵感卡");
   await a.type("id:homeNote", "第二条");
   expect(a.value("id:homeNote")).toBe("第二条");
@@ -247,4 +264,43 @@ test("首页收录联动速记不重复或清空原卡，下一条单独保存",
   expect(rows[0].title).toBe("原题");
   expect(rows[1].content).toBe("第二条");
   expect("syncJot" in rows[0]).toBe(false);
+});
+test("窄窗导航不重进当前页，Esc 保留作品页，越过断点后清除抽屉", async () => {
+  const a = await open("./App.tsx", {
+    ...opts,
+    width: 1024,
+    height: 830,
+    storage: fixture(),
+  });
+  await a.waitFor("已保存");
+  const openMenu = async () => {
+    await a.press("打开导航");
+    await a.wait(420);
+    expect(a.layout("id:homeDrawer")?.width).toBe(280);
+  };
+  await openMenu();
+  expect(a.accessibility("id:nav-首页")?.selected).toBe(true);
+  await a.press("id:nav-我的作品");
+  await a.waitFor("创建作品");
+  await a.waitUntil(() => !a.shows("id:homeDrawer"));
+  await openMenu();
+  expect(a.accessibility("id:nav-我的作品")?.selected).toBe(true);
+  await a.keyboard.press("escape");
+  await a.waitUntil(() => !a.shows("id:homeDrawer"));
+  expect(a.shows("创建作品")).toBe(true);
+  await openMenu();
+  await a.press("id:nav-我的作品");
+  await a.waitUntil(() => !a.shows("id:homeDrawer"));
+  expect(a.shows("创建作品")).toBe(true);
+  await openMenu();
+  await a.setViewport(1025, 830);
+  await a.waitFor("id:homeRail");
+  expect(a.layout("id:homeRail")?.width).toBe(240);
+  await a.setViewport(500, 475);
+  await a.waitFor("打开导航");
+  expect(a.shows("id:homeDrawer")).toBe(false);
+  await openMenu();
+  await a.press("id:nav-设置");
+  await a.waitFor("菜单管理");
+  expect(a.requests().length).toBe(0);
 });

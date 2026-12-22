@@ -1,3 +1,4 @@
+import { maxToolSteps } from "../src/core/agentLimits.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initial, book, chapter, decode } from "../src/core/library.ts";
@@ -87,13 +88,15 @@ const request = (items, steps = []) =>
       ],
     }),
   );
-test("兼容接口拒绝并行调用、重复标识、错误参数与第五次调用", async () => {
+test("兼容接口拒绝并行调用、重复标识、错误参数与超过上限的调用", async () => {
   await assert.rejects(request([one, one]));
   await assert.rejects(request([one], [step]));
   await assert.rejects(
     request([{ ...one, function: { ...one.function, arguments: "null" } }]),
   );
-  await assert.rejects(request([{ ...one, id: "new" }], Array(4).fill(step)));
+  await assert.rejects(
+    request([{ ...one, id: "new" }], Array(maxToolSteps).fill(step)),
+  );
 });
 test("原生流结束标志异常或使用云模型时不接受结果", async () => {
   for (const done of [false, undefined, 1])
@@ -131,7 +134,10 @@ test("灰字在右边界转行，超出窗口不显示，最多取二十字", ()
   const wrapped = placement(native, rect, 19, "雾里传来一声汽笛。", 34);
   assert.equal(wrapped.y, 40);
   assert.equal(wrapped.height, 22);
-  assert.equal(placement(native, {width: 200, height: 58}, 19, "雨", 34), undefined);
+  assert.equal(
+    placement(native, { width: 200, height: 58 }, 19, "雨", 34),
+    undefined,
+  );
   assert.equal(placement({ ...at, y: 67 }, rect, 18, "明天再走。"), undefined);
   assert.equal(
     placement(at, { ...rect, width: 900 }, 18, "灯".repeat(30)).text.length,

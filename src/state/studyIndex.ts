@@ -2,6 +2,7 @@ import { signal, computed } from "nsh";
 import {
   batchLimit,
   filters,
+  upcoming,
   matching,
   studyRows,
   type StudyFilter,
@@ -14,6 +15,7 @@ export function createStudyIndex(
   { b }: Session,
   plan: () => ReturnType<typeof studyPlan>,
   open: () => boolean,
+  live: () => StudyRow["chapter"][],
   invalidate: () => void,
 ) {
   const expanded = signal(false),
@@ -21,7 +23,10 @@ export function createStudyIndex(
     filter = signal<StudyFilter>("全部"),
     page = signal(0);
   const picks = signal<StudyRow[]>([]);
-  const rows = computed(() => (open() ? studyRows(b().chapters, plan()) : []));
+  const rows = computed(() =>
+    open() ? studyRows(b().chapters, plan(), live()) : [],
+  );
+  const next = computed(() => upcoming(rows()));
   const filtered = computed(() => matching(rows(), filter(), query()));
   const selected = computed(() =>
     rows().filter(
@@ -58,11 +63,13 @@ export function createStudyIndex(
       picks.set([...selected(), row]);
   }
   return {
+    live,
     expanded,
     query,
     filter,
     rows,
     filtered,
+    next,
     selected,
     resumable,
     counts,

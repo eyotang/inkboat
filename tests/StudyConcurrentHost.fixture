@@ -1,0 +1,57 @@
+import { LibraryLock } from "inkboat-native";
+import { createRepository } from "./src/persistence/repository";
+import { readStudyDocument } from "./src/exchange/documents";
+import { existingStudy, stageStudySource } from "./src/core/studyImport";
+import { studyHash as hash } from "./src/exchange/breakdown";
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+desktop.libraryLock = LibraryLock;
+let picks = 0;
+desktop.pick = async () => {
+  const count = ++picks;
+  const name = count === 1 ? "改名.txt" : "江心.txt";
+  const text = "第一章 河\n江上有船。\n第二章 归\n月落西山。";
+  const bytes = new TextEncoder().encode(
+    count === 1 ? text : "第一章 雾\n新船抵岸。",
+  );
+  const other = createRepository(desktop, () => {});
+  const loaded = await other.load();
+  const { value: candidate, fingerprint } = readStudyDocument(
+    "另一窗口" + count + ".txt",
+    new TextEncoder().encode(count === 1 ? text : "第一章 星\n北斗。"),
+    hash,
+  );
+  Array.from(stageStudySource(candidate, fingerprint));
+  await other.importStudy(
+    () => loaded.data,
+    candidate,
+    (books) => existingStudy(books, candidate, () => 0, { fingerprint, hash }),
+    (next) => (loaded.data = next),
+    () => true,
+  );
+  const owner = LibraryLock.enter();
+  if (!owner || LibraryLock.enter() !== 0) throw Error("锁失效");
+  setTimeout(() => LibraryLock.leave(owner), 300);
+  return {
+    name,
+    file: {
+      size: bytes.length,
+      async arrayBuffer() {
+        return bytes.buffer;
+      },
+      async text() {
+        throw Error();
+      },
+    },
+  };
+};
+const atomic = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await atomic(path, raw);
+  if (path.endsWith("/inkboat-library.json")) {
+    const stored = await desktop.readText(path);
+    if (stored !== raw) throw Error("主库回读不一致");
+    await desktop.storage.setItem("probe.saved", stored);
+  }
+};
+start(undefined, "desktop");

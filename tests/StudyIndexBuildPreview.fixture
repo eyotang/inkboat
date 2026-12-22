@@ -1,0 +1,57 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyHash } from "./src/exchange/breakdown";
+const api = "POST http://127.0.0.1:11434/api/generate";
+function story() {
+  const d = initial();
+  delete d.starterId;
+  d.books[0].name = "星河";
+  d.books[0].chapters = ["渡船靠岸", "船票丢了", "旧友重逢"].map((body, i) => ({
+    ...chapter(i + 1),
+    body,
+    title: "渡口" + (i + 1),
+  }));
+  const first = d.books[0].chapters[0];
+  const key = studyHash(
+    JSON.stringify({ 章题: first.title, 正文: first.body }),
+  );
+  first.studyWork = { key, state: "invalid" };
+  first.pace = 1;
+  return {
+    "library.v1.backup": JSON.stringify(d),
+    "library.v1": JSON.stringify(d),
+    "model.local.scene.agent_indexer": "index-fixture",
+    "model.local.scene.analysis": "different-model",
+  };
+}
+test("拆书章节索引预览、后台进度与曲线", async () => {
+  const a = await open("./App.tsx", {
+    width: 1400,
+    height: 930,
+    platform: "macos",
+    network: {},
+    storage: story(),
+  });
+  async function press(t: string) {
+    await a.waitFor(t);
+    await a.wait(320);
+    await a.press(t);
+  }
+  await a.waitFor("已保存");
+  await a.wait(450);
+  await a.press("id:rail-竞品拆书");
+  await press("进入拆解工作台");
+  await press("节奏与对比");
+  await press("生成缺少的 3 章");
+  await a.waitFor("确认生成章节索引");
+  await a.wait(480);
+  await a.screenshot("./preview.png");
+  await press("确认生成章节索引");
+  await a.waitFor("正在生成章节索引 2 / 3");
+  await a.wait(260);
+  await a.screenshot("./progress.png");
+  await a.waitFor("已生成 3 章的章节索引");
+  await a.wait(400);
+  await a.screenshot("./result.png");
+  expect(a.storage()["probe.calls"]).toBe("3");
+});

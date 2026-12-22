@@ -45,7 +45,7 @@ for (const mode of [
       await a.press("查看旧卡来源");
       await a.press("核对旧卡来源");
       await a.waitFor("仍有待核对的资料，保留原稿");
-      await a.press("导出易作单书 JSON");
+      await a.press("导出砚舟单书 JSON");
       await a.waitFor("导出已阻止 · 请先核对旧卡来源");
       await a.press("导出同批 ZIP");
       expect(
@@ -89,7 +89,7 @@ test("缺包找回后取消导入，仅核对来源，随后合法改组重开",
   const a = await launch(disk);
   await a.waitFor("查看旧卡来源");
   a.onPick(() => [{ name: "原包.zip", data: bytes }]);
-  await a.press("选择易作 ZIP");
+  await a.press("选择砚舟 ZIP");
   await a.press("取消恢复");
   await a.press("核对旧卡来源");
   await a.waitFor("在用作品资料已核对");

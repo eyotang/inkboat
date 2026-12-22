@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { importArchive, exportArchive, digest } from "./archive.ts";
-import { initial, chapter, book, write } from "./library.ts";
+import {
+  initial,
+  chapter,
+  book,
+  write,
+  snapshot,
+  captureVersion,
+  restore,
+} from "./library.ts";
 import { unzipSync, zipSync } from "./vendor/codec.mjs";
 import { createHash } from "node:crypto";
 const encode = (x) => new TextEncoder().encode(JSON.stringify(x)),
@@ -70,11 +78,28 @@ test("新建作品及跨书 ID 冲突、修改导出和重开", () => {
   const raw = exportArchive(data);
   const next = importArchive(raw, "test").data;
   assert.equal(next.books[1].chapters[1].body, "合成");
-  write(next.books[1].chapters[1], "合成改写");
+  const target = next.books[1].chapters[1];
+  const at = Date.UTC(2026, 11, 21);
+  assert.equal(captureVersion(target, at), false);
+  assert.equal(snapshot(target, "手动快照", at), true);
+  write(target, "合成改写");
+  assert.deepEqual(target.history, ["合成"]);
   assert.throws(() => exportArchive(next, new Uint8Array(100)));
   const restored = importArchive(exportArchive(next, raw), "again").data;
   assert.equal(restored.books[1].chapters[1].body, "合成改写");
   assert.deepEqual(restored.books[1].chapters[1].history, ["合成"]);
+  const copy = restored.books[1].chapters[1];
+  assert.equal(copy.versionMeta[0].createdAt, at);
+  assert.equal(copy.versionMeta[0].remark, "手动快照");
+  assert.deepEqual(restored.books[0].chapters[0].history, []);
+  assert.deepEqual(restored.books[1].chapters[0].history, []);
+  assert.equal(restore(copy, 0, at + 1000), true);
+  assert.equal(copy.body, "合成");
+  assert.deepEqual(copy.history, ["合成改写", "合成"]);
+  assert.deepEqual(
+    importArchive(raw, "original").data.books[1].chapters[1].history,
+    [],
+  );
 });
 
 test("混合标记普通输入、分段、替换、恢复和 ZIP 往返", async () => {

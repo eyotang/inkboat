@@ -1,5 +1,12 @@
 // Same loopback allowlist as the default native endpoint. Never infer an external URL from a model name.
-export const prefix = "[v1] ";
+import { extraParameters } from "../core/modelExtras.ts";
+import { thinkingFields } from "./modelPayload.ts";
+import {
+  compatiblePrefix,
+  parameterError,
+  type ModelParameters,
+} from "../core/modelProfiles.ts";
+export const prefix = compatiblePrefix;
 export const root = "http://127.0.0.1:11434";
 export function localModel(model: string) {
   const compatible = model.trim().startsWith(prefix);
@@ -8,19 +15,65 @@ export function localModel(model: string) {
     : model.trim();
   if (!name || name === "[v1]" || /cloud|[\r\n]/i.test(name))
     throw Error("模型名无效");
-  return {compatible,name};
+  return { compatible, name };
 }
-export function generation(model: string, prompt: string, stream: boolean, temperature?: number) {
-  if (temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2))
-    throw Error("模型采样温度无效");
-  const {compatible,name}=localModel(model);
+export function sampling(
+  compatible: boolean,
+  parameters: ModelParameters = {},
+) {
+  const problem = parameterError(parameters, compatible);
+  if (problem) throw Error(problem);
+  const { temperature, context, output, topP, think } = parameters;
+  const extras = extraParameters(parameters.extraParams, compatible);
+  if (compatible)
+    return {
+      temperature,
+      max_tokens: output,
+      top_p: topP,
+      ...thinkingFields("local", think),
+      ...extras,
+    };
+  const options = {
+    temperature,
+    num_ctx: context,
+    num_predict: output,
+    top_p: topP,
+    ...extras,
+  };
+  return {
+    think,
+    options: Object.values(options).some((value) => value !== undefined)
+      ? options
+      : undefined,
+  };
+}
+export function generation(
+  model: string,
+  prompt: string,
+  stream: boolean,
+  parameters?: ModelParameters | number,
+  system?: string,
+) {
+  const { compatible, name } = localModel(model);
+  const params = sampling(
+    compatible,
+    typeof parameters === "number" ? { temperature: parameters } : parameters,
+  );
   return {
     compatible,
     url: root + (compatible ? "/v1/chat/completions" : "/api/generate"),
     body: JSON.stringify(
       compatible
-        ? { model: name, messages: [{ role: "user", content: prompt }], stream, temperature }
-        : { model: name, stream, prompt, options: temperature === undefined ? undefined : {temperature} },
+        ? {
+            model: name,
+            messages: [
+              ...(system ? [{ role: "system", content: system }] : []),
+              { role: "user", content: prompt },
+            ],
+            stream,
+            ...params,
+          }
+        : { model: name, stream, prompt, system, ...params },
     ),
   };
 }

@@ -1,0 +1,155 @@
+import { initial, chapter } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  d.books[0].chapters.push({
+    ...chapter(2),
+    title: "潮生",
+    body: "岸上有人提着灯。船夫指向河对岸。\n雨落在他的斗笠上。",
+  });
+  d.books[0].chapters.push({
+    ...chapter(3),
+    title: "归航",
+    body: "这是写作时的章节。",
+  });
+  d.books[0].index = 2;
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        const pkg = unpack(exportArchive(d));
+        const id = String(pkg.lib.books[0].id),
+          cid = pkg.lib.chapters[1].id;
+        delete pkg.files["local-storage.json"];
+        Object.assign(pkg.settings, {
+          "ew-listening-positions": JSON.stringify({
+            [id]: {
+              bookId: id,
+              chapterId: cid,
+              updatedAt: Date.now(),
+              signature: "old",
+              snippet: calls ? "雨落在他的斗笠上。" : "船夫指向河对岸。",
+              segmentIndex: 0,
+              charOffset: 0,
+            },
+          }),
+          "ew-listening-last-book": id,
+          "ew-listening-finished-chapters": JSON.stringify({
+            [id]: [pkg.lib.chapters[0].id],
+          }),
+          "ew-listening-settings": JSON.stringify({
+            rate: 1.25,
+            pitch: 0.9,
+            volume: 0.6,
+            autoNextChapter: false,
+            chapterGapMs: 2000,
+            sleepTimerDefault: "chapter",
+            readChapterTitle: true,
+            voiceName: "Meijia",
+          }),
+        });
+        const incoming = pack(pkg);
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const b = app.session.data().books[calls],
+          r = app.reading;
+        if (
+          !b.chapters[0].listened ||
+          b.index !== 2 ||
+          b.chapters[1].listen !==
+            b.chapters[1].body.indexOf(calls ? "雨落" : "船夫") ||
+          r.options().continuous ||
+          r.options().gap !== 2000 ||
+          r.cloud.settings().volume !== 0.6 ||
+          app.session.data().preferences.rate !== 225
+        )
+          throw Error("position or settings");
+        const rows = r.history.snapshot();
+        if (
+          rows.length !== calls + 1 ||
+          rows[0].book !== app.session.data().books[0].localBookId ||
+          rows[calls].book !== b.localBookId
+        )
+          throw Error("book identity");
+        console.log(
+          "PASS restored",
+          calls + 1,
+          "visits, writing chapter",
+          b.index + 1,
+          "listening chapter",
+          rows[calls].index + 1,
+          "offset",
+          b.chapters[1].listen,
+        );
+        calls++;
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(await desktop.readBytes(path), "probe");
+          const safety = path.includes("/砚舟安全备份-");
+          if (
+            safety
+              ? saved.listening.visits.length !== 0
+              : saved.listening.visits[0]?.index !== 1 ||
+                !saved.data.books[0].chapters[0].listened ||
+                saved.data.books[0].chapters[1].listen !== 8
+          )
+            throw Error("saved");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            saved.listening.visits.length,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

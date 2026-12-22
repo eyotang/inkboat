@@ -1,0 +1,153 @@
+import { open, test, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyPlan } from "./src/core/report";
+import { studyHash } from "./src/exchange/breakdown";
+
+test("黄金三章、原文高亮、节点和多维度卡片", async () => {
+  const d = initial();
+  delete d.starterId;
+  d.preferences.theme = "system";
+  const book = d.books[0];
+  book.name = "白露渡";
+  book.studySource = true;
+  const lines = [
+    "渡口停航的第七天，沈青收到了一封来自对岸的信。",
+    "信封是湿的，落款却写着十年前的日期。",
+    "那年九月，父亲的船沉在白露渡。",
+    "她翻过信封，背面果然有半枚船印。",
+    "“别看了。”江叔把一盏河灯搁在她手边，“今天不开船。”",
+    "灯里夹着半张水路图。",
+  ];
+  const titles = [
+    "渡口来信",
+    "无字契",
+    "河灯",
+    "山城夜雨",
+    "旧账",
+    "回水湾",
+    "沉船",
+    "第七封信",
+  ];
+  book.chapters = titles.map((t, i) => ({
+    ...chapter(i + 1),
+    title: "第" + (i + 1) + "章 " + t,
+    body: i ? t : lines.join("\n"),
+    studyId: i + 1,
+  }));
+  const analysis = {
+    summary:
+      "停航第七日，沈青收到一封盖着父亲船印的来信。江叔不许她渡河，却暗中送来一张水路图。",
+    golden: {
+      hook300: "信是湿的，日期却在十年前。开篇用一件旧物制造时间上的矛盾。",
+      characterEstablish: "先核对船印，再听江叔解释。沈青习惯自己查证。",
+      coreDilemma: "追查父亲的沉船案，就要打破渡口的禁令。",
+      anchors: [{ quote: lines[1], comment: "用触感引出悬念。" }],
+    },
+    outline: [
+      {
+        title: "旧信上岸",
+        startPara: 1,
+        endPara: 3,
+        text: "用停航和来信之间的矛盾引出旧案。",
+        tags: [{ text: "钩子", tone: "hot" }, { text: "铺垫" }],
+      },
+      {
+        title: "灯中藏图",
+        startPara: 4,
+        endPara: 6,
+        text: "江叔的叮嘱和行动相反，留下第二个疑问。",
+        tags: [{ text: "伏笔", tone: "key" }, { text: "转折" }],
+      },
+    ],
+    rhythm: [
+      {
+        label: "开篇悬念",
+        value: "强",
+        desc: "日期让一封普通的信有了另一层含义。",
+      },
+    ],
+    setting: [
+      { name: "白露渡", type: "地点", desc: "停航七日，两岸断了往来。" },
+    ],
+    relations: [
+      {
+        from: "江叔",
+        to: "沈青",
+        relation: "长辈",
+        desc: "表面制止，暗中相助。",
+      },
+    ],
+  };
+  book.runs.push({
+    time: 1,
+    model: "样例",
+    applied: false,
+    inputTokens: 0,
+    outputTokens: 0,
+    task: "拆解",
+    study: studyPlan(book, studyHash).items[0].key,
+    studyId: 1,
+    output: JSON.stringify(analysis),
+  });
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    colorScheme: "light",
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function shot(name: string) {
+    await a.wait(400);
+    console.log(
+      name,
+      JSON.stringify([
+        ...[
+          "studyHeader",
+          "studyDirectory",
+          "studyReader",
+          "studyInsights",
+          "studyBatch",
+        ].map((id) => a.layout("id:" + id)),
+        a.layout("id:studyNode-1"),
+        a.layout("id:studyPassage-1-0"),
+        a.layout("id:studyInsightBody"),
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-竞品拆书");
+  await a.press("进入拆解工作台");
+  await a.waitFor("黄金三章深拆");
+  await shot("first");
+  expect(a.shows("id:homeRail")).toBe(false);
+  await a.setViewport(1320, 875);
+  await shot("laptop");
+  expect(a.layout("id:studyDirectory")?.width).toBe(240);
+  expect(a.layout("id:studyInsights")?.width).toBe(360);
+  await a.press("id:studyPassage-5-0");
+  await a.waitFor("已拆解节点：2 个 · 灯中藏图");
+  await shot("nodes");
+  expect(a.layout("id:studyHeader")?.clipped).toBe(false);
+  expect(a.layout("id:studyNode-2")?.clipped).toBe(false);
+  await a.setColorScheme("dark");
+  await a.scroll("id:studyInsightBody", 750);
+  await shot("dark");
+  await a.press("取消高亮");
+  await shot("clear");
+  await a.setViewport(1200, 875);
+  await a.scroll("id:paletteDetailScroll", -3000);
+  await shot("medium");
+  expect(a.layout("id:studyDirectory")?.width).toBe(220);
+  await a.setViewport(900, 875);
+  await shot("narrow");
+  expect(a.layout("id:studyDirectory")?.width).toBe(866);
+  await a.setViewport(1320, 875);
+  await a.press("返回");
+  await a.waitFor("id:homeRail");
+  await shot("back");
+  expect(a.requests().length).toBe(0);
+});

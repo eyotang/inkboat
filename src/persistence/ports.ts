@@ -1,10 +1,14 @@
 export interface StoragePort {
+  keys?(): Promise<string[]>;
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
 }
 export interface Disk {
+  studyLock?: { enter(id: string, numbers: string): number; leave(token: number): void; active(): string };
+  libraryLock?: { stamp?(): string; enter(): number; leave(owner: number): void };
   fingerprint(raw: string): string;
+  fingerprintBytes(raw: Uint8Array): string;
   dataDir: string | null;
   storage: StoragePort;
   atomic(path: string, data: string | Uint8Array): Promise<void>;
@@ -13,13 +17,53 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
-  ensureDirectory(path:string):Promise<void>;
-  archiveEntries(path:string):Promise<{slot:number,time:number,size:number}[]>;
-  onClosing(request:()=>Promise<boolean>):void;
+  saveSafetyZip?(folder:string,name:string,bytes:Uint8Array): Promise<void>;
+  saveChapterSnapshots?(folder:string,batch:string,copies:number): Promise<string>;
+  scanBackupFolder?(): Promise<string>;
+  backupFolder?: {
+    choose(current:string):Promise<string>;
+    label(id:string):string;
+    prepare(id:string):Promise<void>;
+    read(id:string,name:string):Promise<string>;
+    write(id:string,name:string,raw:string):Promise<void>;
+    entries(id:string):Promise<string>;
+    reveal(id:string):Promise<void>;
+  };
+  saveStudyMarkdown?(name:string, text:string):Promise<boolean>;
+  saveRankCsv?(name:string, csv:string):Promise<boolean>;
+  promptExtras?(root:string):Promise<Record<string,string>>;
+  comparePromptExtra?(root:string,name:string,expected:string|null,text:string|null):Promise<boolean>;
+  comparePromptFile?(id: string, expected: string | null, text: string): Promise<boolean>;
+  removePiFile?(id: string, expected: string): Promise<void>;
+  pi?: import("../core/pi").PiPort;
+  measureDirectory?(): Promise<import("../core/space").DirectoryStats>;
+  droppedSize(path: string): Promise<number>;
+  ensureDirectory(path: string): Promise<void>;
+  archiveEntries(
+    path: string,
+  ): Promise<{ slot: number; time: number; size: number; incremental?:boolean }[]>;
+  restart?(): void | Promise<void>;
+  onClosing(request: () => Promise<boolean>): void;
+  openRankBook(target: import("../core/rankBook").RankBookTarget): void;
   pane(
-    kind: "pet" | "reference" | "phone",
+    kind:
+      | "pet"
+      | "reference"
+      | "phone"
+      | "story"
+      | import("../core/writingPanels").ReferenceTool,
     render: () => unknown,
-  ): { close(): void; resize(width: number, height: number): void };
+    pet?: { width: number; height: number; onHide(): void },
+    onClose?: () => void,
+    title?: string,
+    beforeClose?: () => boolean,
+  ): {
+    close(): void;
+    resize(width: number, height: number): void;
+    resetPosition?(): void;
+    activateMain?(): void;
+  };
+  imageSize(src: string): Promise<{width: number; height: number}>;
   font(data: Uint8Array): Promise<{ family: string }>;
   rankFiles(): Promise<{ name: string; size: number; time: number }[]>;
   removeRank(entry: {
@@ -27,15 +71,23 @@ export interface Desktop extends Disk {
     size: number;
     time: number;
   }): Promise<void>;
+  listVoices?(): Promise<string[]>;
   speak(
     text: string,
     voice: string,
     rate: number,
+    pitch?: number,
+    volume?: number,
+  ): { done: Promise<boolean>; stop(): void };
+  playSpeech?(
+    audio: import("../core/speech").SpeechAudio,
+    rate: number,
+    volume: number,
   ): { done: Promise<boolean>; stop(): void };
   scale(scale: number | "system"): void;
   scheme(theme: "system" | "light" | "dark"): void;
-  window(): { close():void; mode(): Mode; set(mode: Mode): void };
-  pick(): Promise<
+  window(): { close(): void; mode(): Mode; set(mode: Mode): void };
+  pick(maxSize?: number): Promise<
     | {
         name: string;
         file: {
@@ -47,6 +99,26 @@ export interface Desktop extends Disk {
     | undefined
   >;
   reveal(path: string): Promise<void>;
+  pickSkillFolder?(): Promise<
+    {
+      relativePath: string;
+      size: number;
+      file: { text(): Promise<string> } | null;
+    }[]
+  >;
+  pickDatabaseFolder?(): Promise<
+    {
+      relativePath: string;
+      size: number;
+      file: { arrayBuffer(): Promise<ArrayBuffer> } | null;
+    }[]
+  >;
+  buildDatabase?(
+    directory: string,
+    statements: Iterable<string>,
+    assets: string[],
+    verify: () => Promise<void>,
+  ): Promise<void>;
   query(path: string, sql: string): Promise<Record<string, unknown>[]>;
   minute: number;
 }

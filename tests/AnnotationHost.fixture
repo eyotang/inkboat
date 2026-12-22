@@ -1,0 +1,18 @@
+// The macOS test host owns the lifetime of process.dataDir. Verify each
+// write before the test ends and hand back only the fields under test.
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+const write = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await write(path, raw);
+  if (!path.endsWith("/inkboat-library.json")) return;
+  const stored = await desktop.readText(path);
+  if (stored !== raw) throw Error("Primary content mismatch");
+  const book = JSON.parse(stored).books[0];
+  const { body, formatted } = book.chapters[0];
+  await desktop.storage.setItem(
+    "probe.chapter",
+    JSON.stringify({ body, formatted, dismissed: book.dismissedHighlights }),
+  );
+};
+start();

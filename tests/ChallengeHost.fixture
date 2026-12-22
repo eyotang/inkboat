@@ -1,0 +1,72 @@
+import { mount, Sound } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createChallengeSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function App() {
+  // Exercise the native decoder and play API without making noise or
+  // touching the system's volume. Never read the author's existing library.
+  const sound = createChallengeSound(async (bytes) => {
+    const clip = await Sound.load(bytes);
+    const length = typeof bytes === "string" ? 0 : bytes.length;
+    console.log("decoded challenge clip", length);
+    return {
+      play() {
+        console.log("silent play", length);
+        clip.play({ volume: 0 });
+      },
+      stop() {
+        clip.stop();
+      },
+      dispose() {
+        clip.dispose();
+        console.log("disposed challenge clip", length);
+      },
+    };
+  });
+  const app = createApplication(
+    {
+      ...desktop,
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        const key = path.endsWith("/inkboat-library.json")
+          ? "primary"
+          : path.endsWith("/inkboat-recovery.json")
+            ? "copy"
+            : "";
+        if (!key) return;
+        const saved = await desktop.readText(path);
+        if (!saved || saved !== raw) throw Error("Writing readback mismatch");
+        const lib = JSON.parse(saved);
+        await desktop.storage.setItem(
+          "probe." + key,
+          JSON.stringify([
+            lib.books[0].chapters[0].body,
+            lib.preferences.challenge,
+          ]),
+        );
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {}, challenge: sound },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected service call");
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

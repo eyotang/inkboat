@@ -1,12 +1,12 @@
 import { open, test, expect } from "nsh/test";
-test("⌘K 跨作品和功能，目录全书查找、⌘F 独立", async () => {
+test("⌘K 跨作品和功能，目录筛章、⌘F 独立", async () => {
   const books = ["海潮", "孤岛"].map((name, i) => ({
     name,
     notes: "",
     index: 0,
     chapters: [
       { title: "渡口", body: i ? "孤帆" : "旧文", history: [] },
-      { title: "第二章", body: "灯塔", history: [] },
+      { title: "第二章 灯塔", body: "夜航", history: [] },
     ],
   }));
   const opts = { width: 1150, height: 820, platform: "macos" as const };
@@ -17,7 +17,7 @@ test("⌘K 跨作品和功能，目录全书查找、⌘F 独立", async () => {
   await a.waitFor("已保存");
   await a.keyboard.press("mod+k");
   await a.type("id:globalQuery", "孤岛");
-  await a.waitFor("› 作品 · 孤岛 #2");
+  await a.waitFor("id:searchActive-2");
   await a.keyboard.press("enter");
   await a.waitFor("孤帆");
   await a.type("id:bookSearch", "灯塔");
@@ -25,7 +25,7 @@ test("⌘K 跨作品和功能，目录全书查找、⌘F 独立", async () => {
   expect(a.shows("id:chapter-1")).toBe(true);
   await a.keyboard.press("mod+k");
   await a.type("id:globalQuery", "灯塔");
-  await a.waitFor("没有匹配的作品或功能");
+  await a.waitFor("没有匹配的结果");
   await a.keyboard.press("escape");
   expect(a.value("id:bookSearch")).toBe("灯塔");
   await a.keyboard.press("mod+k");
@@ -50,11 +50,11 @@ test("窄窗键盘上下切换作品与功能", async () => {
   await a.waitFor("尚未写入");
   await a.keyboard.press("mod+k");
   await a.keyboard.press("down");
-  await a.waitFor("› 功能 · 我的作品");
+  await a.waitFor("id:searchActive-我的作品");
   await a.keyboard.press("up");
-  await a.waitFor("› 功能 · 首页");
+  await a.waitFor("id:searchActive-首页");
   await a.keyboard.press("escape");
-  expect(a.shows("全局搜索")).toBe(false);
+  expect(a.shows("id:globalSearch")).toBe(false);
 });
 test("书架搜索码字统计直达趋势，关闭返回书架", async () => {
   const a = await open("./App.tsx", {
@@ -87,23 +87,23 @@ test("同名功能优先，窄窗环绕末项自动可见", async () => {
   await a.waitFor("已保存");
   await a.keyboard.press("mod+k");
   await a.type("id:globalQuery", "码字统计");
-  await a.waitFor("› 功能 · 码字统计");
+  await a.waitFor("id:searchActive-码字统计");
   await a.keyboard.press("escape");
   await a.keyboard.press("mod+k");
   await a.type("id:globalQuery", "测试海");
   await a.keyboard.press("up");
-  await a.waitFor("› 作品 · 测试海20 #20");
+  await a.waitFor("id:searchActive-20");
   await a.wait(100);
-  const frame = a.layout("› 作品 · 测试海20 #20");
+  const frame = a.layout("id:searchActive-20");
   console.log("last", frame);
   expect(frame?.clipped).toBe(false);
   await a.keyboard.press("down");
   await a.wait(60);
-  expect(a.layout("› 作品 · 测试海1 #1")?.clipped).toBe(false);
+  expect(a.layout("id:searchActive-1")?.clipped).toBe(false);
   for (let i = 2; i <= 20; i++) {
     await a.keyboard.press("down");
     await a.wait(20);
-    expect(a.layout("› 作品 · 测试海" + i + " #" + i)?.clipped).toBe(false);
+    expect(a.layout("id:searchActive-" + i)?.clipped).toBe(false);
   }
 
   await a.keyboard.press("enter");
@@ -121,6 +121,6 @@ test("反馈草稿仅复制不发送", async () => {
   await a.keyboard.press("enter");
   await a.type("id:feedback", "合成复现");
   await a.press("展开反馈草稿");
-  expect(a.value("id:rescue")).toBe("合成复现");
+  expect(a.value("id:rescue")).toBe("问题标题：未填写\n问题描述：\n合成复现");
   expect(a.requests().length).toBe(0);
 });

@@ -1,0 +1,87 @@
+import { test, expect, open } from "nsh/test";
+import { initial, decode } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+test("从砚舟原格式读取偏好，切换音效和动效后回写并重新打开", async () => {
+  const lib = initial();
+  lib.books[0].name = "夜渡";
+  const body = [
+    "河上的雾散了。",
+    "渡船拢岸时，老船工推开了舱门。",
+    "“今晚还有人来吗？”",
+    "他从怀里摸出一张发黄的船票，递给我。",
+    "票面印着一个熟悉的名字。",
+  ].join("\n");
+  lib.books[0].chapters[0].body = body;
+  const pkg = unpack(exportArchive(lib));
+  delete pkg.files["local-storage.json"];
+  pkg.settings["ew-writing-editor"] = JSON.stringify({
+    typingSound: "drop",
+    typingEffect: "mist",
+    fontSize: 22,
+    fontLineHeight: 2.1,
+    typewriterEnabled: true,
+    typewriterRatio: 60,
+    rulerStyle: "dashed",
+    focusMode: true,
+  });
+  pkg.w.settings.push({
+    key: "localWritingSettings",
+    value: JSON.stringify({
+      typingSound: "none",
+      backupRetention: 12,
+      backupInterval: "20m",
+      backupDir: "/旧机/写作",
+    }),
+  });
+  const source = pack(pkg);
+  async function launch(bytes: Uint8Array) {
+    const data = importArchive(bytes, "preview").data;
+    expect(data.preferences.archiveDir).toBe("");
+    const raw = JSON.stringify(data);
+    const a = await open("./App.tsx", {
+      platform: "macos",
+      width: 1512,
+      height: 917,
+      colorScheme: "light",
+      storage: { "library.v1": raw, "library.v1.backup": raw },
+      network: {},
+    });
+    await a.waitFor("已保存");
+    await a.setViewport(1512, 875);
+    await a.press("进入写作模式");
+    await a.waitFor("id:draft");
+    expect(a.value("id:draft")).toBe(body);
+    return a;
+  }
+  const a = await launch(source);
+  await a.wait(550);
+  await a.screenshot("./restored.png");
+  await a.press("偏好");
+  await a.waitFor("id:writingPopover");
+  for (const label of ["茶轴机械键", "云烟缭绕", "60%"])
+    expect(a.accessibility("role:button[" + label + "]")?.selected).toBe(true);
+  await a.screenshot("./preferences.png");
+  await a.press("静音");
+  await a.press("文字鼓励");
+  await a.press("40%");
+  await a.screenshot("./changed.png");
+  await a.press("完成");
+  await a.wait(700);
+  const saved = decode(a.storage()["library.v1"]);
+  expect(saved.preferences.tone).toBe(0);
+  expect(saved.preferences.typingEffect).toBe("cheer");
+  expect(saved.preferences.typewriter).toBe(40);
+  const next = exportArchive(saved, source);
+  const b = await launch(next);
+  await b.press("偏好");
+  await b.waitFor("id:writingPopover");
+  for (const label of ["静音", "文字鼓励", "40%"])
+    expect(b.accessibility("role:button[" + label + "]")?.selected).toBe(true);
+  await b.screenshot("./reopened.png");
+  expect(a.requests().length + b.requests().length).toBe(0);
+});

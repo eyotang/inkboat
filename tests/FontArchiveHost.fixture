@@ -1,0 +1,95 @@
+import { BackupFolder } from "inkboat-native";
+import { initial } from "./src/core/library";
+import { digest, exportArchive, importArchive } from "./src/exchange/archive";
+import { createFonts } from "./src/state/fonts";
+import { mount, effect } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function App() {
+  const source = Uint8Array.from(atob("SAMPLE_IMAGE"), (c) => c.charCodeAt(0));
+  const hash = digest(source);
+  const d = initial();
+  d.books[0].name = "暮春来信";
+  d.books[0].chapters[0].body = "April. Wind and water.";
+  const incoming = exportArchive(d, undefined, true, true, undefined, {
+    selected: hash,
+    rows: [{ id: hash, label: "春日手记", createdAt: 123 }],
+    bytes: { [hash]: source },
+    skipped: 0,
+  });
+  const app = createApplication(
+    {
+      ...desktop,
+      async restart(){console.log("PASS restart port requested after closing checks")},
+      async saveSafetyZip(folder,name,bytes){
+        await BackupFolder.safety(folder,name,bytes);
+        const path=desktop.dataDir+"/inkboat-archives-"+folder+"/"+name;
+        const saved=await desktop.readBytes(path);
+        const check=importArchive(saved,"safety");
+        if(check.data.books[0].name!=="旧港" || check.fontTransfer.selected!=="@kai" || digest(saved)!==digest(bytes))throw Error("安全备份校验失败");
+        console.log("PASS native safety ZIP",folder,name,check.data.books[0].name,check.fontTransfer.selected);
+        await desktop.storage.setItem("probe.safety",path);
+      },
+      async pick() {
+        return {
+          name: "春日.zip",
+          file: {
+            size: incoming.length,
+            async arrayBuffer() {
+              return incoming.buffer;
+            },
+            async text() {
+              throw Error();
+            },
+          },
+        };
+      },
+      async reveal() {},
+      async font(bytes) {
+        const result = await desktop.font(bytes);
+        console.log("font", result.family);
+        await desktop.storage.setItem("probe.family", result.family);
+        return result;
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip")) {
+          const transfer = importArchive(
+            await desktop.readBytes(path),
+            "test",
+          ).fontTransfer;
+          if (
+            transfer.rows.length !== 1 ||
+            transfer.rows[0].createdAt !== 123 ||
+            transfer.selected !== hash ||
+            digest(transfer.bytes[hash]) !== hash
+          )
+            throw Error();
+          await desktop.storage.setItem("probe.zip", transfer.rows[0].label);
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected service call");
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

@@ -92,7 +92,7 @@ test("原生流式截断拒绝 Tab，正常重试可采纳", async () => {
   await a.waitFor("尚未写入");
   await a.press("继续写作");
   await a.type("id:draft", "原稿");
-  await a.keyboard.press("alt+/");
+  await a.keyboard.press("mod+shift+/");
   await a.type("id:localModel", "fixture");
   await a.press("生成流式续写");
   await a.wait(350);

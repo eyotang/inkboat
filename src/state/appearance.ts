@@ -1,4 +1,5 @@
-import { effect, signal } from "nsh";
+import { type PaletteName } from "../core/skin";
+import { computed, effect, signal } from "nsh";
 import type { Feature } from "../core/palette";
 import type { Session } from "./session";
 import type { Services } from "./ports";
@@ -10,10 +11,7 @@ export function createAppearance(
 ) {
   const prefs = () => data().preferences;
   const message = signal("");
-  const win = desktop.window();
-  let previous: ReturnType<typeof win.mode> | undefined;
-  let tone = -1,
-    scale = -1;
+  let scale = -1;
   let theme: string | undefined;
   effect(() => {
     if (!ready()) return;
@@ -25,19 +23,31 @@ export function createAppearance(
       desktop.scheme(prefs().theme);
       theme = prefs().theme;
     }
-    const next = prefs().tone;
-    if (next !== tone) {
-      tone = next;
-      void sound.set(next).catch(() => {
-        if (tone === next) {
-          tone = -1;
-          message.set("无法加载音效");
-        }
-      });
-    }
+  });
+  // NSH releases resources on every rerun of their owner. Keep the sound
+  // alive across manuscript edits, theme changes and ordinary saves.
+  const selectedTone = computed(() => (ready() ? prefs().tone : 0));
+  const retry = signal(0);
+  effect(() => {
+    const next = selectedTone();
+    if (!next) return;
+    retry();
+    let current = true;
+    void sound.set(next).catch(() => {
+      if (current) message.set("无法加载音效");
+    });
+    return () => {
+      current = false;
+      void sound.set(0);
+    };
   });
   function selectTone(value: number) {
+    const failed = !!message();
     message.set("");
+    if (failed && value === selectedTone()) {
+      retry.update((v) => v + 1);
+      return;
+    }
     edit(() => {
       prefs().tone = value;
     });
@@ -72,17 +82,20 @@ export function createAppearance(
       edit(() => {
         prefs().theme = theme;
       }),
+    selectTheme: (name: PaletteName) =>
+      edit(() => {
+        prefs().theme = name === "dark" ? "dark" : "light";
+        if (name !== "dark") prefs().paperTone = name;
+      }),
+    countMode: (mode:"all"|"text") =>
+      edit(() => {
+        prefs().wordCountMode=mode;
+        prefs().spaces=false;
+      }),
     countSpaces: () =>
       edit(() => {
-        prefs().spaces = !prefs().spaces;
+        prefs().spaces = prefs().wordCountMode==="text" || !prefs().spaces;
+        prefs().wordCountMode="all";
       }),
-    full() {
-      previous = win.mode();
-      win.set("fullScreen");
-    },
-    exit() {
-      if (previous && win.mode() === "fullScreen") win.set(previous);
-      previous = undefined;
-    },
   };
 }

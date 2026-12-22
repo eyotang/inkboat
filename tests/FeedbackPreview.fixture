@@ -1,0 +1,63 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("反馈中心、榜单筛选和桌面窗口", async () => {
+  const data = initial();
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 960,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function save(name: string) {
+    await a.wait(380);
+    console.log(
+      name,
+      JSON.stringify([
+        a.layout("id:homeRail"),
+        a.layout("id:feedbackForm"),
+        a.layout("id:feedbackContact"),
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-问题反馈");
+  await a.waitFor("反馈中心");
+  await save("form");
+  expect(a.shows("砚舟项目主页")).toBe(true);
+  expect(a.layout("id:feedbackContact")?.width).toBe(360);
+  await a.press("填入示例");
+  await save("example");
+  await a.scroll("id:paletteDetailScroll", 500);
+  await save("contact");
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("番茄阅读榜 · 男频 · 全部");
+  await a.press("都市高武");
+  await a.type("id:rankSearch", "落潮以后");
+  await save("ranks");
+  await a.press("id:rankFeedback");
+  await a.waitFor("当前上下文");
+  await a.scroll("id:paletteDetailScroll", -2000);
+  await save("context");
+  await a.type("id:feedbackTitle", "搜索结果中没有找到这本作品");
+  await a.type("id:feedback", "从榜单风向进入阅读榜，搜索作品名后结果为空。");
+  await a.scroll("id:paletteDetailScroll", 2200);
+  await save("preview");
+  expect(a.layout("id:feedbackContact")?.clipped).toBe(false);
+  expect(a.layout("id:feedbackContact")?.y).toBe(
+    a.layout("id:paletteDetailScroll")!.y + 20,
+  );
+  await a.setViewport(1024, 760);
+  await a.scroll("id:paletteDetailScroll", -2200);
+  await save("narrow");
+  expect(
+    a.layout("id:feedbackContact")!.y > a.layout("id:feedbackForm")!.y,
+  ).toBe(true);
+  expect(a.layout("id:homeRail")?.width).toBe(240);
+  expect(a.shows("打开导航")).toBe(false);
+  expect(a.value("id:feedbackTitle")).toBe("搜索结果中没有找到这本作品");
+});

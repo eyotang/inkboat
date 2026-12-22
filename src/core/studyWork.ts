@@ -4,31 +4,70 @@ import type { studyPlan } from "./report.ts";
 type Chapter = ReturnType<typeof book>["chapters"][number];
 type Plan = ReturnType<typeof studyPlan>;
 export const batchLimit = 5;
-export function studyPosition(position: number, total: number, chapter: Chapter) {
-  return "全书序号 " + position + " / " + total + " · " + chapter.volume + " · " + chapter.title;
+
+// reference_import.rs counts non-whitespace Unicode scalar values.
+export function studyWords(body: string) {
+  let words = 0;
+  for (const char of body) if (!/\p{White_Space}/u.test(char)) words++;
+  return words;
 }
-export function studyRows(chapters: Chapter[], plan: Plan) {
+export function studyPosition(
+  position: number,
+  total: number,
+  chapter: Chapter,
+) {
+  return (
+    "全书序号 " +
+    position +
+    " / " +
+    total +
+    " · " +
+    chapter.volume +
+    " · " +
+    chapter.title
+  );
+}
+export function checkpointState(chapter: Chapter, key?: string) {
+  const work = chapter.studyWork;
+  return work && work.key === key ? work.state : undefined;
+}
+
+// A pending marker requires a matching local job or an active desktop lock.
+export function studyRows(
+  chapters: Chapter[],
+  plan: Plan,
+  live: readonly Chapter[] = [],
+) {
   const indexed = new Map(plan.items.map((r) => [r.chapter, r]));
   return chapters.map((chapter, i) => {
     const item = indexed.get(chapter);
-    const work = chapter.studyWork;
-    const status = work && work.key === item?.key ? work.state : undefined;
+    const status = checkpointState(chapter, item?.key);
     const error =
       status === "invalid"
         ? "结果格式无效"
         : status === "unavailable"
           ? "模型未返回完整结果"
-          : "";
-    const done = !!item?.analysis;
+          : status === "pending" && !live.includes(chapter)
+            ? "拆解中断，可重试"
+            : "";
+    const done = !!(item?.analysis ?? item?.retained);
     return {
       chapter,
       number: i + 1,
       key: item?.key,
       done,
       error,
-      resumable: !!status,
-      words: chapter.body.replace(/\s/g, "").length,
-      state: !item ? "空章" : error ? "失败" : done ? "已拆" : "待拆",
+      resumable: !!error,
+      words: studyWords(chapter.body),
+      state: !item
+        ? "空章"
+        : error
+          ? "失败"
+          : status
+            ? "拆解中"
+            : done
+              ? "已拆"
+              : "待拆",
     };
   });
 }
@@ -58,4 +97,31 @@ export function selectionLabel(rows: StudyRow[]) {
     rows.reduce((sum, r) => sum + r.words, 0) +
     " 字"
   );
+}
+
+// The workbench estimates against the entire directory, independently of
+// filters or an explicit multi-selection. A failed retry can retain an old card.
+export function upcoming(rows: StudyRow[]) {
+  return rows
+    .filter((row) => row.state === "待拆" || row.state === "失败")
+    .slice(0, batchLimit);
+}
+export function batchCaption(rows: StudyRow[]) {
+  const words = rows.reduce((sum, row) => sum + row.words, 0);
+  const size =
+    words >= 10000 ? (words / 10000).toFixed(1) + " 万字" : words + " 字";
+  return {
+    summary: rows.length
+      ? "本次将拆 " + rows.length + " 章 · 约 " + size
+      : "暂无可拆章节",
+    label: "批量拆解后 " + (rows.length || batchLimit) + " 章",
+  };
+}
+export function projectProgress(rows: StudyRow[], running: boolean) {
+  const done = rows.filter((r) => r.state === "已拆").length;
+  const progress = rows.length ? Math.round((done / rows.length) * 100) : 0;
+  if (running) return "拆解中 " + progress + "%";
+  if (rows.length && done === rows.length) return "已完成";
+  if (rows.some((r) => r.error)) return "失败 · 已完成 " + progress + "%";
+  return "排队中";
 }

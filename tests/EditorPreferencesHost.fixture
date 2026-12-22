@@ -1,0 +1,4 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+Object.assign(desktop, { dataDir: null });
+start(undefined, "desktop");

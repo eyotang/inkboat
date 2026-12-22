@@ -1,0 +1,294 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+import { emptyStories } from "./src/core/stories";
+
+const body = [
+  "潮水退得比往常更早。",
+  "船上的灯还亮着，码头上却找不到一个人。沈青将缆绳在木桩上绕了两圈，刚要打结，有人从身后叫了他的名字。",
+  "他回头一看，雾里升起一抹暗红。",
+  "离港三年的渡船靠了岸。船头立着一盏早已熄灭的马灯，灯罩被海水磨成了乳白色。沈青认得灯座上那道细小的豁口，是他小时候拿鱼叉磕出来的。",
+  "“哥？”",
+  "没有人回答。远处灯塔上的光转了一圈，扫过空荡荡的船舱。靠窗的座位上，整整齐齐叠着一件蓝布外套。",
+  "沈青迈上跳板，木头在脚下轻轻一沉。他这才发现，甲板上有两行湿漉漉的脚印，都从船舱里出来，走到船舷边就断了。",
+  "岸边有人摇响了铜铃。一下，又一下。",
+  "第三声还没落，林知夏已经沿着石阶跑下来。她手里捏着半张潮汐表，纸角洇开一片水渍。",
+  "“别上去。”她说，“你看看今天是哪一天。”",
+  "沈青低头去看，表上的日期是三年前的今天。",
+].join("\n\n　　");
+function library() {
+  const data = initial(),
+    b = data.books[0];
+  data.preferences.theme = "light";
+  b.name = "落潮以后";
+  b.profile = {
+    platform: "起点中文网",
+    audience: "male",
+    tags: ["悬疑", "冒险"],
+    perspective: "第三人称",
+    category: "悬疑灵异",
+    intro: "退潮的夜里，失踪三年的渡船出现了。",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  b.chapters = ["回潮", "灯塔", "迷雾", "渡口", "船影"].map((title, i) => ({
+    ...chapter(i + 1),
+    title: "第" + (i + 1) + "章 " + title,
+    storyKey: String(101 + i),
+    body: i === 1 ? body : i === 0 ? "入夜时分，海雾封住了旧港。" : "",
+  }));
+  b.index = 1;
+  const card = (title: string, content: string) => ({
+    title,
+    content,
+    removed: false,
+  });
+  b.cards.push(
+    {
+      kind: "大纲",
+      ...card(
+        "第一卷 · 退潮",
+        "沈青从外地回到旧港，打算卖掉哥哥留下的渔船。\n\n大潮之夜，三年前沉没的渡船突然靠岸。船上只有一件蓝布外套和一盏马灯。\n\n林知夏从值班记录中发现了被改写的日期。两人决定在下一次退潮前重走旧航线。",
+      ),
+    },
+    {
+      kind: "大纲",
+      ...card(
+        "第二卷 · 海雾",
+        "旧港的航标逐个熄灭，沈青在礁石间发现了一串被人刻下的船名。",
+      ),
+    },
+    { kind: "大纲", ...card("尾声 · 归航", "天亮以前，渡口的钟声再次响起。") },
+    {
+      kind: "设定",
+      ...card(
+        "旧港灯塔",
+        "灯塔建在朝东的石崖上，灯光每隔十二秒扫过一次码头。\n\n潮水降到第三道石阶时，塔底会露出通往旧船坞的铁门。\n\n三年前的渡船失踪后，这里再也没有换过守灯人。",
+      ),
+      world: { type: 0 },
+    },
+    {
+      kind: "设定",
+      ...card("雾湾渡口", "石阶尽头的木桩刻着潮位，最下一道刻痕已经发白。"),
+      world: { type: 0 },
+    },
+    {
+      kind: "设定",
+      ...card("青铜航铃", "旧航线每次出发前，船长都要在雾中摇三次铃。"),
+      world: { type: 3 },
+    },
+    {
+      kind: "角色",
+      ...card("沈青", "离港多年的修船匠，为寻找失踪的哥哥回到故乡。"),
+      character: {
+        aliases: ["阿青", "小沈师傅"],
+        role: 0,
+        gender: 1,
+        age: "二十七",
+        tags: ["修船匠", "寻亲"],
+        appearance: "个子高瘦，常穿一件洗得发白的蓝布外套，指缝里总有松脂。",
+        personality: "沉默谨慎，习惯先动手修东西，再开口解释。",
+        background: "在旧港船厂长大，三年前哥哥随渡船失踪。",
+        voice: "话少，常用反问掩饰担心。",
+      },
+    },
+    {
+      kind: "角色",
+      ...card("林知夏", "灯塔值班员，负责整理旧港的航行记录。"),
+      character: {
+        role: 1,
+        aliases: ["知夏"],
+        gender: 2,
+        appearance: "齐耳短发，戴一块旧手表。",
+      },
+    },
+    {
+      kind: "角色",
+      ...card("沈川", "沈青的哥哥，雾湾渡船失踪前最后一任船长。"),
+      character: { role: 1, aliases: ["沈船长"], gender: 1 },
+    },
+    ...["白石礁", "回潮号", "旧航线"].map((t) => ({
+      kind: "词库" as const,
+      ...card(t, ""),
+    })),
+    {
+      kind: "时间线",
+      ...card("渡船失踪", "沈川最后一次摇响航铃。"),
+      event: { timeLabel: "三年前 · 深夜", location: "白石礁" },
+      material: {
+        chapterId: "101",
+        timeOrder: 10,
+        lineType: "main",
+        conflictLevel: 3,
+      },
+    },
+    {
+      kind: "时间线",
+      ...card("雾夜归航", "失踪的渡船随退潮重新靠岸。"),
+      event: { timeLabel: "今日 · 子夜", location: "雾湾渡口" },
+      material: {
+        chapterId: "102",
+        timeOrder: 20,
+        lineType: "main",
+        conflictLevel: 4,
+      },
+    },
+    {
+      kind: "时间线",
+      ...card("潮汐表的日期", "林知夏带来一张不属于今天的潮汐表。"),
+      event: { timeLabel: "一刻钟后", location: "旧港灯塔" },
+      material: {
+        chapterId: "102",
+        timeOrder: 30,
+        lineType: "branch",
+        conflictLevel: 2,
+      },
+    },
+    {
+      kind: "灵感",
+      ...card(
+        "潮汐表",
+        "潮汐表每隔三年重复一次笔迹，会不会是有人一直在重写值班记录？ #伏笔",
+      ),
+      tag: "伏笔",
+      pinned: true,
+      sparkUpdated: Date.now() - 90000,
+    },
+    {
+      kind: "灵感",
+      ...card(
+        "三声航铃",
+        "让三个章节都以一声航铃收尾，最后再揭开铃声的来处。 #节奏",
+      ),
+      tag: "节奏",
+      sparkUpdated: Date.now() - 3600000,
+    },
+    {
+      kind: "灵感",
+      ...card(
+        "空座位",
+        "船上有两个湿脚印，座位上却只有一件外套。谁先下了船？ #线索",
+      ),
+      tag: "线索",
+      sparkUpdated: Date.now() - 7200000,
+    },
+  );
+  b.jot = "下一章从灯塔值班室写起，窗框上有一层细盐。";
+  b.stories = emptyStories();
+  b.stories.storylines.push({
+    id: 1,
+    title: "渡船归来",
+    lineType: "main",
+    summary: "沈青寻找失踪三年的哥哥。",
+  });
+  b.stories.storylineNodes.push(
+    {
+      id: 10,
+      title: "雾夜靠岸",
+      nodeType: "plot",
+      summary: "三年前的渡船重新驶入旧港。",
+      storylineId: "1",
+      positionX: 26,
+      positionY: 34,
+      chapterIds: ["102"],
+    },
+    {
+      id: 11,
+      title: "旧马灯",
+      nodeType: "clue",
+      summary: "沈青认出哥哥的马灯。",
+      storylineId: "1",
+      positionX: 275,
+      positionY: 110,
+      chapterIds: ["102"],
+    },
+    {
+      id: 12,
+      title: "错位的日期",
+      nodeType: "turning",
+      summary: "潮汐表停在三年前。",
+      storylineId: "1",
+      positionX: 42,
+      positionY: 244,
+      chapterIds: ["102"],
+    },
+  );
+  b.stories.storylineNodeRelations.push(
+    { fromNodeId: "10", toNodeId: "11", relationType: "link" },
+    { fromNodeId: "11", toNodeId: "12", relationType: "link" },
+  );
+  return JSON.stringify(data);
+}
+for (const empty of [false, true])
+  test(
+    "落潮以后 · " + (empty ? "新书空白" : "普通写作台右栏和正文快捷取词"),
+    async () => {
+      const blank = initial();
+      blank.preferences.theme = "light";
+      blank.books[0].name = "落潮以后";
+      blank.books[0].profile = profileDefaults();
+      const raw = empty ? JSON.stringify(blank) : library();
+      const a = await open("./App.tsx", {
+        width: 1440,
+        height: 900,
+        platform: "macos",
+        storage: { "library.v1": raw, "library.v1.backup": raw },
+        network: {},
+      });
+      await a.waitFor("已保存");
+      await a.setViewport(1440, 900);
+      await a.press("继续写作");
+      await a.waitFor("id:draft");
+      const capture = async (name: string) => {
+        await a.wait(460);
+        expect(a.value("id:draft")).toBe(empty ? "" : body);
+        expect(a.requests().length).toBe(0);
+        const edge = a.layout("id:writingPanel");
+        if (edge) {
+          const history = a.layout("role:button[历史]")!;
+          if (history.x + history.width > edge.x + 1)
+            throw Error(name + " " + JSON.stringify([history, edge]));
+        }
+        await a.screenshot((empty ? "./blank-" : "./writing-") + name + ".png");
+      };
+      const panel = async (
+        label: string,
+        name: string,
+        visible = "id:writingPanel",
+      ) => {
+        await a.press("id:rail-" + label);
+        await a.waitFor(visible);
+        await capture(name);
+      };
+      await panel("大纲", "outline", empty ? "id:ref-search" : "id:ref-title");
+      await panel("设定", "setting", empty ? "id:ref-search" : "id:ref-title");
+      await panel("角色", "character", empty ? "id:loreAdd" : "id:loreName");
+      await panel("词库", "words", "id:wordLibrarySearch");
+      await a.waitFor("取词");
+      await a.press("取词");
+      await a.waitFor("id:wordPickerSearch");
+      await capture("picker");
+      if (empty) {
+        const hint = a.layout("id:emptyDraftHint")!,
+          picker = a.layout("id:wordLibraryPicker")!;
+        if (Math.abs(hint.x - picker.x) > 2)
+          throw Error(
+            "empty picker placement " + JSON.stringify([hint, picker]),
+          );
+      }
+      await a.keyboard.press("escape");
+      await panel("预览", "preview", "id:phoneText");
+      await panel(
+        "故事线",
+        "stories",
+        empty ? "还没有故事节点" : "id:storyNode-10",
+      );
+      await panel(
+        "时间线",
+        "timeline",
+        empty ? "还没有时间节点" : "id:time-event-0",
+      );
+      await panel("妙笔", "miaobi", "id:miaobiInput");
+      await panel("灵感", "inspiration", "id:noteSearch");
+    },
+  );

@@ -1,0 +1,16 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+let calls = 0;
+desktop.saveStudyMarkdown = async (name, text) => {
+  await desktop.storage.setItem("probe.call", String(++calls));
+  await desktop.storage.setItem("probe.name", name);
+  if (calls === 1) return false;
+  if (calls === 2) throw Error("模拟写入失败");
+  const path = desktop.dataDir + "/" + name;
+  await desktop.atomic(path, text);
+  const raw = await desktop.readText(path);
+  if (raw !== text) throw Error("回读差异");
+  await desktop.storage.setItem("probe.saved", raw);
+  return true;
+};
+start(undefined, "desktop");

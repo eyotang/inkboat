@@ -1,3 +1,4 @@
+import { importStories, storyChapters } from "./stories.ts";
 type Row = Record<string, unknown>;
 type Batch = {
   lib: { books: Row[]; chapters: Row[] };
@@ -37,9 +38,13 @@ export function validateChapterLinks({ lib, files }: Batch) {
         throw Error(
           kind +
             "关联章节缺失、已删除或" +
-            (kind === "时间线" ? "事件" : "设定") +
+            (kind === "时间线" ? "事件" : kind) +
             "归属与章节不符",
         );
+    }
+    if (doc?.version===1) {
+      const graph=importStories(doc,book);
+      if(graph) storyChapters(graph,id=>checkOwner(doc.bookId,id,"故事线"));
     }
     for (const event of doc?.timelineEvents ?? []) {
       // Some legacy events only have the enclosing reference document's owner.

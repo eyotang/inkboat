@@ -8,11 +8,13 @@ export async function archiveEntries(path: string) {
   const names = await readdir(path);
   const rows = [];
   for (const file of names) {
-    if (!/^inkboat-auto-(0|[1-9][0-9]?)\.json$/.test(file)) continue;
+    const match = /^inkboat-(auto|inc)-(0|[1-9][0-9]?)\.json$/.exec(file);
+    if (!match) continue;
     const s = await lstat(path + "/" + file);
     if (s.isFile())
       rows.push({
-        slot: Number(file.slice(13, -5)) + 1,
+        incremental: match[1] === "inc",
+        slot: Number(match[2]) + 1,
         time: s.mtimeMs,
         size: s.size,
       });

@@ -51,7 +51,9 @@ test("工作流配置暂存重开，场景模型及可选字段保真", async ()
   await a.type("id:plan-direction", "冒险");
   await a.type("id:plan-idea", "灯塔");
   await a.press("下一步");
-  for (const s of ["起点中文网", "女频", "悬疑"]) await a.press(s);
+  await a.press("id:plan-choice-platform-起点中文网");
+  await a.press("id:plan-choice-reader-女频");
+  await a.press("id:plan-choice-genre-悬疑");
   const fields = {
     title: "古港",
     tags: "岛屿",
@@ -74,7 +76,7 @@ test("工作流配置暂存重开，场景模型及可选字段保真", async ()
   await b.press("预览本步生成输入");
   await b.waitFor("本次模型 · plan-a");
   const input = b.texts().find((t) => t.includes("平台 起点中文网")) ?? "";
-  console.log(input);
+  expect(input.includes("平台 起点中文网")).toBe(true);
   for (const v of [...Object.values(fields), "女频", "悬疑"])
     expect(input.includes(v)).toBe(true);
   expect(a.requests().length + b.requests().length).toBe(0);

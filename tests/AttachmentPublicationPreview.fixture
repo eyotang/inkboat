@@ -1,0 +1,44 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("会话附件在原生书库保存并从拆书历史打开", async () => {
+  const data = initial();
+  delete data.starterId;
+  data.books[0].name = "漫长的潮汐";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1380,
+    height: 930,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  async function press(label: string) {
+    await a.waitFor(label);
+    await a.wait(330);
+    await a.press(label);
+  }
+  async function shot(name: string) {
+    await a.wait(470);
+    await a.screenshot("./" + name + ".png");
+  }
+  await press("Agent 写作");
+  await press("添加参考书附件");
+  await press("登记至本会话");
+  await press("会话附件 · 1");
+  await a.waitFor("保存到拆书工作台");
+  await shot("registered");
+  await press("保存到拆书工作台");
+  await a.waitFor("已保存到拆书工作台");
+  await shot("saved");
+  expect(a.enabled("已保存到拆书工作台")).toBe(false);
+  await press("返回工作台");
+  await press("id:rail-竞品拆书");
+  await press("拆书历史");
+  await a.waitFor("继续拆书 · 雾港的灯塔");
+  await shot("history");
+  await press("继续拆书 · 雾港的灯塔");
+  await a.waitFor("第六章 暮色");
+  await shot("workbench");
+  expect(a.requests().length).toBe(0);
+});

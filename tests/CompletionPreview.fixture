@@ -1,0 +1,183 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+const bodies = [
+  "沈川把渡船停在旧码头。雨下了整整一夜，木桩上的潮痕又高了一寸。\n他从大衣口袋里摸出一把钥匙，钥匙背面刻着「西库」两个小字。\n林澈坐在石阶上，手边搁着一只褪色的帆布包。听见脚步声，她抬头问沈川，船上还有没有别人。\n“没有。只有一盏油灯。”沈川说。\n码头的钟慢了七分钟。窗后掠过一道影子，沿着空荡荡的长廊往北走去。\n他推开门，门后是半张泛黄的航海图。图上那些铅笔画的航线，都汇到同一个不曾标名的小岛。\n“你看看这里。”\n林澈用指甲轻轻划过纸面。那儿有一道比头发丝还细的缝，正好藏在海岸线里。\n沈川沿着折痕揭开夹层，取出两张船票。票根上写着同一个日子，十月初三。\n他们对视了一眼。那年十月，港口因为暴风雨停航了半个月。\n岸边传来铃声。一下，又一下。\n“来不及了。”她低头收好船票，跑向通往堤岸的台阶。\n远处的灯塔忽然亮了。海面被雪白的灯光切开，露出一道长长的浪迹。\n沈川留在原地，直到那艘船驶进雾里。",
+  "岸上的人都走了。沈川弯下腰，拾起掉在石缝里的铜扣。\n他把它和另一只放在一起，发现两只铜扣严丝合缝。",
+  "船尾的雨棚还在滴水。\n林澈把摊开的地图塞回帆布包。",
+  "午后，沈川回到了车站。\n售票员递来一封没有邮票的信。落款处，清清楚楚写着沈川的名字。",
+];
+test("空白书库逐章输入，开关跨章与重开，快捷键和离线续写", async () => {
+  const lib = initial(),
+    b = lib.books[0];
+  b.name = "归港的夜船";
+  b.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  async function launch(storage: Record<string, string>) {
+    const a = await open("./App.tsx", {
+      platform: "macos",
+      width: 1512,
+      height: 875,
+      storage,
+      network: {},
+    });
+    await a.waitFor("已保存");
+    await a.setViewport(1512, 875);
+    await a.press("继续写作");
+    await a.waitFor("id:draft");
+    return a;
+  }
+  let a = await launch({ "library.v1": raw, "library.v1.backup": raw });
+  const shot = async (key: string, body: string) => {
+    await a.wait(270);
+    expect(a.value("id:draft")).toBe(body);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + key + ".png");
+    console.log("captured", key);
+    for (const id of "completionStatus writingPlanEntry writingPopover completionSwitch completionModel completionOptions inlineGhost completionNotice selectionMenu".split(
+      " ",
+    )) {
+      const rect = a.layout("id:" + id);
+      if (rect) console.log("bounds", id, rect);
+    }
+  };
+  await a.waitFor("AI 助手已开");
+  await shot("blank", "");
+  for (let i = 0; i < 4; i++) {
+    if (i) await a.press("新建章节");
+    const lines = bodies[i].split("\n");
+    for (let j = 0; j < lines.length; j++) {
+      if (j) await a.keyboard.press("enter");
+      await a.type("id:draft", lines[j]);
+    }
+    if (!i) await a.scroll("id:draft", 600);
+    const left = ["3,616", "3,568", "3,544", "3,503"][i];
+    await a.waitFor(left + " 字");
+    console.log("plan", i + 1, left);
+    await shot(["one", "two", "three", "four"][i], bodies[i]);
+  }
+  await a.press("id:completionStatus");
+  await shot("settings", bodies[3]);
+  await a.press("选择模型");
+  await shot("options", bodies[3]);
+  await a.press("跟随默认");
+  await a.press("自动补全");
+  await a.waitFor("AI 助手已关");
+  await shot("off", bodies[3]);
+  await a.keyboard.press("escape");
+  await a.press("id:chapter-2");
+  await a.waitFor("AI 助手已关");
+  await shot("switch", bodies[2]);
+  await a.type("id:draft", "");
+  await a.keyboard.press("mod+down");
+  await a.keyboard.press("mod+/");
+  await a.waitFor("id:completionNotice");
+  await shot("missing", bodies[2]);
+  await a.waitFor("已保存");
+  const saved = a.storage();
+  expect(JSON.parse(saved.ew_ai_copilot_config).enabled).toBe(false);
+  for (const k of ["primary", "copy"]) {
+    const stored = JSON.parse(saved["probe." + k]);
+    expect(stored.map((c: { body: string }) => c.body)).toEqual(bodies);
+  }
+  console.log("readback primary and copy, four chapters");
+  await a.press("退出");
+  await a.press("退出书籍");
+  await a.waitFor("id:worksScroll");
+  await a.press("首页");
+  await a.waitFor("继续写作");
+  await a.press("继续写作");
+  await a.waitFor("AI 助手已关");
+  await a.wait(2800);
+  await shot("reopen", bodies[2]);
+  await a.press("id:completionStatus");
+  await a.press("自动补全");
+  await a.keyboard.press("escape");
+  await a.type("id:draft", "");
+  await a.keyboard.press("mod+a");
+  await a.keyboard.press("mod+/");
+  await a.waitFor("id:selectionMenu");
+  await shot("selection", bodies[2]);
+  await a.keyboard.press("mod+up");
+  await a.keyboard.press("mod+/");
+  await a.waitFor("请先输入内容或选中文本后再触发 AI");
+  await shot("empty", bodies[2]);
+}, 130000);
+test("离线模型在章末生成建议、Tab 采纳、快捷续写分段入稿、一次撤销重做", async () => {
+  const lib = initial(),
+    b = lib.books[0];
+  b.name = "归港的夜船";
+  b.profile = profileDefaults();
+  lib.preferences.theme = "light";
+  b.chapters.push({ ...chapter(2), body: "第二章的秘密" });
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "model.local.remembered": "fiction",
+      "model.local.profiles.v1": JSON.stringify([
+        {
+          code: "fiction",
+          name: "离线测试模型",
+          enabled: true,
+          parameters: {},
+          wait: 120,
+        },
+      ]),
+    },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  const snap = async (key: string, body: string) => {
+    await a.wait(180);
+    expect(a.value("id:draft")).toBe(body);
+    expect(a.requests().length).toBe(0);
+    if (key === "complete" || key === "redo") {
+      expect(a.shows("id:formattedDraft")).toBe(true);
+    }
+    await a.screenshot("./" + key + ".png");
+    console.log("captured", key);
+    if (key === "ghost")
+      console.log("bounds inlineGhost", a.layout("id:inlineGhost"));
+  };
+  await a.press("id:completionStatus");
+  await a.waitFor("跟随默认 · 离线测试模型");
+  await snap("model", "");
+  await a.keyboard.press("escape");
+  const prefix = "林澈拿起船票，低声对沈川说，",
+    accepted = prefix + "船已经靠岸。",
+    partial = accepted + "雨声渐远。",
+    complete = partial + "\n远处的灯又亮了。";
+  await a.type("id:draft", prefix);
+  await a.waitFor("id:inlineGhost");
+  await snap("ghost", prefix);
+  await a.keyboard.press("tab");
+  await snap("accepted", accepted);
+  await a.keyboard.press("mod+/");
+  await a.waitFor("AI思考中...");
+  await snap("partial", partial);
+  await a.waitFor("AI 助手已开");
+  await snap("complete", complete);
+  await a.press("id:draft-undo");
+  await snap("undo", accepted);
+  await a.press("id:draft-redo");
+  await snap("redo", complete);
+  await a.waitFor("已保存");
+  const stored = a.storage();
+  expect(stored["probe.primary"]).toBe(stored["probe.copy"]);
+  expect(JSON.parse(stored["probe.primary"])[0].body).toBe(complete);
+  console.log("readback primary and copy after redo, complete draft");
+}, 130000);

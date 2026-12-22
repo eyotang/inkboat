@@ -1,0 +1,83 @@
+let calls = 0;
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (model, idea, task, options) => {
+          const n = JSON.parse(idea).narrativeOrder;
+          if(n===2&&JSON.parse(idea).previousChapter!=="渡船靠岸，旧案重提。")throw Error("缺少前章摘要");
+          if (
+            !options?.system?.includes("ChapterCard") ||
+            task !== "拆解" ||
+            model !== "index-fixture"
+          )
+            throw Error("模型或场景不符");
+          await desktop.storage.setItem("probe.calls", String(++calls));
+          await new Promise<void>((resolve) =>
+            setTimeout(resolve, n === 2 ? 1300 : 250),
+          );
+          return {
+            model,
+            task,
+            time: Date.now(),
+            inputTokens: 0,
+            outputTokens: 0,
+            applied: false,
+            output: JSON.stringify({
+              narrativeOrder: n,
+              oneLine: [
+                "渡船靠岸，旧案重提。",
+                "失踪的船票留下疑问。",
+                "旧友带来远方的消息。",
+              ][n - 1],
+              events: [],
+              facts: [],
+              stateChanges: [],
+              knowledge: [],
+              threads: [],
+              hooks: [
+                {
+                  position: "end",
+                  type: "悬念",
+                  text: "来者是谁",
+                  strength: 4,
+                },
+              ],
+              payoffs:
+                n === 2
+                  ? []
+                  : [{ type: "收获", strength: n + 2, amplified: false }],
+              emotion: { open: "静", peak: "喜", close: "念" },
+            }),
+          };
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

@@ -1,0 +1,41 @@
+import { test, expect, open } from "nsh/test";
+test("从设置中心恢复砚舟备份，在上次章节的第二段原光标处续写", async () => {
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    colorScheme: "light",
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("设置");
+  await a.press("id:settings-sync");
+  await a.press("一键恢复");
+  await a.press("id:sync-choose-archive");
+  await a.waitUntil(()=>a.texts().some(t=>t.includes("版本历史")),{timeout:30000});
+  await a.waitFor("雾港夜航 · 2 章");
+  await a.wait(350);
+  await a.screenshot("./preview.png");
+  expect(a.storage()["ew-writing-positions"]).toBe(undefined);
+  await a.press("合并到现有数据");
+  await a.press("开始恢复");
+  await a.waitFor("id:sync-result",{timeout:30000});
+  await a.press("id:sync-finish");
+  await a.waitUntil(() => !a.shows("id:settings-sync"));
+  await a.waitFor("进入写作模式");
+  await a.screenshot("./restored.png");
+  console.log(a.storage()["ew-writing-positions"]);
+  await a.press("进入写作模式");
+  await a.waitFor("id:draft");
+  await a.wait(500);
+  await a.screenshot("./caret.png");
+  await a.keyboard.press("x");
+  await a.wait(450);
+  console.log(a.value("id:draft"));
+  expect(a.value("id:draft")).toBe(
+    "潮声渐近。\n远处的x灯塔亮了。\n我们在等最后一班渡船。",
+  );
+  await a.screenshot("./edited.png");
+  expect(a.requests().length).toBe(0);
+});

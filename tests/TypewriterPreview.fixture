@@ -1,0 +1,116 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+test("打字机连续切换四档，核对章节切换和主副本格式", async () => {
+  const lib = initial(),
+    b = lib.books[0],
+    c = b.chapters[0];
+  lib.preferences.theme = "light";
+  lib.preferences.typewriter = 70;
+  lib.preferences.focusMode = true;
+  b.name = "落潮以后";
+  b.miaobi = [];
+  c.title = "第1章 回潮";
+  const lines = [
+    "码头的钟慢了七分钟。",
+    "沈川下船时，摆渡人已经把灯熄了。",
+    "一只白鹭从旧木桩上惊起，擦着水面飞向对岸。",
+    "他沿着来时的石阶往上走。",
+    "尽头那间修船铺还开着，窗纸透出一小方暖黄的光。",
+    "门口挂了一串晒干的橘皮。",
+    "他伸手敲了两下。",
+    "“今天不接活了。”",
+    "那声音和三年前一样，像是隔着一扇关不严的窗。",
+    "沈川放下行李，从口袋里摸出一把铜钥匙。",
+    "“我回来还这个。”",
+    "屋里静了好一阵。",
+    "门栓终于响了。",
+    "老人眯起眼睛看他，手里还捏着半截粉笔。",
+    "“你倒是会挑日子。”",
+    "沈川回头望向海湾。",
+    "海上起了",
+  ];
+  c.body = lines.join("\n");
+  c.rich = {
+    type: "doc",
+    content: lines.map((text, i) => ({
+      type: "paragraph",
+      content: [
+        {
+          type: "text",
+          text,
+          ...(i === lines.length - 1 ? { marks: [{ type: "bold" }] } : {}),
+        },
+      ],
+    })),
+  };
+  c.formatted = { body: c.body, doc: c.rich };
+  b.chapters.push({
+    ...chapter(2),
+    title: "第2章 灯塔",
+    body: "灯塔的玻璃窗上凝着水汽。",
+  });
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  await a.wait(650);
+  await a.drag("id:draft", { x: 1, y: 0 });
+  await a.keyboard.press("mod+down");
+  await a.wait(220);
+  let body = c.body;
+  for (const [i, ratio] of [70, 60, 50, 40].entries()) {
+    if (i) {
+      await a.press("偏好");
+      await a.press(ratio + "%");
+      await a.press("完成");
+      await a.wait(300);
+    }
+    const ch = "一阵风。"[i];
+    await a.type("id:draft", ch);
+    body += ch;
+    await a.wait(480);
+    expect(a.value("id:draft")).toBe(body);
+    const v = a.layout("id:typewriter")!,
+      f = a.layout("id:focusParagraph")!;
+    const actual = f.y + f.height - v.y,
+      target = (v.height * ratio) / 100;
+    console.log(
+      "scene",
+      ratio,
+      "height",
+      v.height,
+      "bottom",
+      actual,
+      "expected",
+      target,
+    );
+    expect(Math.abs(actual - target) < 2).toBe(true);
+    await a.screenshot("./ratio" + ratio + ".png");
+  }
+  await a.press("id:chapter-1");
+  await a.wait(420);
+  expect(a.value("id:draft")).toBe(b.chapters[1].body);
+  await a.screenshot("./chapter.png");
+  await a.press("id:chapter-0");
+  await a.wait(420);
+  expect(a.value("id:draft")).toBe(body);
+  await a.screenshot("./return.png");
+  await a.waitFor("已保存");
+  for (const slot of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe.chat." + slot]).books[0]
+      .chapters[0];
+    expect(saved.body).toBe(body);
+    expect(saved.rich.content[16].content[0].marks).toEqual([{ type: "bold" }]);
+    expect(saved.formatted.doc).toEqual(saved.rich);
+    console.log("saved", slot, saved.rich.content[16].content);
+  }
+  expect(a.requests().length).toBe(0);
+}, 45000);

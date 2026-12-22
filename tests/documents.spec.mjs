@@ -62,3 +62,57 @@ test("EPUB 路径仅接受包内安全引用，拒绝路径穿越、绝对路径
     assert.throws(() => readDocument("合成.epub", zip(files)), /非法文档路径/);
   }
 });
+test("拆书 Word 清理修订、空段、制表符和实体", () => {
+  const doc = zip({
+    "word/document.xml":
+      "<w:body><w:p/><w:p><w:t>  海</w:t><w:tab/><w:delText>删除</w:delText><w:t>舟  </w:t><w:cr/><w:t>&ldquo;风&rdquo;&hellip;</w:t></w:p><w:p/><w:p/><w:p><w:t>回</w:t></w:p></w:body>",
+  });
+  assert.equal(
+    readDocument("书.docx", doc, "study").chapters[0].body,
+    "海 舟\n“风”…\n\n回",
+  );
+});
+test("拆书 EPUB 包内相对路径、书脊与清单回退、跳过图片和缺失文件", () => {
+  const files = {
+    "META-INF/container.xml": '<rootfile full-path="OPS/index/book.opf"/>',
+    "OPS/index/book.opf":
+      '<manifest><item id="b" media-type="text/html" href="../B.html"/><item id="a" media-type="application/xhtml+xml" href="../A%201.xhtml#p"/><item id="i" media-type="image/png" href="c.png"/></manifest>',
+    "OPS/index/c.png": "封面",
+    "OPS/B.html":
+      "<head>忽略</head><figure>归<figcaption>岸</figcaption></figure><blockquote>泊</blockquote>",
+    "OPS/A 1.xhtml":
+      "<body><title>忽略</title><table><tr>舟</tr><tr>水</tr></table></body>",
+  };
+  const read = () =>
+    readDocument("书.epub", zip(files), "study").chapters[0].body;
+  assert.equal(read(), "归岸\n\n泊\n\n舟\n水");
+  files["OPS/index/book.opf"] +=
+    '<spine><itemref idref="a"/><itemref idref="i"/><itemref idref="b" linear="no"/></spine>';
+  assert.equal(read(), "舟\n水\n\n归岸\n\n泊");
+  delete files["OPS/B.html"];
+  assert.equal(read(), "舟\n水");
+  delete files["OPS/A 1.xhtml"];
+  assert.throws(read, /没有读到正文/);
+});
+test("拆书 EPUB 禁止越出压缩包、远程路径和实体声明", () => {
+  for (const path of [
+    "../../a",
+    "%2e%2e/%2e%2e/a",
+    "https://invalid.test/a",
+    "/a",
+    "a%5Cb",
+    "a%00b",
+    "a",
+  ]) {
+    const files = {
+      "META-INF/container.xml": '<rootfile full-path="OPS/book.opf"/>',
+      "OPS/book.opf":
+        '<item id="a" href="' + path + '" media-type="text/html"/>',
+      "OPS/a": "<!ENTITY x 'x'><p>&x;</p>",
+    };
+    assert.throws(
+      () => readDocument("书.epub", zip(files), "study"),
+      /非法文档路径|不支持的文档声明/,
+    );
+  }
+});

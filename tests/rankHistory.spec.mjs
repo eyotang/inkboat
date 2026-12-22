@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { combine, record, readHistory } from "../src/core/rankHistory.ts";
-import { rankCsv, summarize } from "../src/core/charts.ts";
+import { positions, rankCsv, summarize } from "../src/core/charts.ts";
 const row = (id, category = "奇幻") => ({
   id,
   title: "=" + id,
@@ -30,7 +30,7 @@ test("跨页按首次位置去重、跨日按最近早期样本比较，不以�
   assert.match(report.summary, /历史 0（-1）/);
   assert.match(report.summary, /奇幻 5（\+4）/);
   assert.match(summarize(rows, report.prior.rows, true), /↑1/);
-  assert.match(rankCsv(rows, true), /汇总序号.*\r\n"1","'=a"/);
+  assert.match(rankCsv(positions(rows, []), true), /名次.*\n1,'=a,/);
   assert.throws(() => combine([[row("a")]]));
   assert.throws(() => readHistory(JSON.stringify([...old, ...old])));
 });

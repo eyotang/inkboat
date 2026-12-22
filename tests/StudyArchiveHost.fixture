@@ -1,0 +1,221 @@
+import { initial, chapter } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  d.books[0].chapters.push({
+    ...chapter(2),
+    title: "潮生",
+    body: "岸上有人提着灯。船夫指向河对岸。\n雨落在他的斗笠上。",
+  });
+  d.books[0].chapters.push({
+    ...chapter(3),
+    title: "归航",
+    body: "这是写作时的章节。",
+  });
+  d.books[0].index = 2;
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        const pkg = unpack(exportArchive(d));
+        delete pkg.files["local-storage.json"];
+        const rows: { key: string; value: any }[] = [];
+        function project(
+          id: number,
+          title: string,
+          author: string,
+          mode: string,
+          tags: string[],
+        ) {
+          const chapters = ["雨夜来客", "灯下密信", "渡口重逢"].map(
+            (name, index) => {
+              const cid = id * 10 - index;
+              const paragraphs =
+                index === 0
+                  ? [
+                      "临近子夜，码头上只剩下一盏灯。",
+                      "风把河上的雨推到长廊里。林舟刚要落锁，门外有人敲了三下。",
+                      "来人递给他一封没有署名的信，封口盖着旧渡船的印章。",
+                      "那艘船已经沉了整整十年。",
+                    ]
+                  : ["水声渐近。", "黎明前，林舟打开了信。"];
+              const status =
+                mode === "done" || index === 0
+                  ? "done"
+                  : index === 1 && mode === "failed"
+                    ? "processing"
+                    : "wait";
+              const analysis =
+                status === "done"
+                  ? {
+                      summary:
+                        index === 0
+                          ? "旧渡船的印章再次出现，把林舟卷入十年前的谜案。"
+                          : "旧友重逢。",
+                      outline: [
+                        {
+                          id: 1,
+                          title: "悬念落点",
+                          range: index===0?"3-4段":"1-2段",
+                          text: "沉船与来信形成时间上的矛盾，推动下一章。",
+                          tags: [{ text: "伏笔" }],
+                        },
+                      ],
+                      rhythm: [
+                        { label: "冲突", value: "强", desc: "旧事重现" },
+                      ],
+                      relations: [
+                        {
+                          from: "林舟",
+                          to: "来客",
+                          relation: "委托",
+                          desc: "交付密信",
+                        },
+                      ],
+                      setting: [],
+                    }
+                  : null;
+              rows.push({
+                key: "content:" + cid,
+                value: {
+                  projectId: id,
+                  chapterId: cid,
+                  paragraphs,
+                  paragraphInsightIds: paragraphs.map((_, i) =>
+                    analysis && (index !== 0 || i >= 2) ? 1 : null,
+                  ),
+                  analysis,
+                },
+              });
+              return {
+                id: cid,
+                title: name,
+                wordCount: paragraphs.join("").length,
+                sortNo: index + 1,
+                status,
+              };
+            },
+          );
+          rows.push({
+            key: "project:" + id,
+            value: {
+              id,
+              title,
+              author,
+              chapters,
+              visibility: mode === "hidden" ? "conversation" : "workbench",
+              tags,
+              characterNames: ["林舟", "来客"],
+              mood: "悬疑",
+              createTime: "2026-10-01T09:30:00.000Z",
+              updateTime: new Date(
+                Date.UTC(2026, 9, 26 + id, 19, 20),
+              ).toISOString(),
+              report:
+                mode === "done"
+                  ? {
+                      editorNotes: "以旧物串联三章，结尾回收渡船印记。",
+                      pacingCurve: [{ chapterNo: 1, score: 4 }],
+                    }
+                  : null,
+            },
+          });
+        }
+        project(-1, calls ? "异名项目" : "雾港来信", "沈砚", "failed", [
+          "悬疑",
+          "旧城",
+        ]);
+        project(-2, "长河入梦", "林若", "done", ["架空", "群像"]);
+        project(-3, "归舟", "程川", "wait", ["都市", "成长"]);
+        project(-4, "仅限会话", "隐", "hidden", []);
+        if (calls) project(-5, "雨夜提灯人", "祁岸", "wait", ["推理"]);
+        pkg.files["idb/breakdown.json"] = new TextEncoder().encode(
+          JSON.stringify({
+            db: "ew-local-breakdown",
+            store: "kv",
+            keyPath: null,
+            records: rows,
+          }),
+        );
+        const incoming = pack(pkg);
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const books = app.studio.studyBooks();
+        if (
+          books.length !== 3 + calls ||
+          books[0].name !== "雾港来信" ||
+          books[0].chapters[1].studyWork?.state !== "unavailable" ||
+          !books[1].runs.some((r) => r.task === "全书报告")
+        )
+          throw Error("study");
+        console.log("PASS retained project, retry and report", books.length);
+        calls++;
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(await desktop.readBytes(path), "probe");
+          const safety = path.includes("/砚舟安全备份-");
+          if (
+            saved.studyCount !== (safety ? 0 : 3) ||
+            saved.items.books !== 1 ||
+            (!safety && saved.data.books[1].studyProject?.id !== -1)
+          )
+            throw Error("ZIP");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            saved.studyCount,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

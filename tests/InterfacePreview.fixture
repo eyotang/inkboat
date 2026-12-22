@@ -1,0 +1,123 @@
+import { test, expect, open } from "nsh/test";
+test("砚舟侧栏与界面字号从 ZIP 恢复，常用工具、全部作品与设置仍可用", async () => {
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    colorScheme: "light",
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(350);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  await a.press("设置");
+  await a.press("id:settings-sync");
+  await a.press("一键恢复");
+  await a.press("id:sync-choose-archive");
+  await a.waitUntil(()=>a.texts().some(t=>t.includes("版本历史")),{timeout:30000});
+  await a.waitFor("雾港来信 · 1 章");
+  await capture("preview");
+  await a.press("合并到现有数据");
+  await a.press("开始恢复");
+  await a.waitFor("id:sync-result",{timeout:30000});
+  await a.press("id:sync-finish");
+  await a.waitUntil(() => !a.shows("id:settings-sync"));
+  await a.waitFor("进入写作模式");
+  await capture("hidden");
+  expect(a.shows("id:rail-听书")).toBe(false);
+  for (const name of [
+    "我的作品",
+    "工作流建书",
+    "榜单风向",
+    "竞品拆书",
+    "灵感素材",
+    "问题反馈",
+  ])
+    expect(a.shows("id:rail-" + name)).toBe(false);
+  await a.waitFor("id:quick-工作流建书");
+  await a.waitFor("id:quick-竞品拆书");
+  await a.waitFor("全部作品");
+  await a.press("id:rail-设置");
+  await a.press("id:settings-menus");
+  await capture("menu");
+  expect(a.accessibility("id:settings-menu-工作流建书")?.selected).toBe(false);
+  await a.press("id:settings-menu-工作流建书");
+  await a.press("id:settings-appearance");
+  await a.waitFor("18px");
+  await capture("font");
+  await a.press("id:settings-ui-default");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await a.waitFor("id:rail-工作流建书");
+  expect(a.shows("id:rail-竞品拆书")).toBe(false);
+  await capture("restored");
+  await a.press("id:rail-设置");
+  await a.press("id:settings-menus");
+  await a.scroll("id:settings-scroll", 800);
+  await a.press("id:settings-desktop-extras");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await a.waitFor("id:rail-听书");
+  await capture("extras");
+  await a.press("id:rail-设置");
+  await a.press("id:settings-menus");
+  await a.scroll("id:settings-scroll", 800);
+  await a.press("id:settings-desktop-extras");
+  await a.scroll("id:settings-scroll", -1500);
+  for (const name of [
+    "首页",
+    "Agent 写作",
+    "工作流建书",
+    "码字统计",
+    "模型管理",
+    "提示词管理",
+    "检查更新",
+  ])
+    await a.press("id:settings-menu-" + name);
+  await a.press("id:settings-appearance");
+  const slider = a.layout("id:settings-uiFontSize")!;
+  await a.drag("label:界面文字大小", { x: slider.width });
+  await a.waitFor("20px");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await a.setViewport(1120, 680);
+  await capture("minimal");
+  for (const name of [
+    "首页",
+    "我的作品",
+    "Agent 写作",
+    "工作流建书",
+    "码字统计",
+    "榜单风向",
+    "竞品拆书",
+    "灵感素材",
+    "模型管理",
+    "提示词管理",
+    "问题反馈",
+    "检查更新",
+    "听书",
+  ])
+    expect(a.shows("id:rail-" + name)).toBe(false);
+  await a.press("id:rail-设置");
+  await a.press("id:settings-menus");
+  await a.scroll("id:settings-scroll", 2500);
+  await a.press("id:settings-reset-menus");
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  await a.waitFor("id:rail-首页");
+  await a.setViewport(1512, 875);
+  await capture("large");
+  await a.scroll("id:rail-scroll", 1100);
+  await capture("bottom");
+  for (const name of ["模型管理", "提示词管理", "问题反馈", "检查更新", "设置"])
+    expect(a.layout("id:rail-" + name)?.clipped).toBe(false);
+  await a.press("id:rail-设置");
+  await a.press("id:settings-appearance");
+  await a.waitFor("20px");
+  await a.press("id:settings-cancel");
+  expect(a.requests().length).toBe(0);
+});

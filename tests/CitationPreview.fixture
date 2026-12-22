@@ -1,0 +1,65 @@
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+test("多章引用与搜索过滤", async () => {
+  const lib = editingBook(),
+    raw = JSON.stringify(lib),
+    chapters = lib.books[0].chapters;
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.press("id:rail-妙笔");
+  async function shot(name: string, n: number) {
+    await a.waitFor("共 " + n + " 字");
+    await a.wait(300);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(chapters[0].body);
+    console.log("scene", name, n);
+    for (const key of [
+      "miaobiChapterPicker",
+      "miaobiChapterAnchor",
+      "miaobiChapterList",
+      "miaobiSearch",
+      "miaobiChapter-0",
+      "miaobiChapter-1",
+      "miaobiChapter-4",
+      "miaobiComposer",
+      "miaobiQuotes",
+    ]) {
+      const r = a.layout("id:" + key);
+      if (r) console.log("bounds", key, r);
+    }
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.press("关联章节");
+  await a.waitFor("id:miaobiChapter-4");
+  await shot("open", 0);
+  await a.type("id:miaobiSearch", "灯塔");
+  await a.wait(200);
+  console.log("query", a.value("id:miaobiSearch"), a.value("id:miaobiInput"));
+  await a.waitFor("id:miaobiChapter-0 >> 第2章 灯塔");
+  await shot("filter", 0);
+  await a.press("id:miaobiChapter-0");
+  await a.waitFor("暂无可引用章节");
+  await shot("picked", 40);
+  await a.press("清空章节搜索");
+  await a.waitFor("id:miaobiChapter-1 >> 第3章 迷雾");
+  await a.press("id:miaobiChapter-1");
+  await shot("two", 68);
+  await a.keyboard.press("escape");
+  expect(a.shows("id:miaobiSearch")).toBe(false);
+  await shot("closed", 68);
+  await a.press("id:miaobiDrop-0");
+  await a.press("关联章节");
+  await a.waitFor("id:miaobiChapter-1 >> 第2章 灯塔");
+  await shot("again", 28);
+  await a.keyboard.press("escape");
+  await a.press("清空引用");
+  await shot("cleared", 0);
+}, 45000);

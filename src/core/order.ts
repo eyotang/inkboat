@@ -1,5 +1,32 @@
-import { volumeOrder, type Library } from "./library.ts";
+import { chapter, volumeOrder, type Library } from "./library.ts";
+import { nextChapterTitle } from "./chapterNumber.ts";
+import { orderedVolumes, volumeEnd } from "./directoryOrder.ts";
 type Book = Library["books"][number];
+
+// A new chapter is always blank. Never split or reorder the source draft,
+// even when the author is editing the middle of a volume.
+export function appendChapter(owner: Book, selectedVolume?: string) {
+  const { chapters } = owner;
+  const volumes = volumeOrder(owner);
+  const volume =
+    selectedVolume ??
+    chapters[owner.index]?.volume ??
+    volumes.at(-1) ??
+    "第一卷";
+  if (selectedVolume !== undefined && !volumes.includes(volume)) return false;
+  const titles = chapters
+    .filter((c) => c.volume === volume)
+    .map((c) => c.title);
+  const at = volumeEnd(owner, volume);
+  chapters.splice(at, 0, {
+    ...chapter(1),
+    volume,
+    title: nextChapterTitle(titles),
+  });
+  owner.index = at;
+  return true;
+}
+
 export function reorder(
   owner: Book,
   kind: "volume" | "chapter",
@@ -16,7 +43,7 @@ export function reorder(
     return false;
   if (kind === "volume") {
     volumes.splice(to, 0, ...volumes.splice(from, 1));
-    owner.volumeNames = volumes;
+    owner.volumeNames = orderedVolumes(owner, volumes);
     const rank = new Map(volumes.map((v, i) => [v, i]));
     owner.chapters.sort((a, b) => rank.get(a.volume)! - rank.get(b.volume)!);
   } else {
@@ -39,7 +66,7 @@ export function toVolume(owner: Book, from: number, to: number) {
   const c = owner.chapters[from],
     current = owner.chapters[owner.index];
   if (c.volume === volumes[to]) return false;
-  owner.volumeNames = volumes;
+  owner.volumeNames = orderedVolumes(owner, volumes);
   owner.chapters.splice(from, 1);
   c.volume = volumes[to];
   owner.chapters.push(c);

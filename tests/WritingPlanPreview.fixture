@@ -1,0 +1,117 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+const body = [
+  "暮色落在雾港。",
+  "旧钟敲了七下，渡口最后一班船还没有来。",
+  "林舟把信折好，压在杯底。",
+  "“你确定要等到天亮？”",
+  "他没有回答，只把灯芯拨亮了一点。",
+  "岸边的脚印消失在潮水里。",
+  "远处，终于传来了汽笛声。",
+  "港口的雾被晨风吹散了。",
+  "林舟走向码头。",
+];
+test("空稿设置目标、继续创作、拖动、达成及调整计划", async () => {
+  const data = initial();
+  data.books[0].name = "雾港来信";
+  data.books[0].profile = profileDefaults();
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  let lines = 0;
+  const snap = async (name: string) => {
+    await a.wait(260);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(body.slice(0, lines).join("\n"));
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  async function append(to: number) {
+    while (lines < to) {
+      if (lines) await a.keyboard.press("enter");
+      await a.type("id:draft", body[lines++]);
+    }
+  }
+  function measure(ids: string) {
+    for (const id of ids.split(" "))
+      console.log("bounds", id, a.layout("id:" + id));
+  }
+  const press = async (id: string) => a.press("id:" + id);
+  await snap("blank");
+  measure(
+    "writingDirectory toolbar-字体 toolbar-背景 draft-undo draft-redo toolbar-排版 toolbar-偏好 toolbar-专注 findOpen toolbar-取名 toolbar-取词 toolbar-画师 historyOpen writingStatus writingStatusRight completionStatus writingPlanEntry statusWordCount sensitiveStatus",
+  );
+  await press("writingPlanEntry");
+  await a.waitFor("静待落笔");
+  await snap("rest");
+  measure(
+    "writingPlanPanel planStatus writingPlanRing planGrid plan-writing writingPlanFooter",
+  );
+  await press("planSettings");
+  await a.waitFor("id:writingPlanTarget");
+  await snap("settings");
+  measure("writingPlanSettings writingPlanTarget planCancel planSave");
+  await a.type("id:writingPlanTarget", "");
+  await a.keyboard.press("up");
+  expect(a.value("id:writingPlanTarget")).toBe("4100");
+  await snap("plus");
+  await press("planCancel");
+  await snap("cancel");
+  await press("planSettings");
+  await a.clear("id:writingPlanTarget");
+  await a.type("id:writingPlanTarget", "100");
+  await snap("hundred");
+  await press("planSave");
+  await a.waitFor("已更新写作计划");
+  await snap("saved");
+  await a.wait(2300);
+  await snap("target");
+  await append(1);
+  await a.waitFor("静心书写中");
+  await snap("typing");
+  await a.waitFor("笔尖小憩", { timeout: 13000 });
+  await snap("idle");
+  await append(4);
+  await a.waitFor("已完成 49%");
+  await snap("half");
+  measure(
+    "writingPlanPanel planStatus writingPlanRing planGrid plan-speed writingPlanFooter",
+  );
+  await append(7);
+  await a.waitFor("已完成 89%");
+  await snap("near");
+  await append(8);
+  await a.waitFor("已达成");
+  await snap("achieved");
+  await append(9);
+  await a.waitFor("7%");
+  await snap("over");
+  await a.drag("id:planDrag", { x: 1032, y: 40 });
+  await snap("moved");
+  measure("writingPlanPanel writingPlanRing");
+  await press("planClose");
+  await snap("closed");
+  await press("writingPlanEntry");
+  expect(a.layout("id:writingPlanPanel")!.x).toBe(1064);
+  await snap("reopened");
+  await press("planSettings");
+  await snap("adjust");
+  await press("planIncrease");
+  await snap("increase");
+  await press("planSave");
+  await a.waitFor("已完成 54%");
+  await a.wait(2300);
+  await snap("changed");
+  measure("writingPlanPanel writingPlanRing writingPlanEntry");
+}, 90000);

@@ -1,4 +1,8 @@
 import { signal } from "nsh";
+import { createBookForm } from "./bookForm";
+import { identify } from "../core/identity";
+import type { Library } from "../core/library";
+import type { Services } from "./ports";
 import {
   bringBack,
   recycle,
@@ -6,13 +10,17 @@ import {
   groupName,
   groupNames,
   manageGroup,
+  deleteGroup,
 } from "../core/catalog";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
 export function createCatalog(
-  { data, b, edit, ready }: Session,
+  session: Session,
   disk: Desktop,
+  services: Pick<Services, "cover" | "runLocal">,
 ) {
+  const { data, b, edit, ready } = session;
+  const form = createBookForm(session, disk, services);
   const open = signal(false),
     filter = signal(""),
     group = signal(""),
@@ -36,10 +44,7 @@ export function createCatalog(
   }
   function remove() {
     const owner = b();
-    if (data().books.length === 1) {
-      message.set("请先新建另一部作品，再移入回收站");
-      return;
-    }
+    if (session.untouched()) return;
     if (target() !== owner) {
       target.set(owner);
       return;
@@ -54,6 +59,40 @@ export function createCatalog(
     target.set(null);
     message.set("已恢复作品");
     filter.set("");
+  }
+  function sharedArchive(entry: Library["trash"][number]) {
+    const archive = entry.book.archive;
+    if (!archive) return false;
+    // ZIP and SQLite round trips require every book from the original import,
+    // including any siblings currently waiting to be restored.
+    const sibling = (item: Library["books"][number]) =>
+      item !== entry.book &&
+      item.archive?.source === archive.source &&
+      item.archive?.batch === archive.batch;
+    return (
+      data().books.some(sibling) ||
+      data().trash.some((row) => sibling(row.book))
+    );
+  }
+  function purgeBook(entry: Library["trash"][number]) {
+    // The confirmation belongs to this deletion, even if the same book has
+    // since been restored and moved to the bin a second time.
+    const i = data().trash.indexOf(entry);
+    if (
+      !ready() ||
+      i < 0 ||
+      data().books.includes(entry.book) ||
+      sharedArchive(entry)
+    )
+      return false;
+    edit(() => {
+      data().groupNames = groupNames(data());
+      data().trash.splice(i, 1);
+      // Dropping a trash entry leaves books.length unchanged. Reconcile
+      // workflow and Agent result links here, before the next autosave.
+      identify(data());
+    });
+    return true;
   }
   let picking = false;
   async function chooseCover() {
@@ -76,6 +115,41 @@ export function createCatalog(
     }
   }
   const groups = () => groupNames(data());
+  function renameGroup(old: string, value: string) {
+    let success = false;
+    if (
+      !value.trim() ||
+      value.trim().length > 40 ||
+      groups().includes(value.trim())
+    )
+      return false;
+    edit(() => {
+      success = manageGroup(data(), old, value);
+    });
+    if (success && old && filter() === old) filter.set(value.trim());
+    return success;
+  }
+  function dropGroup(title: string) {
+    edit(() => {
+      deleteGroup(data(), title);
+    });
+    if (filter() === title) filter.set("");
+  }
+  function moveGroup(item: ReturnType<typeof b>, name: string) {
+    if (!data().books.includes(item) || (name && !groups().includes(name)))
+      return;
+    edit(() => {
+      data().groupNames = groups();
+      item.groupOverride = name;
+    });
+  }
+  function recycleBook(item: ReturnType<typeof b>) {
+    if (!data().books.includes(item) || session.untouched()) return;
+    edit(() => {
+      recycle(data(), item);
+    });
+    target.set(null);
+  }
   function manage(rename: boolean) {
     if (rename && !filter()) return;
     if (!group().trim() || groups().includes(group().trim())) {
@@ -91,6 +165,13 @@ export function createCatalog(
     });
   }
   return {
+    form,
+    startBook: form.start,
+    cancelBook: form.cancel,
+    renameGroup,
+    dropGroup,
+    moveGroup,
+    recycleBook,
     open,
     filter,
     group,
@@ -101,6 +182,8 @@ export function createCatalog(
     changeGroup,
     remove,
     restore,
+    sharedArchive,
+    purgeBook,
     chooseCover,
     groups,
     manage,

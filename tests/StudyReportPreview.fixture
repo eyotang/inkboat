@@ -1,0 +1,71 @@
+import { open, test, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyPlan } from "./src/core/report";
+import { studyHash } from "./src/exchange/breakdown";
+
+test("已存全书报告打开、滚动、查看曲线、切换主题与关闭", async()=>{
+  const d = initial();
+  delete d.starterId;
+  d.preferences.theme = "system";
+  const book=d.books[0];
+  book.name="白露渡";
+  book.studySource=true;
+  const titles=["渡口来信","无字契","河灯","山城夜雨","旧账","回水湾","沉船","第七封信"];
+  book.chapters=Array.from({length:48},(_,i)=>({
+    ...chapter(i+1),title:"第"+(i+1)+"章 "+(titles[i]??"归途"),body:"渡口停航的第七天，船娘收到了一封来自对岸的信。\n信封是湿的，落款却写着十年前的日期。",studyId:i+1,
+  }));
+  const scores=[3,4,2,3,2,3,5,4,3,3,4,5];
+  const run={time:1,model:"样例",applied:false,inputTokens:0,outputTokens:0};
+  for(const row of studyPlan(book,studyHash).items){
+    book.runs.push({...run,task:"拆解",study:row.key,studyId:row.number,
+      output:JSON.stringify({summary:"一封旧信将船娘引向封存十年的沉船案。",score:scores[(row.number-1)%12]})});
+  }
+  const report={
+    editorNotes:"故事从一封落款在十年前的信开始。每一次渡河，船娘都要重新判断寄信人是敌是友。旧物反复出现，读者对它们的理解也跟着人物一起改变。",
+    outlineRecovery:[
+      {stage:"渡口停航",chapters:"1-12",goal:"查清旧信的来处",payoff:"找到失踪船工留下的水路图"},
+      {stage:"逆流寻人",chapters:"13-32",goal:"循图重走当年的航线",payoff:"沉船的证人重新出现"},
+      {stage:"最后一渡",chapters:"33-48",goal:"在涨水前送出证词",payoff:"首章的无名信终于有了落款"},
+    ],
+    characterArcs:[
+      {name:"沈青",keyChapters:[1,12,32,48],arc:"从守着渡口等消息，到亲手撑船追索真相。"},
+      {name:"江叔",keyChapters:[3,21,40],arc:"从隐瞒故旧的行踪，到愿意为当年的选择作证。"},
+    ],
+    foreshadowLedger:[
+      {item:"信封上的半枚船印",plantChapter:1,payoffChapter:32,status:"recovered"},
+      {item:"河灯里藏着的地名",plantChapter:3,payoffChapter:21,status:"recovered"},
+      {item:"从未出现过的第七名乘客",plantChapter:8,status:"pending"},
+    ],
+    pacingCurve:book.chapters.map((_,i)=>({chapterNo:i+1,score:scores[i%12],label:i===6?"发现沉船":"渡河"})),
+    reusableTechniques:["用一个具体物件引出时间上的矛盾。","每轮调查都交代一个答案，同时改变人物的下一步选择。","用首章未署名的旧信收束结尾。"],
+  };
+  book.runs.unshift({...run,task:"全书报告",study:studyPlan(book,studyHash).structuredKey,output:JSON.stringify(report)});
+  const raw=JSON.stringify(d);
+  const a=await open("./App.tsx",{width:1512,height:917,platform:"macos",colorScheme:"light",network:{},storage:{"library.v1":raw,"library.v1.backup":raw}});
+  async function shot(name:string){
+    await a.wait(400);
+    console.log(name,JSON.stringify([a.layout("id:studyReportDrawer"),a.layout("id:reportFill-7"),a.layout("id:studyReportBody")]));
+    await a.screenshot("./"+name+".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512,875);
+  await a.press("id:rail-竞品拆书");
+  await a.press("进入拆解工作台");
+  await a.press("查看全书报告");
+  await a.waitFor("全书拆解报告");
+  await shot("full");
+  await a.scroll("id:studyReportBody",960);
+  await a.press("id:reportPoint-7");
+  await a.waitFor("第7章 发现沉船（5）");
+  await shot("curve");
+  await a.setColorScheme("dark");
+  await shot("dark");
+  await a.keyboard.press("escape");
+  await a.setViewport(750,610);
+  await a.press("查看全书报告");
+  await shot("narrow");
+  await a.press("id:closeStudyReport");
+  await a.waitFor("查看全书报告");
+  await shot("closed");
+  expect(a.requests().length).toBe(0);
+});

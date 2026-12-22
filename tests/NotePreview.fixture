@@ -1,0 +1,88 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+
+test("空书架两条速记、标签补全和全库素材", async () => {
+  const lib = initial();
+  lib.starterId = lib.books[0].localBookId;
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  const f = "id:homeNote";
+  const shot = async (key: string) => {
+    await a.wait(330);
+    console.log("scene", key);
+    for (const id of "homeNoteCard addNote homeNote noteUpdated noteTagMenu spark inspirationSearch inspirationList inspirationCard0 inspirationCard1".split(
+      " ",
+    )) {
+      const r = a.layout("id:" + id);
+      if (r) console.log("bounds", id, r);
+    }
+    await a.screenshot("./" + key + ".png");
+  };
+  const blur = async () => {
+    await a.keyboard.press("tab");
+    await a.waitFor("最近更新 刚刚");
+    await a.wait(2500);
+  };
+  const saved = (list: string[]) => {
+    for (const key of ["primary", "copy"])
+      expect(JSON.parse(a.storage()["probe.notes." + key])).toEqual(list);
+  };
+  await a.waitFor(f);
+  await shot("empty");
+  await a.type(f, "#航线");
+  await a.waitFor("回车确认");
+  await shot("newTag");
+  await a.keyboard.press("enter");
+  await a.type(f, "雾里传来两声汽笛。");
+  await blur();
+  const first = "#航线 雾里传来两声汽笛。";
+  saved([first]);
+  await shot("saved");
+  await a.press("id:addNote");
+  await shot("adding");
+  await a.type(f, "#");
+  await a.waitFor("暂无历史标签，回车创建");
+  await shot("suggest");
+  await a.keyboard.press("x");
+  await blur();
+  expect(a.value(f)).toBe(first);
+  await shot("restored");
+  await a.press("id:addNote");
+  await a.type(f, "#灯塔");
+  await a.keyboard.press("enter");
+  await a.type(f, "船灯熄灭后，岸上亮起了同样的信号。");
+  await shot("second");
+  await blur();
+  saved([first, "#灯塔 船灯熄灭后，岸上亮起了同样的信号。"]);
+  await a.clear(f);
+  await a.type(f, "#");
+  await a.waitFor("role:button[补全标签灯塔]");
+  await shot("options");
+  await a.keyboard.press("enter");
+  await a.type(f, "甲板上的灯，闪了三次。");
+  await blur();
+  saved([first, "#灯塔 甲板上的灯，闪了三次。"]);
+  await shot("updated");
+  await a.clear(f);
+  await a.type(f, "#");
+  await a.press("role:button[补全标签航线]");
+  await a.wait(200);
+  expect(a.value(f)).toBe("#航线 ");
+  await a.type(f, "甲板上的灯，闪了三次。");
+  await blur();
+  saved([first, "#航线 甲板上的灯，闪了三次。"]);
+  await shot("changed");
+  await a.press("id:quick-灵感速记");
+  await a.waitFor("共 2 条");
+  await shot("library");
+  expect(a.requests().length).toBe(0);
+});

@@ -1,94 +1,188 @@
-import { Scroll, Text, View, windowSize } from "nsh";
+import { icons, shortLabels } from "../ui/navigation";
+import { Scroll, Text, View, fontScale, windowSize } from "nsh";
 import { Button } from "nsh/base";
+import { additionalLinks, sideGroups, sideFooter } from "../core/home";
 import { homeGroups, type Feature } from "../core/palette";
 import type { ApplicationState } from "../state/application";
-import { launch } from "../overlays/launch";
-import { dark } from "../ui/Action";
-import { Glyph, type IconName } from "./Glyph";
+import { launch } from "../state/commands";
+import { dark, feedback } from "../ui/Action";
+import { Glyph } from "../ui/Glyph";
+import { colors } from "./Skin";
+import { AgentLogo } from "../ui/AgentLogo";
 
-export const rail = () => windowSize().width >= 900;
-export const railWidth = () =>
-  rail() ? (windowSize().width >= 1250 ? 202 : 176) : 0;
-const icons: Partial<Record<Feature, IconName>> = {
-  首页: "home",
-  我的作品: "books",
-  "Agent 写作": "agent",
-  工作流历史: "clock",
-  码字统计: "bars",
-  听书: "audio",
-  榜单风向: "trend",
-  灵感素材: "bulb",
-  参考与素材: "layers",
-  提示词管理: "prompt",
-  模型管理: "model",
-  备份与恢复: "save",
-  微信机器人: "bot",
-  问题反馈: "message",
-  检查更新: "sync",
-};
-export function HomeRail(p: { app: ApplicationState }) {
+export const rail = (app: ApplicationState) =>
+  app.layout === "desktop" || windowSize().width > 1024;
+export const railWidth = (app: ApplicationState) => (rail(app) ? 240 : 0);
+export const short = () => windowSize().height < 570;
+export const inset = (app: ApplicationState) =>
+  app.layout === "desktop"
+    ? 16
+    : windowSize().width <= 640
+      ? 8
+      : windowSize().width <= 768
+        ? 12
+        : 16;
+export const contentWidth = (app: ApplicationState) =>
+  windowSize().width - railWidth(app) - (rail(app) ? 40 : 2 * inset(app));
+export const columns = (app: ApplicationState) => contentWidth(app) >= 876;
+export const activePage = (app: ApplicationState) =>
+  (app.palette.fromHome() && app.palette.detail()) || app.navigation.homePage();
+export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
   const app = p.app;
+  const shown = app.appearance.homeShown;
+  const extras = () =>
+    app.layout !== "desktop" || app.session.data().preferences.desktopExtras;
   const groups = () =>
-    homeGroups
-      .map((g) => ({ ...g, items: g.items.filter(app.appearance.homeShown) }))
-      .filter((g) => g.items.length);
-  const selected = (name: string) => (app.palette.detail() || "首页") === name;
+    sideGroups.map((g) => g.filter(shown)).filter((g) => g.length);
+  const selected = (name: Feature) =>
+    (activePage(app) || "首页") === name ||
+    (name === "工作流建书" && activePage(app) === "工作流历史");
+  const color = (name: Feature) =>
+    selected(name)
+      ? dark()
+        ? "#ffb39b"
+        : colors(app).accent
+      : colors(app).secondary;
   const entry = (name: Feature) => (
     <Button
       class={
-        selected(name)
-          ? "flex-row gap-3 rounded-lg items-center bg-[#f6e5dc] dark:bg-[#49362e] px-3"
-          : "flex-row gap-3 rounded-lg items-center px-3 hover:bg-[#eae8df] dark:hover:bg-[#2d4545] active:opacity-70"
+        "flex-row items-center gap-3 pl-3 pr-2 rounded-r-lg " +
+        (selected(name) ? "" : "hover:bg-[#867b6917]") +
+        feedback
       }
-      style={{ height: windowSize().height < 745 ? 33 : 39 }}
+      style={{
+        height: short() ? 33 : Math.max(48, Math.ceil(21 * fontScale() + 20)),
+        borderLeftWidth: 3,
+        backgroundImage: selected(name)
+          ? "linear-gradient(90deg, " +
+            colors(app).accent +
+            (dark() ? "45" : "1c") +
+            ", transparent)"
+          : undefined,
+        borderColor: selected(name) ? color(name) : "transparent",
+      }}
+      testID={(p.close ? "nav-" : rail(app) ? "rail-" : "shortcut-") + name}
+      accessibilityLabel={name}
+      selected={selected(name)}
       onPress={() => {
-        if (!selected(name)) launch(app, name, true);
+        p.close?.();
+        if ((activePage(app) || "首页") !== name) launch(app, name, true);
       }}
     >
-      <Glyph
-        name={icons[name] ?? "tools"}
-        color={selected(name) ? (dark() ? "#ffb39b" : "#a03b29") : undefined}
-      />
-      <Text
-        class={
-          selected(name)
-            ? "text-sm font-bold text-[#a03b29] dark:text-[#ffb39b]"
-            : "text-sm text-[#494639] dark:text-[#e5e5d8]"
-        }
+      <View
+        class="items-center"
+        style={{ width: Math.max(20, Math.round(18 * fontScale())) }}
       >
-        {name}
+        <Glyph
+          name={icons[name]}
+          size={Math.round((selected(name) ? 18 : 16) * fontScale())}
+          color={color(name)}
+        />
+      </View>
+      <Text
+        class={selected(name) ? "font-bold" : ""}
+        style={{ color: color(name), fontFamily: "Songti SC", fontSize: 15 }}
+      >
+        {shortLabels[name] || name}
       </Text>
     </Button>
   );
-  return rail() ? (
+  return rail(app) || p.close ? (
     <View
-      class="border-r border-[#e1ddd3] dark:border-[#355051]"
+      testID={p.close ? "homeDrawer" : "homeRail"}
+      class={p.close ? "flex-1" : "border-r border-[#84342942]"}
       style={{
-        width: railWidth(),
-        backgroundColor: dark() ? "#152928e8" : "#faf9f4cd",
+        width: p.close ? undefined : railWidth(app),
+        paddingHorizontal: p.close ? 14 : 16,
+        paddingVertical: short() ? 12 : p.close ? 22 : 24,
       }}
     >
-      <Scroll class="flex-1">
-        <View class="px-3 py-4">
-          {entry("首页")}
-          {groups().map((g) => (
-            <View class="mt-2 pt-2 border-t border-[#e6e3da] dark:border-[#344847]">
-              {g.items.map(entry)}
+      <View
+        class="flex-row items-center gap-3 px-3"
+        style={{
+          height: Math.max(43, Math.ceil(36 * fontScale() + 7)),
+          marginBottom: short() ? 12 : 32,
+        }}
+      >
+        <AgentLogo size={42} />
+        <View class="flex-1 gap-0.5">
+          <Text
+            class="font-bold"
+            style={{
+              fontSize: 23,
+              fontFamily: "Songti SC",
+              color: colors(app).ink,
+            }}
+          >
+            砚舟
+          </Text>
+          <View
+            class="h-px"
+            style={{
+              backgroundImage: "linear-gradient(90deg, #92443487, transparent)",
+            }}
+          />
+          <Text
+            class="text-xs"
+            style={{
+              fontFamily: "Songti SC",
+              fontSize: 11,
+              color: colors(app).secondary,
+            }}
+          >
+            AI创作平台
+          </Text>
+        </View>
+      </View>
+      <Scroll class="flex-1" testID={p.close ? "drawer-scroll" : "rail-scroll"}>
+        <View class="pr-2 pb-3">
+          {groups().map((g, i) => (
+            <View class="gap-1">
+              {i ? (
+                <View
+                  class="mx-4 h-px border-t border-[#99443354]"
+                  style={{
+                    marginVertical: short() ? 6 : 14,
+                    borderStyle: "dashed",
+                  }}
+                />
+              ) : null}
+              {g.map(entry)}
             </View>
           ))}
+          {extras() && additionalLinks.some(shown) ? (
+            <View
+              class={
+                groups().length
+                  ? "mt-4 pt-3 border-t border-[#99443330] gap-1"
+                  : "gap-1"
+              }
+            >
+              {additionalLinks.filter(shown).map(entry)}
+            </View>
+          ) : null}
         </View>
       </Scroll>
+      <View class="border-t border-[#9985745c] pt-4 px-4 gap-1">
+        {sideFooter.filter(shown).map(entry)}
+      </View>
     </View>
   ) : (
-    <View class="gap-3 bg-[#fffefa] dark:bg-[#1b3333] rounded-xl p-3">
-      {groups().map((g) => (
-        <View class="flex-row items-start gap-2">
-          <Text class="text-xs pt-2 text-[#786e60] dark:text-[#bfcfcb]">
-            {g.title}
-          </Text>
-          <View class="flex-1 flex-row flex-wrap">{g.items.map(entry)}</View>
-        </View>
-      ))}
+    <View
+      class="gap-3 rounded-xl p-3"
+      style={{ backgroundColor: colors(app).surface }}
+    >
+      {homeGroups
+        .map((g) => ({ title: g.title, items: g.items.filter(shown) }))
+        .filter((g) => g.items.length)
+        .map((g) => (
+          <View class="flex-row items-start gap-2">
+            <Text class="text-xs pt-2" style={{ color: colors(app).secondary }}>
+              {g.title}
+            </Text>
+            <View class="flex-1 flex-row flex-wrap">{g.items.map(entry)}</View>
+          </View>
+        ))}
     </View>
   );
 }

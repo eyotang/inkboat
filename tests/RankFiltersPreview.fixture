@@ -1,0 +1,52 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS 分类筛选与 CSV 导出", async () => {
+  const d = initial();
+  d.books[0].name = "旧港";
+  d.preferences.archiveDir = "归档";
+  d.preferences.theme = "light";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "ranks.mode.v1": "manual",
+      "ranks.settings.v1": JSON.stringify({ viewedSourceIds: [1, 2] }),
+    },
+  });
+  await a.waitFor("已保存", { timeout: 30000 });
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  await a.press("榜单风向");
+  await a.press("起点中文网");
+  await a.waitFor("诸天无限");
+  await a.press("读取当前榜前五页并对比历史");
+  await a.waitFor("共 5 本作品");
+  await a.press("都市");
+  await a.waitFor("共 4 本作品");
+  await a.type("id:rankSearch", "林白");
+  await a.waitFor("共 4 本作品");
+  await capture("draft");
+  await a.keyboard.press("enter");
+  await a.waitFor("共 1 本作品");
+  await a.press("汇总 CSV");
+  await a.waitFor("导出成功");
+  await capture("filtered");
+  await a.setViewport(548, 790);
+  await capture("narrow");
+  await a.setViewport(1512, 875);
+  await a.press("清空搜索");
+  await a.waitFor("共 4 本作品");
+  await a.press("七猫中文网");
+  await a.waitFor("武侠仙侠");
+  await capture("qimao");
+  expect(a.requests().length).toBe(0);
+});

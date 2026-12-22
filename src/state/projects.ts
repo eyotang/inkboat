@@ -1,3 +1,4 @@
+import {nextStudyId} from "../core/studyCheckpoint";
 import { signal, type Signal } from "nsh";
 import { projectZip, readProjects } from "../exchange/breakdown";
 import { digest } from "../exchange/archive";
@@ -52,6 +53,11 @@ export function createProjects(
     reset();
     edit(() => {
       project.studySource = true;
+      const existing=[...data().books,...data().trash.map(t=>t.book)];
+      if(project.studyProject&&existing.some(b=>b.studyProject?.id===project.studyProject?.id))
+        project.studyProject.id=nextStudyId();
+      const used=new Set(existing.flatMap(b=>b.chapters.map(c=>c.studyChapterId)));
+      for(const c of project.chapters)if(used.has(c.studyChapterId))c.studyChapterId=nextStudyId();
       data().index = data().books.push(project) - 1;
     });
   }

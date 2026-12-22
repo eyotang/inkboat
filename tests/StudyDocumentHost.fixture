@@ -1,0 +1,52 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+import { zipSync } from "./vendor/codec.mjs";
+let picks = 0;
+desktop.pick = async () => {
+  const count = ++picks;
+  const doc = count === 1;
+  const files: Record<string, string> = doc
+    ? {
+        "word/document.xml":
+          "<w:document><w:body><w:p><w:t>第一章 河</w:t></w:p><w:p><w:t>江上</w:t><w:tab/><w:t>&ldquo;一叶舟&rdquo;</w:t></w:p><w:p/><w:p><w:t>第二章 归</w:t></w:p><w:p><w:t>月落西山。</w:t></w:p></w:body></w:document>",
+      }
+    : {
+        "META-INF/container.xml": '<rootfile full-path="O/P/book.opf"/>',
+        "O/P/book.opf":
+          '<manifest><item id="b" href="../b.html" media-type="text/html"/><item id="a" href="../a%201.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b" linear="no"/></spine>',
+        "O/a 1.xhtml":
+          "<body><h1>第一章 河</h1><blockquote>江上&nbsp;“一叶舟”</blockquote></body>",
+        "O/b.html":
+          "<h2>第二章 归</h2><p>" +
+          (count === 2 ? "月落西山。" : "月升东海。") +
+          "</p>",
+      };
+  const bytes = zipSync(
+    Object.fromEntries(
+      Object.entries(files).map(([k, v]) => [k, new TextEncoder().encode(v)]),
+    ),
+    { level: 6 },
+  );
+  return {
+    name: doc ? "江上.docx" : count === 2 ? "渡口.epub" : "江上修订.epub",
+    file: {
+      size: bytes.length,
+      async arrayBuffer() {
+        return bytes.slice().buffer;
+      },
+      async text() {
+        throw Error();
+      },
+    },
+  };
+};
+const atomic = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await atomic(path, raw);
+  if (path.endsWith("/inkboat-library.json")) {
+    const stored = await desktop.readText(path);
+    if (stored !== raw) throw Error("主库回读不一致");
+    await desktop.storage.setItem("probe.saved", stored);
+  }
+};
+start(undefined, "desktop");

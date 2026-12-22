@@ -1,6 +1,6 @@
 // Derived from inkboat 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
-// 砚舟用 Markdown 文件分组。砚舟沿用场景和字段标识，将改动保存在本地书库。
-// 界面仅在用户填入自定义草稿时替换变量和带入对应温度。
+// 提示词用 Markdown 文件分组。砚舟沿用场景和字段标识，将改动保存在本地书库。
+// 场景请求按调用点解析变量与温度，已填入草稿的模板不重复套用。
 
 export interface PromptSlotDef {
   /** 槽的稳定标识（代码取文本用） */

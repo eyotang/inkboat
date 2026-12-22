@@ -1,14 +1,11 @@
 const features = [
   ["首页", "home shouye sy"],
-  ["我的作品", "books mybooks wodezuopin wdzp zuopin 书架"],
-  ["工作流建书", "workflow gongzuoliujianshu gzljs jianshu 一键建书"],
+  ["我的作品", "books mybooks wodezuopin wdzp zuopin"],
+  ["工作流建书", "workflow gongzuoliujianshu gzljs jianshu"],
   ["工作流历史", "workflow history 建书方案 草稿 gongzuoliulishi"],
   ["码字统计", "statistics mazitongji mztj tongji"],
   ["榜单风向", "rank bangdanfengxiang bdfx bangdan"],
-  [
-    "竞品拆书",
-    "breakdown jingpinchaishu jpcs chaishu 结构化拆书 拆解工作台 拆书历史 章节卡 全书报告 节奏对比 项目交换 拆书 ZIP",
-  ],
+  ["竞品拆书", "breakdown jingpinchaishu jpcs chaishu"],
   ["灵感素材", "inspiration linggansucai lgsc linggan"],
   ["灵感速记", "quick note suji"],
   ["封面制作", "cover fengmian"],
@@ -45,20 +42,51 @@ export const homeGroups: { title: string; items: Feature[] }[] = [
   },
 ];
 export const homeItems = [...shortcuts, ...homeGroups.flatMap((g) => g.items)];
+export const searchFeatures: ReadonlySet<Feature> = new Set<Feature>([
+  "首页",
+  "我的作品",
+  "工作流建书",
+  "码字统计",
+  "榜单风向",
+  "竞品拆书",
+  "灵感素材",
+  "模型管理",
+  "问题反馈",
+]);
+const aliases: Partial<Record<Feature, string>> = {
+  我的作品: "书架",
+  工作流建书: "一键建书",
+  竞品拆书:
+    "结构化拆书 拆解工作台 拆书历史 章节卡 全书报告 节奏对比 项目交换 拆书 zip",
+};
 export function paletteResults(
   books: { localBookId: number; name: string }[],
   text: string,
+  extended = true,
 ) {
   const q = text.trim().toLowerCase();
   return [
     ...features
       .filter(([title, words]) =>
-        (title + " " + words).toLowerCase().includes(q),
+        extended
+          ? (title + " " + words + " " + (aliases[title] ?? ""))
+              .toLowerCase()
+              .includes(q)
+          : searchFeatures.has(title) &&
+            (title.toLowerCase().includes(q) || words.includes(q)),
       )
       .map(([title]) => ({ id: 0, title, feature: title })),
     ...books
       .filter((b) => b.name.toLowerCase().includes(q))
       .slice(0, 20)
-      .map((b) => ({ id: b.localBookId, title: b.name, feature: undefined })),
+      .map((b) => ({
+        id: b.localBookId,
+        title: b.name || "未命名作品",
+        feature: undefined,
+      })),
   ];
+}
+
+export function movePaletteCursor(index: number, delta: number, count: number) {
+  return count ? (index + delta + count) % count : 0;
 }

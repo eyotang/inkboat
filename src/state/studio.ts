@@ -1,15 +1,39 @@
-import {createJournal} from "./journal";
-import {createBookAgent} from "./bookAgent";
-import {createBreakdown} from "./breakdown";
-import {historyText} from "../core/analysis";
-import {studyPlan,claimStudy} from "../core/report";
-import {createReport} from "./report";
+import {submittedReferences} from "../core/agentMentions";
+import { workbenchMarkdown, reportFilename } from "../core/studyMarkdown";
+import { ChangedLibrary } from "../persistence/libraryLock";
+import { existingStudy, stageStudySource } from "../core/studyImport";
+import { threadEvent } from "../core/threadGroups";
+import type { RankingTools } from "./rankingTools";
+import { decideMaterial } from "./materials";
+import { decideCreation } from "./creationDraft";
+import { createPiTrash } from "./piTrash";
+import { createAttachments } from "./attachments";
+import { createAgentBatch, type AgentBatches } from "./agentBatch";
+import { createAgentCovers } from "./agentCovers";
+import { createAgentTasks, type AgentTasks } from "./agentTasks";
+import { createResearchTasks } from "./researchTasks";
+import { newTurn } from "../core/agentTurns";
+import { createPiHistory } from "./piHistory";
+import { createJournal } from "./journal";
+import { createBookAgent } from "./bookAgent";
+import { createStudyTasks } from "./studyTasks";
+import { createBreakdown } from "./breakdown";
+import { historyText } from "../core/analysis";
+import { historyProgress } from "../core/studyHistory";
+import { studyPlan, claimStudy } from "../core/report";
+import { createReport } from "./report";
 import { IncompleteReply } from "../core/writing";
 import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
-import { signal, effect } from "nsh";
-import { readDocument, documentLimit, documentLimitTip } from "../exchange/documents";
+import { signal, effect, cleanup } from "nsh";
+import {
+  readDocument,
+  readStudyDocument,
+  StudyDocumentError,
+  documentLimit,
+  documentLimitTip,
+} from "../exchange/documents";
 import { dialogue } from "../core/studio";
 import { digest } from "../exchange/archive";
 import type { Session } from "./session";
@@ -23,22 +47,29 @@ export function createStudio(
   session: Session,
   disk: Desktop,
   run: Services["runLocal"],
-  model: (task:Mode) => string,
-  toolChat?:Services["toolChat"],
+  model: (task: Mode, index?: boolean) => string,
+  toolChat?: Services["toolChat"],
+  rankings?: RankingTools,
+  cover?: Services["cover"],
+  writerModel?: () => string,
 ) {
   const { data, b, ready, edit, failed } = session;
+  const studies = createStudyTasks(session, disk, run, model);
   const opened = signal(false),
     message = signal(""),
-    busy = signal(false),
+    busy = studies.busy,
     question = signal(""),
     thread = signal("");
   const staged = signal<Book | null>(null);
   const studyFile = signal<Book | null>(null);
+  const readingStudy = signal(false);
+  const studyStep = signal({ name: "", stage: "", percent: 0, cancellable: true });
+  const reusedStudy = signal(false);
   const preview = signal<{
     owner: Book;
-    source?:{title:string;body:string;studyId?:number};
-    summaryKey?:string;
-    model:string;
+    source?: { title: string; body: string; studyId?: number };
+    summaryKey?: string;
+    model: string;
     task: Mode;
     text: string;
     thread: string;
@@ -46,33 +77,160 @@ export function createStudio(
   } | null>(null);
   const turns = () => b().runs.filter((r) => r.turn && !r.turn.removed);
   let inFlight: { owner: Book; id: string } | null = null;
-  function unusedThread() {
+  function unusedThread(): string {
     const ids = new Set(b().runs.map((r) => r.turn?.thread));
+    for (const s of b().attachmentScopes ?? []) ids.add(s.thread);
+    for (const t of b().researchTasks ?? []) ids.add(t.thread);
+    for (const t of b().agentBatches ?? []) ids.add(t.thread);
+    for (const t of b().agentCovers ?? []) ids.add(t.thread);
+    for (const t of b().agentControls ?? []) ids.add(t.thread);
     if (inFlight?.owner === b()) ids.add(inFlight.id);
+    if (thread()) ids.add(thread());
+    for (const job of agent.jobs.items()) ids.add(job.id);
     let id = 1;
     while (ids.has(String(id))) id++;
     return String(id);
   }
-  const threadId = () => thread() || turns()[0]?.turn?.thread || unusedThread();
-  const history = () => turns().filter((r) => r.turn?.thread === threadId());
-  const threads = () => Array.from(new Set(turns().map((r) => r.turn!.thread)));
-  const directory = createThreads(session, busy, select, threadId);
-  const context = createContext(session, cancel);
-  const agent=createBookAgent(session,context,()=>model("写作对话"),toolChat,question,thread,threadId,busy,message);
-  function cancel(){agent.cancel();preview.set(null)}
-  const journal=createJournal(session,disk);
-  const breakdown=createBreakdown(session,disk,run,model,busy);
-  const report=createReport(disk,()=>plan().markdown());
+  const threadId = (): string =>
+    thread() ||
+    turns()[0]?.turn?.thread ||
+    b().attachmentScopes?.find(
+      (s) => !b().runs.some((r) => r.turn?.thread === s.thread),
+    )?.thread ||
+    unusedThread();
+  const timeline = createPiHistory(session, disk, threadId, busy, cancel);
+  const attachments = createAttachments(
+    session,
+    disk,
+    threadId,
+    busy,
+    cancel,
+    thread,
+  );
+  const research = createResearchTasks(session, run, attachments);
+  cleanup(research.dispose);
+  const piTrash = createPiTrash(session, timeline, busy, attachments);
+  const history = timeline.path;
+  const threads = () => {
+    const ordered = new Map<string, boolean>();
+    for (const row of turns()) {
+      const t = row.turn!;
+      if (!ordered.has(t.thread)) ordered.set(t.thread, !!t.pinned);
+    }
+    return [...ordered.keys()].sort(
+      (a, b) => Number(ordered.get(b)) - Number(ordered.get(a)),
+    );
+  };
+  const directory = createThreads(session, busy, select, threadId, (id) => {
+    agentBatch.interrupt(b(), id);
+    agent.jobs.release(id);
+  });
+  const covers = createAgentCovers(session, cover, threadId);
+  const agentBatch: AgentBatches = createAgentBatch(session, {
+    send: (...args) => tasks.send(...args),
+    stop: (owner, id, taskId) => agent.stopTask(owner, id, taskId),
+  });
+  const tasks: AgentTasks = createAgentTasks(
+    session,
+    threadId,
+    research,
+    agentBatch,
+    covers,
+    (owner, id, event) => !preview() && agent.platform(owner, id, event),
+    (run) => history().includes(run),
+  );
+  const context = createContext(session, cancel, disk);
+  const agent = createBookAgent(
+    session,
+    context,
+    () => model("写作对话"),
+    toolChat,
+    question,
+    thread,
+    threadId,
+    busy,
+    message,
+    timeline,
+    directory.draftGroup,
+    attachments,
+    research,
+    tasks,
+    agentBatch,
+    covers,
+    () => model("拆解"),
+    disk.pi,
+    rankings,
+    cover,
+    () => {
+      syncOwner();
+      opened.set(true);
+      message.set("已创建《" + b().name + "》，现在可以为新书写作");
+    },
+    writerModel,
+  );
+  async function startBatch(run: Run) {
+    const owner = b(),
+      id = threadId();
+    if (
+      !ready() ||
+      failed() ||
+      busy() ||
+      preview() ||
+      agent.preview() ||
+      !run.batchGoals ||
+      run.turn?.thread !== id ||
+      run.turn.removed ||
+      !history().includes(run)
+    )
+      return message.set("请重新核对当前会话和连写计划");
+    if (model("写作对话") !== run.model)
+      return message.set("请先恢复制定计划时的写作对话模型");
+    if (
+      question() ||
+      context.file() ||
+      context.skills.active() ||
+      context.selected().length ||
+      context.resources().length
+    )
+      return message.set("请先处理当前输入和所选资料，再开始连写");
+    message.set("");
+    tasks.message.set("");
+    try {
+      tasks.begin(owner, id);
+      await agentBatch.start(owner, id, run.model, run.batchGoals, {
+        anchor: run.time,
+        styleSkill: run.batchStyle,
+        scope: run.batchScope,
+      });
+    } catch (e) {
+      if (owner === b() && id === threadId())
+        message.set(e instanceof Error ? e.message : "连写未能开始");
+    }
+  }
+  function cancel() {
+    agent.cancel();
+    preview.set(null);
+  }
+  const journal = createJournal(session, disk);
+  const breakdown = createBreakdown(session, disk, studies, model, cancel);
+  const report = createReport(disk, () => plan().markdown(), undefined, undefined, {
+    read: () => workbenchMarkdown(b(), plan()),
+    name: () => reportFilename(b().name, new Date()),
+  });
   let pickId = 0;
   function reset() {
+    directory.clearDraft();
+    timeline.reset();
     pickId++;
     agent.cancel();
     breakdown.reset();
-    journal.reset();report.close();
+    journal.reset();
+    report.close();
     context.reset();
     preview.set(null);
     question.set("");
     message.set("");
+    tasks.message.set("");
     staged.set(null);
     studyFile.set(null);
     thread.set("");
@@ -81,69 +239,289 @@ export function createStudio(
   function syncOwner() {
     if (current !== b()) {
       current = b();
+      agent.release();
       directory.reset();
       reset();
       opened.set(false);
     }
   }
   effect(syncOwner);
+  // A recovered snapshot contains new book objects. Do not classify the
+  // short interval between saving and launching a new cover as a crash.
+  const known = new WeakSet<Book>();
+  effect(() => {
+    if (!ready()) return;
+    const books = [...data().books, ...data().trash.map((row) => row.book)];
+    if (!books.some((owner) => !known.has(owner))) return;
+    books.forEach((owner) => known.add(owner));
+    covers.recover();
+  });
+  let available: Book | undefined,
+    lastThread = "",
+    lastLeaf: string | undefined;
+  effect(() => {
+    const owner = b(),
+      id = threadId(),
+      leaf = timeline.selected();
+    const free =
+      ready() &&
+      !failed() &&
+      tasks.mounted() > 0 &&
+      !busy() &&
+      !question() &&
+      !preview() &&
+      !agent.preview() &&
+      !context.file() &&
+      !context.skills.active() &&
+      !context.selected().length &&
+      !context.resources().length;
+    if (!free) {
+      available = undefined;
+      return;
+    }
+    if (available === owner && lastThread === id && lastLeaf === leaf) return;
+    available = owner;
+    lastThread = id;
+    lastLeaf = leaf;
+    void Promise.resolve().then(() => {
+      if (
+        available === owner &&
+        lastThread === id &&
+        owner === b() &&
+        threadId() === id
+      )
+        void agentBatch
+          .retry(owner, id)
+          .catch(() => tasks.message.set("请核对会话后继续连写"));
+    });
+  });
   function toggle() {
+    agent.release();
     reset();
     opened.set(!opened());
   }
   function select(id: string) {
+    if (id && b().runs.some((r) => r.turn?.thread === id && r.turn.removed)) {
+      agent.jobs.release(id);
+      return;
+    }
+    if (id === threadId() && agent.preview()?.pi) return;
+    if (
+      busy() &&
+      !agent.preview()?.pi &&
+      agent.jobs.items().some((row) => row.id === id)
+    )
+      return;
+    if (id && !agent.hold()) return;
     reset();
-    thread.set(id);
+    thread.set(
+      id ||
+        turns().find(
+          (r) => !agent.jobs.items().some((job) => job.id === r.turn?.thread),
+        )?.turn?.thread ||
+        unusedThread(),
+    );
     directory.group.set("");
+    directory.cancelRename();
+    if (id) agent.resume(id, directory.restoreGroup);
+  }
+  function chooseOwner(book: Book) {
+    const index = data().books.indexOf(book);
+    if (index < 0 || !ready() || failed() || busy() || book === b()) return;
+    edit(() => {
+      data().index = index;
+    });
+    syncOwner();
+    opened.set(true);
   }
   function discardFile() {
     pickId++;
     studyFile.set(null);
     message.set("");
   }
-  async function pick(forStudy = false) {
-    if (busy() || !ready()) return;
+  function cancelUpload() {
+    if (!readingStudy() || !studyStep().cancellable) return;
+    discardFile();
+    readingStudy.set(false);
+    message.set("已取消");
+  }
+  async function pick(forStudy = false, dropped?: string) {
+    if ((forStudy ? studies.foreground() : busy()) || !ready() || (forStudy && failed())) return;
     agent.cancel();
+    if (forStudy) {
+      reusedStudy.set(false);
+      studyStep.set({
+        name: "",
+        stage: "正在本地解析章节结构...",
+        percent: 0,
+        cancellable: true,
+      });
+    }
+    readingStudy.set(forStudy);
     busy.set(true);
-    const source = b(), ticket = ++pickId;
+    const source = b(),
+      ticket = ++pickId;
     const destination = forStudy ? studyFile : staged;
+    const valid = () =>
+      ticket === pickId && ready() && source === b() && !failed();
+    const yieldFrame = () =>
+      new Promise<void>((resolve) => setTimeout(resolve, 16));
     destination.set(null);
     if (!forStudy) context.file.set(null);
     preview.set(null);
     message.set("");
     try {
-      const file = await disk.pick();
-      if (!file?.file || ticket !== pickId) return;
-      if ((file.file.size ?? 0) > documentLimit) throw Error(documentLimitTip);
-      const bytes = new Uint8Array(await file.file.arrayBuffer());
+      let name: string, bytes: Uint8Array;
+      if (dropped !== undefined) {
+        if (
+          !forStudy ||
+          !/^file:\/\/\//i.test(dropped) ||
+          /[?#]|%2f|%5c/i.test(dropped)
+        )
+          throw Error();
+        const path = decodeURIComponent(dropped.slice(7));
+        name = path.slice(path.lastIndexOf("/") + 1);
+        if (
+          !/\.(txt|md|markdown|docx|epub)$/i.test(name) ||
+          /[\r\n\0\\]/.test(path) ||
+          path.startsWith("//") ||
+          path.split("/").some((part) => part === "." || part === "..")
+        )
+          throw Error();
+        if ((await disk.droppedSize(path)) > documentLimit)
+          throw Error(documentLimitTip);
+        if (ticket !== pickId) return;
+        studyStep.set({
+          name,
+          stage: "读取文本",
+          percent: 0,
+          cancellable: true,
+        });
+        bytes = await disk.readBytes(path);
+      } else {
+        const file = await disk.pick();
+        if (!file?.file || ticket !== pickId) return;
+        if ((file.file.size ?? 0) > documentLimit)
+          throw Error(documentLimitTip);
+        name = file.name;
+        if (forStudy)
+          studyStep.set({
+            name,
+            stage: "读取文本",
+            percent: 0,
+            cancellable: true,
+          });
+        bytes = new Uint8Array(await file.file.arrayBuffer());
+      }
       if (ticket !== pickId || !ready() || source !== b()) return;
-      destination.set(readDocument(file.name, bytes));
+      if (!forStudy) {
+        staged.set(readDocument(name, bytes));
+        return;
+      }
+      const progress = (stage: string, percent = 0, cancellable = true) =>
+        studyStep.set({
+          name:
+            name + " (" + (bytes.byteLength / (1024 * 1024)).toFixed(1) + "MB)",
+          stage,
+          percent,
+          cancellable,
+        });
+      progress("识别章节");
+      await yieldFrame();
+      if (!valid()) return;
+      const {value,fingerprint} = readStudyDocument(name,bytes,hash);
+      progress("检查已有书籍");
+      await yieldFrame();
+      if (!valid()) return;
+      const find = (books = data().books) =>
+        existingStudy(books, value, (item) => studyProgress(item).done, {
+          fingerprint, hash,
+        });
+      let existing = find();
+      if (!existing) {
+        const revision = session.repo.current();
+        let frame = -Infinity;
+        for (const percent of stageStudySource(value, fingerprint)) {
+          if (Date.now() - frame < 16) continue;
+          progress("保存章节", percent);
+          await yieldFrame();
+          if (!valid()) return;
+          frame = Date.now();
+        }
+        if (revision !== session.repo.current()) existing = find();
+      }
+      if (session.repo.guarded) {
+        progress("完成导入", 100, false);
+        try {
+          const result = await session.repo.importStudy(data,value,find,next=>data.set(next),valid);
+          const saved = await session.repo.drain();
+          if (ticket !== pickId) return;
+          if(saved.primary==="failed") {message.set(saved.status);return;}
+          if(saved.copy==="failed") message.set("项目已保存，备份写入失败，请重试保存");
+          if(data().books.includes(result.book)){
+            reusedStudy.set(result.reused);
+            studyFile.set(result.book);
+          }
+        } catch(error){
+          if(ticket===pickId) message.set(error instanceof ChangedLibrary?error.message:"书库正在更新，未导入，请稍后重试");
+        }
+        return;
+      }
+      if (existing) {
+        reusedStudy.set(true);
+        studyFile.set(existing);
+        return;
+      }
+      progress("完成导入", 100, false);
+      edit(() => {
+        data().books.push(value);
+      });
+      const saved = await session.repo.drain();
+      if (ticket !== pickId) return;
+      if (saved.primary !== "saved") {
+        message.set("保存失败，项目仍在当前窗口，请先重试保存");
+        return;
+      }
+      if (saved.copy === "failed")
+        message.set("项目已保存，备份写入失败，请重试保存");
+      if (data().books.includes(value)) studyFile.set(value);
     } catch (error) {
       if (ticket !== pickId) return;
+      if (error instanceof StudyDocumentError) {
+        message.set(error.message);
+        return;
+      }
       if (error instanceof Error && error.message === documentLimitTip) {
         message.set(documentLimitTip);
         return;
       }
-      message.set("文档无法读取，请检查 UTF-8、带 BOM 的 UTF-16 文本、DOCX 或 EPUB");
+      message.set(
+        "文档无法读取，请检查 UTF-8、UTF-16、GB18030 文本、DOCX 或 EPUB",
+      );
     } finally {
+      readingStudy.set(false);
       busy.set(false);
     }
   }
-  function add(continueStudy = false) {
-    const value = continueStudy ? studyFile() : staged();
+  function add() {
+    const value = staged();
     if (!value || !ready() || failed() || busy()) return;
     reset();
     edit(() => {
-      value.studySource = true;
+      // Attachments publish synchronously.
+      Array.from(stageStudySource(value));
       data().index = data().books.push(value) - 1;
     });
-    if (continueStudy) openStudy(value);
     message.set("已另建拆解作品，原文件不变");
   }
   function openStudy(owner: Book) {
     const index = data().books.indexOf(owner);
-    if (index < 0 || !ready() || failed() || busy()) return;
-    if (owner !== b()) edit(() => { data().index = index; });
+    if (index < 0 || !ready() || failed() || studies.foreground()) return;
+    if (owner !== b()) {
+      // Browsing another window's live queue must not rewrite its selection.
+      if (studies.windows.observing()) data.set({...data(),index});
+      else edit(() => { data().index = index; });
+    }
     // Both synchronous and batched hosts must clear the previous book first.
     syncOwner();
     cancel();
@@ -151,24 +529,36 @@ export function createStudio(
     breakdown.show();
   }
   function studyBooks() {
-    return data().books.filter(owner =>
-      owner.studySource || owner.studyNotes || owner.runs.some(r => r.study) ||
-      owner.chapters.some(c => c.studyNotes || c.studyWork || c.pace)
+    return data().books.filter(
+      (owner) =>
+        owner.studySource ||
+        owner.studyNotes ||
+        owner.runs.some((r) => r.study) ||
+        owner.chapters.some((c) => c.studyNotes || c.studyWork || c.pace),
     );
   }
-  function plan(){return studyPlan(b(),hash)}
+  function studyProgress(owner: Book) {
+    return historyProgress(
+      owner, studyPlan(owner, hash), breakdown.directory.live(),
+      studies.windows.elsewhere(owner),
+    );
+  }
+  function plan() {
+    return studyPlan(b(), hash);
+  }
   function prepare(task: Mode) {
+    if (!busy()) breakdown.cancel();
     agent.cancel();
     preview.set(null);
     message.set("");
     let text = "";
-    let source,summaryKey;
+    let source, summaryKey;
     if (task === "写作对话") {
       if (!question().trim()) {
         message.set("请先输入本轮问题");
         return;
       }
-      text = context.attach(dialogue(b().runs, threadId(), question()));
+      text = context.attach(dialogue(history(), threadId(), question()));
     } else {
       const x = plan();
       if (!x.count) {
@@ -183,7 +573,8 @@ export function createStudio(
         message.set("逐章拆解已完成，可汇总报告");
         return;
       }
-      if(task==="拆解")source=x.left!.chapter;else summaryKey=x.summaryKey;
+      if (task === "拆解") source = x.left!.chapter;
+      else summaryKey = x.summaryKey;
       text = task === "拆解" ? x.left!.text : x.summary;
       message.set("已拆解 " + x.done + " / " + x.count + " 章");
     }
@@ -192,8 +583,10 @@ export function createStudio(
       return;
     }
     preview.set({
-      source,summaryKey,owner: b(),
-      model:model(task),
+      source,
+      summaryKey,
+      owner: b(),
+      model: model(task),
       task,
       text,
       thread: threadId(),
@@ -208,13 +601,22 @@ export function createStudio(
       return;
     }
     prepare(p.task);
-    if (preview()?.source!==p.source||preview()?.summaryKey!==p.summaryKey||preview()?.model !== p.model || preview()?.text !== p.text || preview()?.thread !== p.thread) {
+    if (
+      preview()?.source !== p.source ||
+      preview()?.summaryKey !== p.summaryKey ||
+      preview()?.model !== p.model ||
+      preview()?.text !== p.text ||
+      preview()?.thread !== p.thread
+    ) {
       message.set("输入已变化，请重新核对");
       return;
     }
     const submitted = preview();
+    const firstGroup = directory.draftGroup();
+    const parent = timeline.selected();
     let restore: (() => void) | undefined;
     if (p.task === "写作对话") {
+      tasks.begin(p.owner, p.thread);
       thread.set(p.thread);
       inFlight = { owner: p.owner, id: p.thread };
       restore = context.consume();
@@ -224,19 +626,28 @@ export function createStudio(
     try {
       const r = await run(p.model, p.text, p.task);
       if (!ready() || !data().books.includes(p.owner)) throw Error();
-      if (p.task === "写作对话")
-        r.turn = {
-          thread: p.thread,
-          question: p.question,
-          group: p.owner.runs.find((x) => x.turn?.thread === p.thread)?.turn
-            ?.group,
-        };
-      else r.study = p.summaryKey??hash(p.text);
-      if(p.source && (!p.owner.chapters.includes(p.source as Book["chapters"][number]) || JSON.stringify({章题:p.source.title,正文:p.source.body})!==p.text))throw Error();
+      if (p.task === "写作对话") {
+        r.turn = newTurn(p.owner.runs, p.thread, p.question);
+        r.turn.references=submittedReferences(p.text);
+        if (firstGroup) r.turn.group = firstGroup;
+      } else r.study = p.summaryKey ?? hash(p.text);
+      if (
+        p.source &&
+        (!p.owner.chapters.includes(p.source as Book["chapters"][number]) ||
+          JSON.stringify({ 章题: p.source.title, 正文: p.source.body }) !==
+            p.text)
+      )
+        throw Error();
+      const previous = session.repo.current();
       edit(() => {
-        if(p.source)r.studyId=claimStudy(p.owner,p.source);
+        if (p.source) r.studyId = claimStudy(p.owner, p.source);
         p.owner.runs.unshift(r);
+        if (r.turn) timeline.record(p.owner, r, p.thread, false, [], parent);
       });
+      if (r.turn) {
+        agent.jobs.advanced(p.owner, previous, session.repo.current());
+        timeline.sync(p.owner, p.thread);
+      }
       if (
         p.owner === b() &&
         threadId() === p.thread &&
@@ -268,12 +679,25 @@ export function createStudio(
     }
   }
   function retain(r: Run) {
-    if (!b().runs.includes(r) || r.applied || r.turn?.removed || r.revision) return;
+    if (
+      !b().runs.includes(r) ||
+      r.applied ||
+      r.turn?.removed ||
+      r.turn?.material ||
+      r.turn?.creation ||
+      r.turn?.skill ||
+      r.turn?.paused ||
+      r.turn?.newChapter ||
+      r.revision
+    )
+      return;
     edit(() => {
       b().cards.push({
         tag: r.turn ? tagOf(r.output) : undefined,
         kind: r.turn ? "灵感" : "参考",
-        title: r.turn?.question.slice(0, 32) || r.task,
+        title:
+          (threadEvent(r.turn)?.label || r.turn?.question)?.slice(0, 32) ||
+          r.task,
         content: historyText(r),
         removed: false,
       });
@@ -282,14 +706,56 @@ export function createStudio(
   }
   return {
     agent,
-    previewTools:()=>{preview.set(null);agent.prepare()},
-    journal,report,breakdown,historyText,
+    tasks,
+    agentBatch,
+    startBatch,
+    covers,
+    attachments,
+    research,
+    decideMaterial: (r: Run, fields?: unknown) => {
+      if (busy() || !history().includes(r) || agent.preview() || preview())
+        return "请先完成本轮对话，再处理资料候选";
+      return decideMaterial(session, r, fields);
+    },
+    decideCreation: (r: Run, fields?: unknown) => {
+      if (busy() || !history().includes(r) || agent.preview() || preview())
+        return "请先完成本轮对话，再处理新书候选";
+      if (
+        fields !== undefined &&
+        (question().trim() || context.file() || agent.jobs.items().length)
+      )
+        return "创建后会切换作品，请先处理当前输入、文件和其他等待中的对话";
+      const error = decideCreation(session, r, fields);
+      if (!error && fields !== undefined) {
+        syncOwner();
+        opened.set(true);
+        message.set("已创建《" + b().name + "》，现在可以为新书写作");
+      }
+      return error;
+    },
+    timeline,
+    piTrash,
+    chooseOwner,
+    previewTools: (pi = false) => {
+      preview.set(null);
+      agent.prepare(pi === true);
+    },
+    journal,
+    report,
+    breakdown,
+    studyLocked: studies.foreground,
+    historyText,
     context,
     directory,
     opened,
     toggle,
     staged,
     studyFile,
+    readingStudy,
+    studyStep,
+    reusedStudy,
+    cancelUpload,
+    studyProgress,
     discardFile,
     studyBooks,
     openStudy,
@@ -317,9 +783,16 @@ export function createStudio(
     question,
     threads,
     history,
+    historyFor: (id: string) => turns().find((r) => r.turn!.thread === id),
     select,
     threadId,
     newThread: () => select(unusedThread()),
+    newGroupThread: (name: string) => {
+      if (!busy() && directory.names().includes(name)) {
+        select(unusedThread());
+        directory.startIn(name);
+      }
+    },
     preview: () => (preview()?.owner === b() ? preview() : null),
     cancel,
     retain,

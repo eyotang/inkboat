@@ -7,7 +7,7 @@ test("写作和切换章节", async () => {
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "春风");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "春风");
   await app.waitFor("已保存");
   await app.press("role:button[新建章节]");
   await app.waitFor("第2章");
@@ -22,12 +22,12 @@ test("替换后恢复", async () => {
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "春风");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "春风");
   await app.press("替换");
-  await app.type("text:查找正文", "春");
-  await app.type("text:替换为", "秋");
+  await app.type("id:find", "春");
+  await app.type("id:replacement", "秋");
   await app.press("role:button[本章替换]");
-  await app.waitFor("秋风");
+  expect(app.value("id:draft")).toBe("秋风");
   await app.press("历史");
   await app.press("role:button[恢复上版]");
   await app.press("确认恢复");
@@ -41,11 +41,11 @@ test("作品隔离", async () => {
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "旧稿");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "旧稿");
   await app.press("书架");
   await app.press("role:button[新建作品]");
   await app.press("设定");
-  await app.type("text:开始写作", "新稿");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "新稿");
   await app.press("书架");
   await app.press("作品 1");
   await app.waitFor("旧稿");
@@ -58,11 +58,18 @@ test("窄窗导航与版本恢复", async () => {
   });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "一");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "一");
   await app.press("目录");
   await app.press("返回写作");
   await app.press("历史");
+  expect(app.enabled("role:button[恢复上版]")).toBe(false);
+  await app.press("留存版本");
+  await app.press("收起历史");
+  await app.type("id:draft", "二");
+  await app.press("历史");
   await app.press("恢复上版");
+  await app.press("确认恢复");
+  expect(app.value("id:draft")).toBe("一");
   await app.press("工具");
   await app.press("导出 JSON");
   await app.press("追加导入");
@@ -72,7 +79,7 @@ test("冷启动和主数据损坏恢复", async () => {
   const app = await open("./App.tsx", { width: 1100 });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "重启稿");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "重启稿");
   await app.waitFor("已保存");
   const storage = app.storage();
   const next = await open("./App.tsx", { width: 1100, storage });
@@ -110,7 +117,7 @@ test("非法备份不替换作品", async () => {
   const app = await open("./App.tsx", { width: 1000, height: 800 });
   await app.waitFor("尚未写入");
   await app.press("继续写作");
-  await app.type("text:开始写作", "仍在");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "仍在");
   const before = app.storage()["library.v1"];
   await app.press("工具");
   await app.type("text:粘贴 JSON 或复制备份", "{");
@@ -140,14 +147,23 @@ test("百万字书库载入和编辑", async () => {
   expect(app.shows("已保存")).toBe(false);
   await app.press("继续写作");
   await app.press("新建章节");
-  await app.type("text:开始写作", "尾");
+  await app.type("text:开始创作，或按快捷键召唤 AI...", "尾");
   await app.waitFor("主文件已写入，副本写入失败");
+  const saved = JSON.parse(app.storage()["library.v1"]).books[0];
+  expect(saved.chapters.length).toBe(101);
+  expect(saved.index).toBe(100);
+  expect(saved.chapters[100].title).toBe("第101章");
+  expect(saved.chapters[100].body).toBe("尾");
   expect(
-    JSON.parse(app.storage()["library.v1"]).books[0].chapters[1].body,
-  ).toBe("尾");
+    chapters.every(
+      (c, i) =>
+        saved.chapters[i].title === c.title && saved.chapters[i].body === c.body,
+    ),
+  ).toBe(true);
   const next = await open("./App.tsx", { width: 1100, storage: app.storage() });
   await next.press("继续写作");
   await next.waitFor("本章 1 字 · 全书 1000001 字");
+  expect(next.value("id:draft")).toBe("尾");
 });
 for (const width of [900, 1280]) {
   test("续写与输入法组合 " + width, async () => {
@@ -237,7 +253,9 @@ test("排版快照按序号恢复、导出和重启", async () => {
   await app.press("完成排版");
   await app.press("历史");
   await app.press("留存版本");
+  await app.press("收起历史");
   await app.type("id:draft", "丙");
+  await app.press("历史");
   await app.press("留存版本");
   await app.type("id:versionIndex", "2");
   await app.press("恢复所选版本");
@@ -247,9 +265,13 @@ test("排版快照按序号恢复、导出和重启", async () => {
   await app.press("导出 JSON");
   const c = JSON.parse(app.value("id:transfer")!).books[0].chapters[0];
   expect(c.body).toBe("甲乙");
-  // The first formatting change now also keeps the original plain version.
-  expect(c.history.join("|")).toBe("甲乙丙|甲乙|甲");
-  expect(c.formats[1]).toBe(null);
+  // A restore records the displaced draft independently of the manual version.
+  expect(c.history.join("|")).toBe("甲乙丙|甲乙丙|甲乙|甲乙");
+  expect(c.versionMeta[0].remark).toBe("历史恢复前快照");
+  expect(c.versionMeta[1].remark).toBe("手动快照");
+  expect(c.formats[3]).toBe(null);
+  expect(c.formats[2].doc.content[0].type).toBe("heading");
+  expect(c.formats[1].doc.content[0].type).toBe("heading");
   expect(c.formats[0].doc.content[0].type).toBe("heading");
   expect(c.formats.length).toBe(c.history.length);
   expect(c.rich.content[0].type).toBe("heading");
@@ -328,14 +350,16 @@ for (const names of [[], ["空卷", "卷乙"]]) {
     await next.waitFor("已保存");
     await next.press("继续写作");
     await next.press("工具");
-    await next.press("导出易作单书 JSON");
+    await next.press("导出砚舟单书 JSON");
     const payload = JSON.parse(next.value("id:transfer")!);
     expect(payload.volumes.length).toBe(names.length);
     expect(payload.chapters.length).toBe(0);
     await next.press("工具");
     await next.type("id:draft", "开篇");
     await next.waitFor("已保存");
-    const b = JSON.parse(next.storage()["library.v1"]).books[1];
+    const restored = JSON.parse(next.storage()["library.v1"]);
+    expect(restored.books.length).toBe(1);
+    const b = restored.books[0];
     expect(b.chapters.length).toBe(1);
     expect(b.chapters[0].volume).toBe(names[0] ?? "第一卷");
     expect(b.chapters[0].body).toBe("开篇");
@@ -360,9 +384,10 @@ test("独立空卷建章、全书替换二次确认和单章恢复", async () =>
   await app.type("id:find", "旧稿");
   await app.type("id:replacement", "新稿");
   await app.press("全书替换");
-  await app.waitFor("确认替换 2 章");
+  await app.waitFor("确认全书替换");
+  expect(app.texts().join("").includes("2 个章节")).toBe(true);
   expect(app.value("id:draft")).toBe("旧稿乙");
-  await app.press("确认替换 2 章");
+  await app.press("确认替换");
   await app.waitFor("已保存");
   const chapters = JSON.parse(app.storage()["library.v1"]).books[0].chapters;
   expect(chapters[0].body).toBe("新稿甲");
@@ -395,16 +420,20 @@ test("TXT 预检追加、词库与速记，专注退出保留正文", async () =
   await app.press("检测本章");
   await app.waitFor("海风 × 2 · 首见第 2 行");
   await app.press("字号增大");
+  await app.waitFor("正文字号 17 · 行高 31");
   await app.press("行高增大");
-  await app.waitFor("正文字号 20 · 行高 36");
+  await app.waitFor("正文字号 17 · 行高 33");
   await app.press("专注写作");
   expect(app.value("id:draft")).toBe(body);
   await app.press("退出专注");
   await app.waitFor("已保存");
   const saved = JSON.parse(app.storage()["library.v1"]);
-  expect(saved.books[1].name).toBe("渡口");
-  expect(saved.books[1].jot).toBe("甲板");
-  expect(saved.preferences.fontSize).toBe(20);
+  expect(saved.books.length).toBe(1);
+  expect(saved.books[0].name).toBe("渡口");
+  expect(saved.books[0].jot).toBe("甲板");
+  expect(saved.preferences.fontSize).toBe(17);
+  expect(saved.preferences.lineHeight).toBe(33);
+  expect(saved.preferences.fontLineHeight).toBe(0);
 });
 test("聚焦正文时主修饰键查找和保存", async () => {
   const app = await open("./App.tsx", {

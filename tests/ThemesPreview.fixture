@@ -1,0 +1,131 @@
+import { test, expect, open } from "nsh/test";
+import { initial } from "./src/core/library";
+import { skins } from "./src/core/skin";
+const lines = [
+  "暮色落在雾港。",
+  "旧钟敲了七下，渡口最后一班船还没有来。",
+  "林舟把信折好，压在杯底。",
+  "“你确定要等到天亮？”",
+  "他没有回答，只把灯芯拨亮了一点。",
+  "岸边的脚印消失在潮水里。",
+  "远处，终于传来了汽笛声。",
+  "港口的雾被晨风吹散了。",
+  "林舟走向码头。",
+];
+const palettes = ["new", "yellow", "green", "dark"];
+test("空书架逐张试用、恢复默认、同一书稿四色、独立自定义背景", async () => {
+  const data = initial();
+  data.starterId = 1;
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("暂无作品");
+  await a.setViewport(1512, 875);
+  const press = async (id: string) => a.press("id:" + id);
+  const snap = async (name: string) => {
+    await a.wait(480);
+    expect(a.requests().length).toBe(0);
+    if (a.shows("id:draft")) expect(a.value("id:draft")).toBe(lines.join("\n"));
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const bounds = (id: string) =>
+    console.log("bounds", id, a.layout("id:" + id));
+  await snap("home");
+  await press("个性换肤");
+  await snap("skins");
+  for (const key of [
+    "skinPicker",
+    "skinChoices",
+    "skin-水墨云烟",
+    "skin-竹影清风",
+    "customSkinPick",
+  ])
+    bounds(key);
+  for (const [i, name] of [
+    "bamboo",
+    "mountains",
+    "dragon",
+    "forest",
+    "city",
+    "blossom",
+    "magic",
+  ].entries()) {
+    if (i === 4) await a.scroll("id:skinChoices", 500);
+    const id = "skin-" + skins[i + 1];
+    await press(id);
+    expect(a.accessibility("id:" + id)?.selected).toBe(true);
+    await snap(name);
+  }
+  await a.press("恢复默认");
+  await snap("reset");
+  await press("切换主题");
+  await snap("switcher");
+  bounds("shelfThemeMenu");
+  await press("palette-new");
+  await a.press("进入写作模式");
+  await a.waitFor("id:bookName");
+  await a.type("id:bookName", "雾港来信");
+  await a.press("落笔");
+  await a.waitFor("id:draft");
+  for (const [i, line] of lines.entries()) {
+    if (i) await a.keyboard.press("enter");
+    await a.type("id:draft", line);
+  }
+  await a.waitFor("已保存");
+  await a.press("书架");
+  await a.waitFor("继续写作");
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  await a.waitFor("id:writingPositionHint");
+  bounds("writingPositionHint");
+  for (const [i, palette] of palettes.entries()) {
+    if (i) await press("palette-" + palette);
+    await snap("desk-" + palette);
+    bounds("manuscriptSheet");
+    await press("toolbar-背景");
+    await a.waitFor("id:writingThemeMenu");
+    await snap("choice-" + palette);
+    bounds("writingThemeMenu");
+    expect(a.accessibility("id:palette-" + palette)?.selected).toBe(true);
+    await a.keyboard.press("escape");
+    await a.press("书架");
+    await a.waitFor("继续写作");
+    await snap("shelf-" + palette);
+    await a.press("继续写作");
+    await a.waitFor("id:draft");
+    await press("toolbar-背景");
+  }
+  await press("palette-new");
+  await a.press("书架");
+  await press("个性换肤");
+  await press("customSkinPick");
+  await a.waitFor("id:customWallpaper", { timeout: 12000 });
+  await a.waitFor("已保存");
+  await a.wait(2100);
+  expect(a.shows("id:customSkinNotice")).toBe(false);
+  await snap("custom");
+  await a.keyboard.press("escape");
+  await a.press("继续写作");
+  await a.waitFor("id:customWallpaper");
+  await snap("custom-reopen");
+  console.log("readback", a.storage()["probe.skin"]);
+  await a.press("书架");
+  await press("个性换肤");
+  await press("customSkinPick");
+  await a.waitFor("自定义背景已应用", { timeout: 25000 });
+  expect(a.storage()["probe.skin"]).toBe("10485760");
+  console.log("readback", a.storage()["probe.skin"]);
+  await a.press("恢复默认");
+  await a.waitFor("id:stockWallpaper");
+  await a.wait(600);
+  expect(a.storage()["probe.skin"]).toBe("0");
+  expect(a.requests().length).toBe(0);
+  console.log("cleared", a.storage()["probe.skin"]);
+}, 150000);

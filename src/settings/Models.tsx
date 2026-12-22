@@ -8,6 +8,8 @@ export function Models(p: { app: ApplicationState }) {
     ["写作对话", m.scenes.chat],
     ["拆书", m.scenes.analysis],
     ["新建工作流", m.scenes.plan],
+    ["作品简介", m.scenes.intro],
+    ["逐章正文", m.scenes.writer],
   ] as const;
   return (
     <View class="gap-1">
@@ -22,9 +24,17 @@ export function Models(p: { app: ApplicationState }) {
         label={expanded() ? "收起场景模型" : "场景模型"}
         run={() => expanded.set(!expanded())}
       />
-      <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">仅限普通正文。开启后在章末停笔会自动向本机模型发送末尾最多 260 个字符。Tab 采纳，Esc 放弃。切章或离开作品即关闭。</Text>
-      <Action label={p.app.copilot.enabled()?"关闭本章行内续写":"仅本章开启行内续写"} run={p.app.copilot.toggle}/>
-      <Text class="dark:text-white">{p.app.copilot.message()}</Text>
+      <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">
+        开启后在最后一段正文末尾停笔会自动向本机模型发送光标前最多 260
+        个字符。Tab 采纳，Esc 放弃。切章或离开作品即关闭。
+      </Text>
+      <Action
+        label={
+          p.app.copilot.enabled() ? "关闭本章行内续写" : "仅本章开启行内续写"
+        }
+        run={p.app.copilot.toggle}
+      />
+      <Text class="dark:text-white">{p.app.copilot.modelMessage()}</Text>
       {expanded() ? (
         <View class="gap-2">
           <Text class="dark:text-white">
@@ -51,9 +61,15 @@ export function Models(p: { app: ApplicationState }) {
       ) : null}
       <View class="flex-row flex-wrap gap-2">
         {m.rows().map((name) => (
-          <Action label={name} run={() => p.app.assistant.model.set(name)} />
+          <Action
+            label={name}
+            disabled={!m.profiles.enabled(name)}
+            run={() => p.app.assistant.model.set(name)}
+          />
         ))}
       </View>
     </View>
   );
 }
+
+export { ModelManager as ModelPage } from "./ModelManager";

@@ -1,0 +1,72 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+test("正文预设粗体，插入文字后切换常规样式，核对撤销重做和跨章保存", async () => {
+  const lib = initial(),
+    b = lib.books[0],
+    first = b.chapters[0];
+  b.name = "落潮以后";
+  b.miaobi = [];
+  const prefix = "潮水退得比往常更早。沈川站在旧码头上，望着",
+    suffix = "归来的渡船。远处传来一声汽笛。";
+  first.title = "第1章 回潮";
+  first.body = prefix + suffix;
+  first.bookmark = prefix.length;
+  b.chapters.push({
+    ...chapter(2),
+    title: "第2章 灯塔",
+    body: "灯塔的玻璃窗上凝着水汽。",
+  });
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  async function shot(name: string, body: string) {
+    await a.wait(480);
+    expect(a.value("id:draft")).toBe(body);
+    expect(a.requests().length).toBe(0);
+    console.log("scene", name, a.shows("id:formattedDraft"), body);
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.press("回到本章标记");
+  await shot("before", first.body);
+  await a.keyboard.press("mod+b");
+  await a.waitFor("id:formattedDraft");
+  await shot("armed", first.body);
+  await a.type("id:draft", "离港三年");
+  const bold = prefix + "离港三年" + suffix;
+  await shot("bold", bold);
+  await a.wait(700);
+  await a.keyboard.press("mod+b");
+  await a.type("id:draft", "才");
+  const body = prefix + "离港三年才" + suffix;
+  await shot("plain", body);
+  await a.press("id:draft-undo");
+  await shot("undo", bold);
+  await a.press("id:draft-redo");
+  await shot("redo", body);
+  await a.press("id:chapter-1");
+  await shot("chapter", b.chapters[1].body);
+  await a.press("id:chapter-0");
+  await shot("return", body);
+  await a.waitFor("已保存");
+  for (const slot of ["primary", "copy"]) {
+    const c = JSON.parse(a.storage()["probe.chat." + slot]).books[0]
+      .chapters[0];
+    expect(c.body).toBe(body);
+    const runs = c.rich.content[0].content;
+    console.log("saved", slot, runs);
+    expect(runs.length).toBe(3);
+    expect(runs[0].text).toBe(prefix);
+    expect(runs[1].text).toBe("离港三年");
+    expect(runs[1].marks).toEqual([{ type: "bold" }]);
+    expect(runs[2].text).toBe("才" + suffix);
+    expect(c.formatted.doc).toEqual(c.rich);
+  }
+}, 45000);

@@ -1,16 +1,40 @@
-import {createProvenance} from "./provenance";
-import {createLedger} from "../core/net";
-import {identify} from "../core/identity";
+import { createProvenance } from "./provenance";
+import { createLedger } from "../core/net";
+import { identify } from "../core/identity";
 import { signal } from "nsh";
-import { initial, chapter, book } from "../core/library";
+import { initial, chapter, book, emptyShelf } from "../core/library";
 import { createRepository, type Conflict } from "../persistence/repository";
 import type { Disk } from "../persistence/ports";
+import type { PromptEdits } from "../core/prompts/catalog";
+import type { PromptFileDef } from "../core/prompts/types";
+
+type PromptWorkspace = {
+  prepare(edits: PromptEdits): Promise<boolean>;
+  loaded(): Promise<void>;
+  write(file: PromptFileDef): Promise<void>;
+};
+type Owner = ReturnType<typeof book>;
+type Draft = ReturnType<typeof chapter>;
+type WritingAccess = {
+  contentLocked(chapter?: Draft, owner?: Owner): boolean;
+  actionLocked(chapter?: Draft, owner?: Owner): boolean;
+  structureLocked(owner?: Owner): boolean;
+};
 export function createSession(disk: Disk) {
-  const ledger=createLedger();
+  // One policy per window. Keep the writer's own commits and conflict
+  // detection independent from the author's commands.
+  let prompts: PromptWorkspace | undefined;
+  let policy: WritingAccess | undefined;
+  const access: WritingAccess = {
+    contentLocked: (c, b) => policy?.contentLocked(c, b) ?? false,
+    actionLocked: (c, b) => policy?.actionLocked(c, b) ?? false,
+    structureLocked: (b) => policy?.structureLocked(b) ?? false,
+  };
+  const ledger = createLedger();
   const data = signal(initial()),
     status = signal("正在读取"),
     ready = signal(false);
-  const provenance=createProvenance(disk,data);
+  const provenance = createProvenance(disk, data);
   const b = () => data().books[data().index];
   const emptyDrafts = new WeakMap<
     ReturnType<typeof book>,
@@ -52,16 +76,28 @@ export function createSession(disk: Disk) {
     }
   }
   const loading = signal(true);
+  const untouched = () => emptyShelf(data());
   const previousPath = signal("");
   async function load() {
     try {
       const loaded = await repo.load();
       await provenance.audit(loaded.data);
+      if (loaded.fresh)
+        loaded.data.starterId = loaded.data.books[0].localBookId;
+      // A library under recovery must never publish or consume external edits.
+      const merge =
+        !loaded.conflict &&
+        !/失败|禁止/.test(loaded.status) &&
+        (await prompts?.prepare(loaded.data.promptEdits));
       data.set(loaded.data);
       previousPath.set(loaded.previousPath);
       conflict.set(loaded.conflict ?? null);
       ready.set(!loaded.conflict);
       status.set(loaded.status);
+      if (merge) {
+        repo.save(JSON.stringify(loaded.data));
+        void prompts?.loaded();
+      }
     } catch {
       status.set("读取失败，已禁止写入");
     } finally {
@@ -72,9 +108,13 @@ export function createSession(disk: Disk) {
     if (!ready()) return;
     const owner = b();
     const draft = owner.chapters.length ? null : c();
-    const priorCount=data().books.length;
+    const defaultVolume = owner.volumeNames?.[0] ?? "第一卷";
+    const priorCount = data().books.length;
     change();
-    if(owner!==b())ledger.reset();
+    if (owner !== b()) ledger.reset();
+    if (!draft || owner.chapters.length) emptyDrafts.delete(owner);
+    else if (draft.volume === defaultVolume)
+      draft.volume = owner.volumeNames?.[0] ?? "第一卷";
     if (
       draft &&
       !owner.chapters.length &&
@@ -85,13 +125,29 @@ export function createSession(disk: Disk) {
       owner.chapters.push(draft);
       emptyDrafts.delete(owner);
     }
-    if(data().books.length!==priorCount)identify(data());
+    if (data().books.length !== priorCount) identify(data());
+    if (!untouched()) delete data().starterId;
     data.set({ ...data() });
 
-    repo.save(JSON.stringify(data()));
+    const selection = owner !== b() && b().studySource
+      ? { current: data, publish: (next: ReturnType<typeof data>) => data.set(next) }
+      : undefined;
+    repo.save(JSON.stringify(data()), selection);
   }
   return {
-    ledger,provenance,
+    access,
+    bindPromptFiles(workspace: PromptWorkspace) {
+      prompts = workspace;
+    },
+    writePrompt(file: PromptFileDef) {
+      void prompts?.write(file);
+    },
+    bindWritingAccess(value: WritingAccess) {
+      policy = value;
+    },
+    ledger,
+    provenance,
+    untouched,
     loading,
     conflict,
     resolve,

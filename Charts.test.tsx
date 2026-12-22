@@ -79,6 +79,7 @@ test("菜单隐藏重开后可恢复，快捷润色只预览选区", async () =>
   await app.type("id:draft", "云散雨停");
   await app.press("工具");
   await app.press("隐藏替换入口");
+  await app.press("关闭快捷润色");
   await app.press("开启快捷润色");
   await app.waitFor("已保存");
   const next = await open("./App.tsx", { ...opts, storage: app.storage() });
@@ -90,7 +91,11 @@ test("菜单隐藏重开后可恢复，快捷润色只预览选区", async () =>
   await next.press("工具");
   await next.press("替换");
   await next.type("id:find", "雨停");
-  await next.press("找下一处");
+  await next.press("下一个匹配");
+  expect(next.shows("清除选择")).toBe(false);
+  await next.keyboard.press("right");
+  await next.keyboard.press("shift+left");
+  await next.keyboard.press("shift+left");
   await next.press("润色选区 · 先预览");
   expect(next.value("id:modelDraft")).toBe("雨停");
   expect(next.requests().length).toBe(0);

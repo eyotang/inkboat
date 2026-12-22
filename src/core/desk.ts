@@ -1,3 +1,4 @@
+import { customWords } from "./lexicon.ts";
 import { initial } from "./library.ts";
 
 export function textLibrary(name: string, content: string) {
@@ -9,12 +10,12 @@ export function textLibrary(name: string, content: string) {
   data.books[0].chapters[0].body = body;
   return data;
 }
-export function scan(body: string, list: string) {
-  const terms = [...new Set(list.split(/[\s,，、]+/u).filter(Boolean))];
+export function scan(body: string, list: string | string[]) {
+  const terms = typeof list === "string" ? customWords(list) : list;
   if (!terms.length) return "请先填写自定义词库";
-  if (terms.length > 500) return "单次最多检查 500 个词";
   const results: string[] = [];
   for (const term of terms) {
+    if (!term) continue;
     let pos = body.indexOf(term);
     if (pos < 0) continue;
     let count = 0;

@@ -1,0 +1,78 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyHash } from "./src/exchange/breakdown";
+import { queueIndex, queueKey, advanceIndex } from "./src/core/indexQueue";
+function story() {
+  const d = initial();
+  delete d.starterId;
+  d.books[0].name = "白露渡";
+  d.books[0].chapters = ["渡船靠岸", "船票丢了", "旧友重逢"].map((body, i) => ({
+    ...chapter(i + 1),
+    body,
+    title: "渡口" + (i + 1),
+  }));
+  const first = d.books[0].chapters[0];
+  const key = studyHash(
+    JSON.stringify({ 章题: first.title, 正文: first.body }),
+  );
+  const b = d.books[0];
+  b.studySource = true;
+  const q = queueIndex(b, "index-fixture", [1, 2, 3], studyHash);
+  first.agentPace = {
+    key,
+    oneLine: "渡船靠岸，旧案重提。",
+    payoffPeak: 3,
+    payoffCount: 1,
+    payoffTypes: ["收获"],
+    info: 0,
+  };
+  advanceIndex(q, b, studyHash);
+  q.attempts = 1;
+  first.pace = 1;
+  return {
+    "probe.retry": "true",
+    [queueKey(1)]: JSON.stringify(q),
+    "library.v1.backup": JSON.stringify(d),
+    "library.v1": JSON.stringify(d),
+    "model.local.scene.agent_indexer": "index-fixture",
+    "model.local.scene.analysis": "different-model",
+  };
+}
+test("拆书章节索引等待原生锁后续建，格式错误后重新排队", async () => {
+  const a = await open("./App.tsx", {
+    width: 1400,
+    height: 930,
+    platform: "macos",
+    network: {},
+    storage: story(),
+  });
+  async function press(t: string) {
+    await a.waitFor(t);
+    await a.wait(320);
+    await a.press(t);
+  }
+  await a.waitFor("已保存");
+  await a.wait(450);
+  await a.press("id:rail-竞品拆书");
+  await a.wait(900);
+  expect(!!a.storage()["probe.calls"]).toBe(false);
+  await a.waitFor("正在续建章节索引 2 / 3");
+  await a.wait(250);
+  await a.screenshot("./resuming.png");
+  await a.waitFor("第 2 章索引正在进行第 2 / 3 轮");
+  const q = JSON.parse(a.storage()[queueKey(1)]!);
+  expect(q.history).toBe("sfs");
+  expect(q.attempts).toBe(1);
+  await a.wait(230);
+  await a.screenshot("./retry.png");
+  await press("节奏与对比");
+  await a.waitFor("继续索引");
+  await a.wait(350);
+  await a.screenshot("./paused.png");
+  await press("继续索引");
+  await a.waitFor("章节卡已齐");
+  await a.wait(420);
+  await a.screenshot("./result.png");
+  expect(a.storage()["probe.calls"]).toBe("5");
+  expect(!!a.storage()[queueKey(1)]).toBe(false);
+});

@@ -1,0 +1,83 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("桌面全部分类、确认、指定日、单榜与反馈", async () => {
+  const data = initial();
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function save(name: string) {
+    await a.wait(420);
+    console.log(
+      name,
+      JSON.stringify([
+        a.layout("id:rankSearch"),
+        a.layout("id:feedbackForm"),
+        a
+          .texts()
+          .filter(
+            (t) =>
+              t.includes("本作品") ||
+              t.includes("已汇总") ||
+              t.includes("番茄阅读榜"),
+          ),
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("共 5 本作品");
+  await save("latest");
+  await a.scroll("id:paletteDetailScroll", 750);
+  await save("table");
+  expect(a.shows("99万")).toBe(false);
+  expect(a.shows("12.1万")).toBe(true);
+  await a.scroll("id:paletteDetailScroll", -1000);
+  await a.wait(350);
+  await a.press("抓取全部分类");
+  await a.waitFor("确认抓取全部");
+  await save("confirm");
+  await a.press("取消");
+  await a.wait(400);
+  await a.press("2026-01-05");
+  await a.waitFor("共 3 本作品");
+  await save("date");
+  await a.press("对比 2026-01-04");
+  await a.scroll("id:paletteDetailScroll", 600);
+  await save("compare");
+  await a.scroll("id:paletteDetailScroll", -1000);
+  await a.wait(350);
+  await a.press("玄幻脑洞");
+  await a.waitFor("共 3 本作品");
+  await a.waitFor("番茄阅读榜 · 男频 · 玄幻脑洞");
+  await save("source");
+  await a.press("全部");
+  await a.waitFor("共 5 本作品");
+  await a.type("id:rankSearch", "末班列车");
+  await a.press("搜索榜单");
+  await a.waitFor("共 1 本作品");
+  await save("filtered");
+  await a.press("数据分析");
+  await a.waitFor("id:rankCategories");
+  await a.press("AI 解读");
+  await a.waitFor("还没有可用模型：请先到「模型管理」添加并启用一个文本模型");
+  await save("brief");
+  await a.press("收起分析");
+  await a.scroll("id:paletteDetailScroll", -1000);
+  await a.wait(350);
+  await a.press("id:rankFeedback");
+  await a.waitFor("当前上下文");
+  await save("feedback");
+  expect(a.shows("分类编码")).toBe(false);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("共 1 本作品");
+  await a.setViewport(1100, 720);
+  await save("narrow");
+});

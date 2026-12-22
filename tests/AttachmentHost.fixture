@@ -1,0 +1,36 @@
+import { start } from "./src/entry/start";
+import { desktop } from "./src/platform/desktop";
+const body = [
+  "第一章 入港",
+  "第二章 旧船",
+  "第三章 灯塔",
+  "第四章 归潮",
+  "第五章 银鱼",
+  "第六章 暮色",
+]
+  .map(
+    (s, i) =>
+      s +
+      "\n" +
+      (i % 2 === 0
+        ? i / 2 +
+          1 +
+          ". " +
+          ["入港与旧船", "灯塔与归潮", "银鱼与暮色"][i / 2] +
+          "\n"
+        : "") +
+      "海边的渔民正在修船。".repeat(55 + i * 13),
+  )
+  .join("\n");
+desktop.pick = async () => ({
+  name: "雾港的灯塔.txt",
+  file: {
+    async text() {
+      return body;
+    },
+    async arrayBuffer() {
+      return new TextEncoder().encode(body).buffer;
+    },
+  },
+});
+start();

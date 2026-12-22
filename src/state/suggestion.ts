@@ -1,5 +1,6 @@
 import { signal, cleanup } from "nsh";
 import { snapshot, write } from "../core/library";
+import { completionPrompt } from "../core/prompts/writing";
 import type { Run } from "../core/writing";
 import type { Session } from "./session";
 import type { Navigation } from "./navigation";
@@ -7,7 +8,7 @@ import type { Services } from "./ports";
 import type { createAssistant } from "./assistant";
 
 export function createSuggestion(
-  { ready, b, c, edit }: Session,
+  { ready, b, c, data, edit, access }: Session,
   nav: Navigation,
   assistant: ReturnType<typeof createAssistant>,
   stream: Services["streamLocal"],
@@ -29,6 +30,7 @@ export function createSuggestion(
     return (
       !!t &&
       t.chapter === c() &&
+      !access.actionLocked() &&
       t.body === c().body &&
       b().runs.includes(t.run) &&
       !t.run.applied
@@ -44,7 +46,7 @@ export function createSuggestion(
   }
   cleanup(discard);
   async function generate() {
-    if (running() || !ready()) return;
+    if (running() || !ready() || access.actionLocked()) return;
     const chapter = c(),
       owner = b(),
       body = chapter.body,
@@ -61,14 +63,19 @@ export function createSuggestion(
     message.set("正在续写");
     const timer = setTimeout(() => controller.abort(), 90000);
     try {
+      const custom = assistant.templateDraft()
+        ? undefined
+        : completionPrompt(data().promptEdits, input, true);
       const run = await stream(
         model,
-        input,
+        custom?.input ?? input,
         (v) => {
           if (request === controller) text.set(v);
         },
         controller.signal,
+        custom?.options,
       );
+      if (custom) run.task = "续写";
       if (
         request !== controller ||
         controller.signal.aborted ||

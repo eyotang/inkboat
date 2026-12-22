@@ -129,6 +129,8 @@ export function saveEvents(
         timeLabel: eventDate(card.title),
       };
     row.title = card.title;
+    for (const key of ["timeOrder","lineType","conflictLevel"] as const)
+      if(card.material?.[key]!==undefined)row[key]=card.material[key];
     for (const k of Object.keys(eventFields))
       if (card.event && Object.hasOwn(card.event, k))
         row[k] = card.event[k as keyof typeof eventFields];

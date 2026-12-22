@@ -1,0 +1,107 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("在重复句中重选第二处，改稿仅替换目标句", async () => {
+  const data = initial(),
+    book = data.books[0],
+    c = book.chapters[0];
+  data.preferences.theme = "light";
+  book.name = "落潮以后";
+  c.title = "第1章 夜航";
+  const quote = "船头的灯一闪。";
+  const lines = [
+    ["第一次听见钟声时，", "沈川看见岸上还有人朝他招手。"],
+    ["过了防波堤，海上起了雾。", "他低头看了看表，已经是午夜。"],
+    ["快到外海时，最后一声钟响了。", "这一次，远处也有一盏灯亮了起来。"],
+  ];
+  const doc = {
+    type: "doc",
+    content: lines.map(([before, after], i) => ({
+      type: "paragraph",
+      content: [
+        { type: "text", text: before },
+        {
+          type: "text",
+          text: quote,
+          marks: [{ type: ["bold", "underline", "italic"][i] }],
+        },
+        { type: "text", text: after },
+      ],
+    })),
+  };
+  c.body = lines.map((pair) => pair.join(quote)).join("\n");
+  c.rich = doc;
+  c.formatted = { body: c.body, doc };
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 982,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  const read = () => JSON.parse(a.storage()["probe.saved"]);
+  async function save(name: string) {
+    await a.wait(470);
+    await a.screenshot("./" + name + ".png");
+    console.log(
+      name,
+      JSON.stringify(
+        a.layout("id:passageChoice") ??
+          a.layout("id:passagePreview") ??
+          read().run?.revision.range,
+      ),
+    );
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 982);
+  await a.press("Agent 写作");
+  await a.type("id:agentModel", "本地写作模型");
+  await a.type(
+    "id:studioQuestion",
+    "把起雾时船头的灯写得暗一点，其他两处照旧。",
+  );
+  await a.press("预览本书工具对话");
+  await a.press("确认请求工具对话");
+  await a.waitFor("本书工具 · 读取章节");
+  await a.press("确认回传本次结果");
+  await a.waitFor("id:passageChoice");
+  await save("choose");
+  await a.press("id:passage-1");
+  await save("chosen");
+  await a.press("确认位置");
+  await a.waitFor("重新选择位置");
+  await a.press("重新选择位置");
+  await a.setViewport(780, 864);
+  await a.wait(350);
+  await a.press("id:passage-2");
+  await save("narrow");
+  await a.press("确认位置");
+  await a.setViewport(1512, 982);
+  await a.waitFor("确认生成选段改稿");
+  await a.waitFor("第1章 夜航 · 第 2 处");
+  await save("brief");
+  await a.press("查看完整改稿简报");
+  await a.waitFor("收起改稿简报");
+  await a.press("收起改稿简报");
+  await a.press("确认生成选段改稿");
+  await a.waitFor("已保存改稿候选，原文未改动");
+  await a.press("对照原文");
+  await save("compare");
+  expect(read().chapter.formatted).toEqual(c.formatted);
+  await a.press("确认采用候选正文");
+  await a.waitFor("已采纳候选");
+  await a.wait(490);
+  const saved = read().chapter;
+  expect(saved.formats[0]).toEqual(c.formatted);
+  expect(saved.formatted.doc.content[0]).toEqual(doc.content[0]);
+  expect(saved.formatted.doc.content[2]).toEqual(doc.content[2]);
+  expect(saved.body).toBe(
+    c.body.replace("起了雾。" + quote, "起了雾。船头只剩一点微光。"),
+  );
+  await a.press("返回工作台");
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  await save("manuscript");
+  expect(a.value("id:draft")).toBe(saved.body);
+  expect(a.requests().length).toBe(0);
+});

@@ -1,0 +1,60 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+function App() {
+  const app = createApplication(
+    {
+      ...desktop,
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        const key = path.endsWith("/inkboat-library.json")
+          ? "primary"
+          : path.endsWith("/inkboat-recovery.json")
+            ? "copy"
+            : "";
+        if (!key) return;
+        const stored = await desktop.readText(path);
+        if (!stored || stored !== raw)
+          throw Error("Saved book readback mismatch");
+        await desktop.storage.setItem(
+          "probe." + key,
+          JSON.stringify(
+            JSON.parse(stored).books[0].chapters.map(
+              ({ body, history }: { body: string; history: string[] }) => ({
+                body,
+                history,
+              }),
+            ),
+          ),
+        );
+      },
+      speak() {
+        throw Error("No audio expected in the find and replace sequence");
+      },
+      playSpeech() {
+        throw Error("No network speech expected");
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected model service call");
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

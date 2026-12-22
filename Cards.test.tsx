@@ -41,7 +41,7 @@ test("独立卡片、废稿、检索、填入模型前预览和重开", async ()
   expect(next.value("id:cardContent")).toBe("擅长航海");
   expect(next.value("id:draft")).toBe("正文未改");
 });
-test("编辑快捷键只填草稿或打开词库", async () => {
+test("模型草稿快捷键只填草稿，另可打开词库", async () => {
   const app = await open("./App.tsx", {
     platform: "macos",
     width: 1150,
@@ -50,12 +50,13 @@ test("编辑快捷键只填草稿或打开词库", async () => {
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("id:draft", "合成对话");
-  await app.keyboard.press("mod+l");
+  await app.keyboard.press("mod+shift+/");
   await app.waitFor("收起模型草稿");
   expect(app.value("id:modelDraft")).toBe("合成对话");
   await app.press("收起模型草稿");
+  await app.type("id:draft", "");
   await app.keyboard.press("mod+shift+l");
-  await app.waitFor("本书 · 词库 · 0 条");
+  await app.waitFor("id:wordPickerSearch");
 });
 test("补全预览不自动外发、分片到达、Tab 单次采纳及重启", async () => {
   const app = await open("./App.tsx", {
@@ -77,7 +78,7 @@ test("补全预览不自动外发、分片到达、Tab 单次采纳及重启", a
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("id:draft", "合成");
-  await app.keyboard.press("mod+/");
+  await app.keyboard.press("mod+shift+/");
   await app.waitFor("收起模型草稿");
   expect(app.requests().length).toBe(0);
   await app.type("id:localModel", "fixture");
@@ -109,8 +110,8 @@ test("划选末字后快捷键只填选区，切换作品模型输入隔离", as
   await app.type("id:draft", "晨风");
   await app.press("替换");
   await app.type("id:find", "风");
-  await app.press("找下一处");
-  await app.keyboard.press("mod+l");
+  await app.press("下一个匹配");
+  await app.keyboard.press("mod+shift+/");
   await app.waitFor("收起模型草稿");
   expect(app.value("id:modelDraft")).toBe("风");
   await app.press("书架");
@@ -135,9 +136,8 @@ test("润色只替换第二处，保留版本，可还原原文", async () => {
   await app.type("id:draft", "晚风，晚风");
   await app.press("替换");
   await app.type("id:find", "晚风");
-  await app.press("找下一处");
-  await app.press("找下一处");
-  await app.keyboard.press("mod+l");
+  await app.press("下一个匹配");
+  await app.keyboard.press("mod+shift+/");
   expect(app.value("id:modelDraft")).toBe("晚风");
   await app.type("id:localModel", "fixture");
   await app.press("润色");
@@ -165,7 +165,7 @@ test("流式中断或取消后原文不变、无半条历史", async () => {
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("id:draft", "原稿");
-  await app.keyboard.press("alt+/");
+  await app.keyboard.press("mod+shift+/");
   await app.type("id:localModel", "fixture");
   await app.press("生成流式续写");
   await app.waitFor("残片");

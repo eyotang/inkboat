@@ -6,7 +6,7 @@ test("首页分栏，切换作品和统计后直接回到正文，参考与排�
   await app.waitFor("尚未写入");
   await app.waitFor("我的书架");
   expect(app.layout("我的作品")!.x < app.layout("我的书架")!.x).toBe(true);
-  expect(app.layout("本书速记")!.x > app.layout("我的书架")!.x).toBe(true);
+  expect(app.layout("id:homeNote")!.x > app.layout("我的书架")!.x).toBe(true);
   await app.press("我的作品");
   await app.press("码字统计");
   await app.waitFor("今日概览 · 共 0 字");
@@ -23,7 +23,10 @@ test("首页分栏，切换作品和统计后直接回到正文，参考与排�
   await app.setViewport(500, 475);
   await app.press("收起参考");
   expect(app.value("id:draft")).toBe("风过长堤");
-  await app.press("专注");
+  await app.press("全屏");
+  await app.press("退出全屏");
+  await app.press("工具");
+  await app.press("专注写作");
   await app.press("退出专注");
   expect(app.requests().length).toBe(0);
 });
@@ -69,7 +72,7 @@ test("窄窗工具按用途定位，找回笔稿只需一次返回", async () =>
   await app.press("工具");
   await app.press("导入导出");
   await app.wait(80);
-  expect(app.layout("选择易作 ZIP")?.clipped).toBe(false);
+  expect(app.layout("选择砚舟 ZIP")?.clipped).toBe(false);
   await app.press("卷章");
   await app.wait(80);
   expect(app.layout("新建空卷")?.clipped).toBe(false);
@@ -105,8 +108,7 @@ test("正文选区进入排版后只加粗第二段的同名词，保留第一�
   await app.type("id:draft", "晚风\n岸边的晚风停了");
   await app.press("替换");
   await app.type("id:find", "晚风");
-  await app.press("找下一处");
-  await app.press("找下一处");
+  await app.press("下一个匹配");
   await app.press("排版");
   await app.press("粗体");
   await app.press("完成排版");
@@ -133,15 +135,16 @@ test("长书架小窗首屏留出常用工具，历史确认和排版收尾始�
   await app.waitFor("已保存");
   for (const width of [500, 756, 900, 1100, 1216]) {
     await app.setViewport(width, 475);
-    expect(app.layout("灵感速记")?.clipped).toBe(false);
+    expect(app.layout("id:quick-灵感速记")?.clipped).toBe(false);
     await app.press("继续写作");
-    for (const label of ["历史", "工具", "排版", "专注", "素材"]) {
+    for (const label of ["历史", "工具", "排版", "全屏", "素材"]) {
       expect(app.layout(label)?.clipped).toBe(false);
     }
     await app.press("历史");
     await app.press("恢复上版");
     expect(app.layout("确认恢复")?.clipped).toBe(false);
     await app.press("取消恢复");
+    await app.press("收起历史");
     await app.press("排版");
     expect(app.layout("完成排版")?.clipped).toBe(false);
     await app.press("完成排版");

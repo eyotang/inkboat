@@ -1,5 +1,5 @@
 import { signal } from "nsh";
-import { directory, validFolder } from "../core/folders";
+import { directory, validFolder, externalFolder } from "../core/folders";
 import type { Desktop } from "../persistence/ports";
 import type { Session } from "./session";
 export function createFolders(disk: Desktop, { data, edit, ready }: Session) {
@@ -22,7 +22,7 @@ export function createFolders(disk: Desktop, { data, edit, ready }: Session) {
       status.set(
         items.length
           ? "按修改时间排列，请先读取再确认追加"
-          : "目录中暂无轮换备份",
+          : "目录中暂无轮换或增量备份",
       );
     } catch {
       rows.set([]);
@@ -59,6 +59,34 @@ export function createFolders(disk: Desktop, { data, edit, ready }: Session) {
   }
   return {
     name,
+    external: externalFolder,
+    canPick: !!disk.backupFolder,
+    async pick(value: string) {
+      if (!disk.backupFolder || !disk.dataDir) throw Error("无文件目录");
+      const id = await disk.backupFolder.choose(
+        externalFolder(value) ? value.slice(1) : "",
+      );
+      if (!id) return;
+      if (!externalFolder("@" + id)) throw Error("目录标识无效");
+      return "@" + id;
+    },
+    prepare: async (value: string) => {
+      if (externalFolder(value)) {
+        if (!disk.backupFolder || !disk.dataDir)
+          throw Error("请重新选择备份目录");
+        return disk.backupFolder.prepare(value.slice(1));
+      }
+      if (!disk.dataDir || (value && !validFolder(value)))
+        throw Error("备份目录无效");
+      await disk.ensureDirectory(directory(disk.dataDir, value));
+    },
+    location: (value: string) =>
+      externalFolder(value)
+        ? disk.backupFolder?.label(value.slice(1)) ||
+          "此设备无法访问原目录，请重新选择"
+        : disk.dataDir
+          ? directory(disk.dataDir, value)
+          : "",
     rows,
     list,
     select,

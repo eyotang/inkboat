@@ -1,0 +1,80 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS OTF 预览、还原、导出与回滚", async () => {
+  const d = initial();
+  d.books[0].name = "旧港";
+  d.preferences.archiveDir="归档";
+  d.preferences.theme = "light";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "editor.local.font": "@kai",
+    },
+  });
+  await a.waitFor("已保存", { timeout: 30000 });
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const enter = async () => {
+    await a.press("设置");
+    await a.press("id:settings-sync");
+    await a.scroll("id:settings-scroll", 1350);
+    await a.wait(300);
+  };
+  await enter();
+  await a.press("一键恢复");
+  await capture("choose");
+  await a.press("id:sync-choose-archive");
+  await a.waitUntil(()=>a.texts().some(t=>t.includes("版本历史")),{timeout:30000});
+  await a.waitFor("字体 · 春日手记（正文）", { timeout: 30000 });
+  await a.waitFor("id:sync-safety");
+  await capture("preview");
+  expect(a.storage()["probe.family"]).toBe(undefined);
+  await a.press("完整覆盖");
+  await a.press("开始恢复");
+  await capture("confirm");
+  await a.press("确认完整覆盖");
+  await a.waitFor("id:sync-result",{timeout:30000});
+  await capture("result");
+  await a.press("id:sync-finish");
+  await a.waitUntil(() => !a.shows("id:settings-sync"), { timeout: 30000 });
+  expect(a.storage()["probe.safety"].includes("/inkboat-archives-归档/砚舟安全备份-")).toBe(true);
+  expect(a.storage()["probe.family"].length > 0).toBe(true);
+  expect(a.storage()["editor.local.font"].length).toBe(64);
+  expect(a.storage()["editor.local.fonts.pending"]).toBe(undefined);
+  await a.press("设置");
+  await a.press("id:settings-appearance");
+  await a.waitFor("春日手记");
+  await capture("applied");
+  await a.press("id:settings-sync");
+  await a.scroll("id:settings-scroll", 1350);
+  await a.press("一键备份");
+  await a.waitUntil(() => a.texts().some((t) => t.includes("1 款本机字体")), {
+    timeout: 30000,
+  });
+  expect(a.storage()["probe.zip"]).toBe("春日手记");
+  await capture("saved");
+  await a.press("恢复覆盖前快照");
+  await a.waitFor("旧港 · 1 章");
+  await a.press("完整覆盖");
+  await a.press("确认完整覆盖");
+  await a.waitUntil(() => !a.shows("id:settings-sync"));
+  expect(a.storage()["editor.local.font"]).toBe("@kai");
+  expect(a.storage()["editor.local.fonts"]).toBe("[]");
+  await a.press("设置");
+  await a.press("id:settings-appearance");
+  await capture("undo");
+  expect(a.requests().length).toBe(0);
+  console.log(
+    "PASS OTF registration, preview, archive readback, previous family, no network",
+  );
+});

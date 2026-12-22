@@ -92,29 +92,44 @@ export function parseChapter(value: unknown, lines: number, links?: unknown) {
   for (const id of references.keys()) check(ids.has(id), "无对应节点");
   const rhythm = list(v.rhythm).map((entry) => {
     const o = object(entry);
-    return {
-      label: text(o.label, true),
+    const item = {
+      label: text(o.label),
       value: text(o.value),
       desc: text(o.desc),
     };
+    check(
+      Object.values(item).some((value) => value.length),
+      "空白分析项",
+    );
+    return item;
   });
   const setting = list(v.setting).map((entry) => {
     const o = object(entry);
-    return {
-      name: text(o.name, true),
+    const item = {
+      name: text(o.name),
       type: text(o.type),
       desc: text(o.desc),
       tags: strings(o.tags),
     };
+    check(
+      Object.values(item).some((value) => value.length),
+      "空白分析项",
+    );
+    return item;
   });
   const relations = list(v.relations).map((entry) => {
     const o = object(entry);
-    return {
-      from: text(o.from, true),
-      to: text(o.to, true),
-      relation: text(o.relation, true),
+    const item = {
+      from: text(o.from),
+      to: text(o.to),
+      relation: text(o.relation),
       desc: text(o.desc),
     };
+    check(
+      Object.values(item).some((value) => value.length),
+      "空白分析项",
+    );
+    return item;
   });
   const g = v.golden == null ? null : object(v.golden);
   const golden = g
@@ -124,7 +139,7 @@ export function parseChapter(value: unknown, lines: number, links?: unknown) {
         coreDilemma: text(g.coreDilemma),
         anchors: list(g.anchors).map((a) => {
           const e = object(a);
-          return { quote: text(e.quote, true), comment: text(e.comment, true) };
+          return { quote: text(e.quote, true), comment: text(e.comment) };
         }),
       }
     : undefined;
@@ -250,9 +265,15 @@ export function historyText(run: {
     if (run.task === "拆解")
       return chapterText(parseChapter(raw, Number.MAX_SAFE_INTEGER));
     if (run.task === "全书报告") {
-      const numbers = list(raw.pacingCurve).map((p) =>
-        Number(object(p).chapterNo),
-      );
+      // Sparse reports may cite chapters without a corresponding curve point.
+      const numbers = [
+        ...list(raw.pacingCurve).map((p) => object(p).chapterNo),
+        ...list(raw.characterArcs).flatMap((a) => list(object(a).keyChapters)),
+        ...list(raw.foreshadowLedger).flatMap((f) => [
+          object(f).plantChapter,
+          object(f).payoffChapter,
+        ]),
+      ].filter((n): n is number => typeof n === "number");
       return reportText(parseReport(raw, numbers));
     }
   } catch {
@@ -288,13 +309,10 @@ export function chapterText(a: Analysis) {
     ),
     ...group(
       "人物关系",
-      a.relations.map(
-        (r) =>
-          r.from +
-          " → " +
-          r.to +
-          " · " +
-          [r.relation, r.desc].filter(Boolean).join(" · "),
+      a.relations.map((r) =>
+        [[r.from, r.to].filter(Boolean).join(" → "), r.relation, r.desc]
+          .filter(Boolean)
+          .join(" · "),
       ),
     ),
     ...(g

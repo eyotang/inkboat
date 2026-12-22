@@ -1,0 +1,170 @@
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+import { chatBook } from "./tests/chatBook";
+const start = async (raw: string) => {
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  if (!a.shows("id:miaobiPanel")) await a.press("id:rail-妙笔");
+  await a.waitFor("id:miaobiInput");
+  return a;
+};
+const question = "接着问一句";
+async function shot(
+  a: Awaited<ReturnType<typeof start>>,
+  name: string,
+  draft = "",
+) {
+  await a.wait(310);
+  expect(a.requests().length).toBe(0);
+  expect(a.value("id:draft")).toBe(editingBook().books[0].chapters[0].body);
+  expect(a.value("id:miaobiInput")).toBe(draft);
+  console.log("scene", name);
+  for (const id of "miaobiPanel miaobiHeader miaobiHistoryAnchor miaobiEmpty miaobiMessage-0 miaobiMessage-1 miaobiAvatar-0 miaobiAvatar-1 miaobiBubble-0 miaobiBubble-1 miaobiText-0 miaobiText-1 miaobiOps-0 miaobiOps-1 miaobiComposer miaobiHistory miaobiHistoryHeader miaobiNew miaobiHistoryList miaobiHistory-0 miaobiHistory-1 miaobiHistory-2 miaobiName miaobiPrompt miaobiCancel miaobiConfirm".split(
+    " ",
+  )) {
+    const bounds = a.layout("id:" + id);
+    if (bounds) console.log("bounds", id, bounds);
+  }
+  await a.screenshot("./" + name + ".png");
+}
+test("没有对话的作品", async () => {
+  const a = await start(JSON.stringify(editingBook()));
+  await a.press("历史对话");
+  await a.waitFor("id:miaobiHistory");
+  await shot(a, "empty");
+}, 30000);
+let restored = "";
+test("历史悬停、改名、选择、新建、消息与会话删除", async () => {
+  const a = await start(JSON.stringify(chatBook()));
+  const history = async () => {
+    await a.press("历史对话");
+    await a.waitFor("id:miaobiHistory-1");
+  };
+  const second = "id:miaobiHistory-1";
+  const next = (name: string) => shot(a, name, question);
+  await a.waitFor("谁写下了灯塔值班记录？");
+  await a.hover("id:sheetLeft");
+  await shot(a, "messages");
+  await history();
+  await shot(a, "history");
+  await a.hover(second);
+  await shot(a, "hover");
+  await a.press(second + " >> 重命名对话");
+  await a.waitFor("id:miaobiName");
+  await shot(a, "rename");
+  await a.clear("id:miaobiName");
+  await a.type("id:miaobiName", "  ");
+  await a.keyboard.press("enter");
+  await a.waitFor("标题不能为空");
+  await shot(a, "blank");
+  await a.clear("id:miaobiName");
+  await a.type("id:miaobiName", "  铜铃响起时  ");
+  await a.keyboard.press("enter");
+  await a.waitFor("重命名成功");
+  await a.waitFor(second + " >> 铜铃响起时");
+  await shot(a, "renamed");
+  await a.keyboard.press("escape");
+  await a.type("id:miaobiInput", question);
+  await history();
+  await a.press("id:miaobiPick-1");
+  await a.waitFor("渡船何时靠岸？");
+  await a.wait(1800);
+  await next("switch");
+  await history();
+  await a.press("id:miaobiNew");
+  await a.waitFor("新对话");
+  await a.waitFor("共 4 个对话");
+  await next("fresh");
+  await history();
+  await next("unselected");
+  await a.press("id:miaobiPick-0");
+  await a.waitFor("谁写下了灯塔值班记录？");
+  await a.press("id:miaobiDelete-1");
+  await a.waitFor("id:miaobiPrompt");
+  await next("message-confirm");
+  await a.press("id:miaobiCancel");
+  await a.waitFor("id:miaobiMessage-1");
+  await next("cancel");
+  await a.press("id:miaobiDelete-1");
+  await a.press("id:miaobiConfirm");
+  expect(a.shows("id:miaobiMessage-1")).toBe(false);
+  await next("removed");
+  await history();
+  await a.hover("id:miaobiHistory-2");
+  await a.press("id:miaobiHistory-2 >> 删除对话");
+  await a.waitFor("删除该对话后不可恢复，确认删除吗？");
+  await next("session-confirm");
+  await a.press("id:miaobiConfirm");
+  await a.waitFor("共 3 个对话");
+  await next("deleted");
+  await a.wait(1800);
+  await a.press("删除当前对话");
+  await a.waitFor("删除当前会话");
+  await next("current-confirm");
+  await a.press("id:miaobiConfirm");
+  await a.waitFor("新对话");
+  await a.waitFor("共 2 个对话");
+  await next("cleared");
+  await history();
+  await a.wait(1850);
+  await next("remaining");
+  await a.hover(second);
+  await a.press(second + " >> 重命名对话");
+  await a.clear("id:miaobiName");
+  await a.type("id:miaobiName", "遗落的蓝布外套");
+  await a.keyboard.press("tab");
+  await a.waitFor("重命名成功");
+  await next("blur");
+  await a.wait(720);
+  for (const slot of ["primary", "copy"]) {
+    const raw = a.storage()["probe.chat." + slot],
+      book = JSON.parse(raw).books[0];
+    expect(book.chapters[0].body).toBe(editingBook().books[0].chapters[0].body);
+    expect(book.miaobi.map((s) => s.title)).toEqual([
+      "铜铃响起时",
+      "遗落的蓝布外套",
+    ]);
+    expect(book.miaobi.map((s) => s.messages)).toEqual([
+      chatBook().books[0].miaobi![1].messages,
+      chatBook().books[0].miaobi![3].messages,
+    ]);
+    console.log("verified", slot, book.miaobi.map((s) => s.title).join(" "));
+    if (restored) expect(raw).toBe(restored);
+    restored = raw;
+  }
+}, 100000);
+test("重开书库时按最后改名时间加载", async () => {
+  expect(!!restored).toBe(true);
+  const a = await start(restored);
+  await a.waitFor("这个问题还没有答案。");
+  await a.waitFor("遗落的蓝布外套");
+  await shot(a, "reopened");
+  await a.press("历史对话");
+  await a.waitFor("id:miaobiHistory-0 >> 遗落的蓝布外套");
+  await a.waitFor("id:miaobiHistory-1 >> 铜铃响起时");
+  await shot(a, "sorted");
+  await a.setViewport(1330, 808);
+  await a.wait(380);
+  const anchor = a.layout("id:miaobiHistoryAnchor")!,
+    menu = a.layout("id:miaobiHistory")!;
+  expect(Math.abs(anchor.x + anchor.width - menu.x - menu.width) <= 0.5).toBe(
+    true,
+  );
+  expect(menu.width).toBe(280);
+  console.log("resized", anchor.x + anchor.width, menu.x + menu.width);
+  await a.keyboard.press("escape");
+  expect(a.shows("id:miaobiHistory")).toBe(false);
+  await a.press("历史对话");
+  await a.press("展开妙笔");
+  expect(a.shows("id:miaobiHistory")).toBe(false);
+  await a.waitFor("缩小妙笔");
+}, 30000);

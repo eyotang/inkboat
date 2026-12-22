@@ -1,0 +1,186 @@
+import { initial, chapter } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  d.books[0].chapters.push({
+    ...chapter(2),
+    title: "潮生",
+    body: "岸上有人提着灯。船夫指向河对岸。\n雨落在他的斗笠上。",
+  });
+  d.books[0].chapters.push({
+    ...chapter(3),
+    title: "归航",
+    body: "这是写作时的章节。",
+  });
+  d.books[0].index = 2;
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        const pkg = unpack(exportArchive(d));
+        delete pkg.files["local-storage.json"];
+        const base = {
+          scene: "polish",
+          sceneLabel: "润色",
+          recordType: "text",
+          modelName: "墨海助手",
+          modelCode: "-27",
+          input: "渡船在雨里靠岸。",
+          output: "暮雨轻敲船篷，渡船缓缓靠岸。",
+          inputTokens: 32,
+          outputTokens: 18,
+          status: 1,
+          duration: 1670,
+          usageSource: "reported",
+        };
+        const rows = [
+          { ...base, id: -1, modelName: calls ? "同编号异名" : "墨海助手" },
+          {
+            ...base,
+            id: -2,
+            recordType: "image",
+            scene: "cover",
+            sceneLabel: "封面制作",
+            modelName: "云舟画师",
+            input: "雨中渡口，水墨留白",
+            output: "",
+            status: 0,
+            errorMsg: "fixture-private",
+            inputTokens: 14,
+            outputTokens: 0,
+          },
+          {
+            ...base,
+            id: -3,
+            scene: "model_test",
+            sceneLabel: "模型连接测试",
+            input: "连接测试",
+            output: "fixture-private",
+            inputTokens: 0,
+            outputTokens: 0,
+            usageSource: "unavailable",
+            status: 3,
+          },
+          {
+            ...base,
+            id: -4,
+            scene: "outline",
+            sceneLabel: "大纲",
+            input: "Authorization: Bearer fixture-private",
+            output: "第一章，旧港归人。",
+            usageSource: "estimated",
+          },
+          ...(calls
+            ? [
+                {
+                  ...base,
+                  id: -5,
+                  scene: "continue",
+                  sceneLabel: "续写",
+                  output: "渔火点亮了水面。",
+                },
+              ]
+            : []),
+        ];
+        pkg.files["idb/ai-records.json"] = new TextEncoder().encode(
+          JSON.stringify({
+            db: "ew-local-ai-records",
+            store: "records",
+            keyPath: "id",
+            records: rows.map((r) => ({
+              key: r.id,
+              value: {
+                ...r,
+                createTime: new Date(
+                  Date.UTC(2026, 9, 15, 8, 30 + r.id),
+                ).toISOString(),
+              },
+            })),
+          }),
+        );
+        const incoming = pack(pkg);
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const records = await app.records.snapshot();
+        if (
+          records.length !== 4 + calls ||
+          records[0].model !== "墨海助手" ||
+          JSON.stringify(records).includes("fixture-private") ||
+          app.records.preview(records[0])?.input !== "渡船在雨里靠岸。"
+        )
+          throw Error("records");
+        console.log(
+          "PASS retained model, redaction and input preview",
+          records.length,
+        );
+        calls++;
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(await desktop.readBytes(path), "probe");
+          const safety = path.includes("/砚舟安全备份-");
+          const rows = saved.calls?.rows;
+          if (
+            !rows ||
+            rows.length !== (safety ? 0 : 4) ||
+            JSON.stringify(rows).includes("fixture-private")
+          )
+            throw Error("ZIP");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            rows.length,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

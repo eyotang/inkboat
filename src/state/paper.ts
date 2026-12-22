@@ -1,8 +1,15 @@
+import type { TypingEffect } from "../core/library";
+import type { Baseline } from "../core/typewriter";
 import { signal, cleanup } from "nsh";
 import { localCover } from "../core/catalog";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
-export function createPaper({ data, ready, edit, c }: Session, disk: Desktop) {
+import { createWritingPosition } from "./writingPosition";
+import type { Navigation } from "./navigation";
+export function createPaper(session: Session, disk: Desktop, navigation: Navigation, wallpaper: () => string) {
+  const { data, ready, edit, c } = session;
+  const positions = createWritingPosition(session, disk);
+  const scrollY = signal(0);
   const prefs = () => data().preferences;
   const message = signal("");
   const glow = signal<{ x: number; y: number; height: number } | null>(null);
@@ -38,12 +45,34 @@ export function createPaper({ data, ready, edit, c }: Session, disk: Desktop) {
     | { chapter: ReturnType<typeof c>; body: string; start: number }
     | undefined;
   return {
+    position: positions,
+    scrollY,
+    // Only normal shelf launches follow this switch. Search, workflow and
+    // other deliberate jumps keep their explicitly chosen destination.
+    open(index = data().index) {
+      const target = data().books[index];
+      if (!ready() || !target) return;
+      const first = !positions.enabled() && !target.workflow && !target.prosePlan;
+      if (index !== data().index || (first && target.index !== 0))
+        edit(() => {
+          data().index = index;
+          if (first) target.index = 0;
+        });
+      navigation.enter();
+    },
     message,
     glow,
     pulse,
     choose,
     mark(start: number) {
       position = { chapter: c(), body: c().body, start };
+    },
+    setTypingEffect(value: TypingEffect) {
+      if (prefs().typingEffect === value) return;
+      edit(() => {prefs().typingEffect = value;});
+    },
+    setBaseline(value: Baseline) {
+      edit(() => {prefs().typewriter = value;});
     },
     bookmark() {
       if (
@@ -65,10 +94,18 @@ export function createPaper({ data, ready, edit, c }: Session, disk: Desktop) {
     clear: () =>
       edit(() => {
         prefs().paper = "";
+        if (!wallpaper() && prefs().skin === "自定义背景") prefs().skin = "水墨云烟";
       }),
-    toggle: (key: "grid" | "pulse") =>
+    setRulerStyle(style: "none" | "solid" | "dashed") {
+      edit(() => {
+        prefs().rulerStyle = style;
+        prefs().grid = style !== "none";
+      });
+    },
+    toggle: (key: "grid" | "pulse" | "focusMode") =>
       edit(() => {
         prefs()[key] = !prefs()[key];
+        if (key === "grid") prefs().rulerStyle = prefs().grid ? "solid" : "none";
       }),
     scale: (v: number) =>
       edit(() => {

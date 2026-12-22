@@ -1,0 +1,83 @@
+import { expect, open, test } from "nsh/test";
+import { annotationBook } from "./tests/annotationBook";
+test("正文标注、同名资料和书内偏好在 macOS 原生窗口的渲染", async () => {
+  const data = annotationBook(),
+    b = data.books[0],
+    raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  const capture = async (name: string) => {
+    await a.wait(440);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(b.chapters[0].body);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  await capture("body");
+  console.log("draft", a.layout("id:draft"));
+  await a.setViewport(1512, 905);
+  await a.wait(330);
+  await a.hover("id:draft");
+  await a.waitFor("id:entityHover");
+  await a.waitFor("2条关联");
+  console.log("hovered", a.layout("id:entityHover"));
+  await a.setViewport(1512, 875);
+  console.log("resized", a.layout("id:entityHover"));
+  await a.waitFor("id:entityHover");
+  await capture("hover");
+  await a.press("id:dismissEntity");
+  await a.press("偏好");
+  await capture("prefs");
+  expect(a.shows("无法加载音效")).toBe(false);
+  await a.press("id:dismissedList");
+  await a.scroll("id:writingPrefScroll", 215);
+  await a.waitFor("恢复 潮生 的高亮");
+  await capture("hidden");
+  await a.press("恢复 潮生 的高亮");
+  await a.keyboard.press("escape");
+  await a.press("背景");
+  await a.waitFor("id:writingThemeMenu");
+  await capture("background");
+  await a.keyboard.press("escape");
+  await a.press("字体");
+  await capture("font");
+  await a.press("id:ruler-dashed");
+  await a.press("完成");
+  await a.waitFor("id:paperGrid");
+  await capture("grid");
+  await a.press("偏好");
+  await a.press("专注模式");
+  await a.press("完成");
+  await a.press("id:findOpen");
+  await a.type("id:find", "潮生");
+  await a.press("下一个匹配");
+  await a.keyboard.press("escape");
+  await a.keyboard.press("right");
+  await a.scroll("id:draft", -140);
+  await a.wait(180);
+  console.log("focus", a.layout("id:focusParagraph"));
+  await a.hover("id:rail-角色");
+  await a.waitFor("id:focusParagraph");
+  await capture("focus");
+  await a.press("偏好");
+  await a.press("id:dismissedList");
+  await a.waitFor("当前作品没有已取消的高亮。");
+  await a.keyboard.press("escape");
+  expect(a.value("id:draft")).toBe(b.chapters[0].body);
+  expect(a.requests().length).toBe(0);
+  expect(a.storage()["library.v1"]).toBe("@file");
+  const saved = JSON.parse(a.storage()["probe.chapter"]);
+  expect(saved.body).toBe(b.chapters[0].body);
+  expect(saved.formatted).toBe(null);
+  expect(saved.dismissed).toEqual([]);
+  console.log("PASS saved chapter, original formatting and restored highlights");
+});

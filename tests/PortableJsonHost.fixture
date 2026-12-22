@@ -1,0 +1,32 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+import { portableBook } from "./tests/portableBook";
+let exported = "";
+desktop.pick = async () => {
+  const raw = exported
+    ? await desktop.readText(exported)
+    : JSON.stringify(portableBook());
+  const bytes = new TextEncoder().encode(raw);
+  return {
+    name: exported.split("/").pop() || "归航.json",
+    file: {
+      size: bytes.length,
+      text: async () => raw,
+      arrayBuffer: async () => bytes.buffer,
+    },
+  };
+};
+desktop.reveal = async (path) => {
+  if (!path.endsWith(".json") || !path.includes("/单书导出-")) return;
+  exported = path;
+  await desktop.storage.setItem("probe.output", await desktop.readText(path));
+};
+const atomic = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await atomic(path, raw);
+  if (path.endsWith("/inkboat-library.json")) {
+    const data = JSON.parse(await desktop.readText(path));
+    await desktop.storage.setItem("probe.books", JSON.stringify(data.books));
+  }
+};
+start(undefined, "desktop");

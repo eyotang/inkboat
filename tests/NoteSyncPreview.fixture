@@ -1,0 +1,63 @@
+import { test, open, expect } from "nsh/test";
+import { initial, book } from "./src/core/library";
+import { newInspiration } from "./src/core/inspiration";
+test("在南港写作时编辑北山的联动速记，新增独立灵感，返回首页仍显示最新一条", async () => {
+  const lib = initial(),
+    other = book(2);
+  lib.books[0].name = "南港";
+  lib.books[0].chapters[0].body = "灯塔亮起来的时候，渡船刚离开码头。";
+  lib.books[0].cards.push({
+    ...newInspiration("#沿海 晨雾"),
+    sparkUpdated: Date.now() - 86400000,
+  });
+  other.name = "北山";
+  other.localBookId = 2;
+  other.jot = "#林间 苔痕";
+  other.cards.push({
+    ...newInspiration(other.jot),
+    syncJot: true,
+    sparkUpdated: Date.now(),
+  });
+  lib.books.push(other);
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  expect(a.value("id:homeNote")).toBe(other.jot);
+  await a.press("继续写作");
+  await a.press("id:rail-灵感");
+  await a.waitFor("id:note-0");
+  expect(a.value("id:note-0")).toBe(other.jot);
+  await a.type("id:note-0", "上阶绿");
+  await a.wait(2650);
+  const check = (name: string, values: string[]) => {
+    for (const key of ["primary", "copy"]) {
+      const list = JSON.parse(a.storage()["probe." + name + "." + key]);
+      expect(list).toEqual(values);
+      console.log(name, key, JSON.stringify(list));
+    }
+  };
+  check("jots", ["", "#林间 苔痕上阶绿"]);
+  await a.screenshot("./linked.png");
+  await a.press("id:noteAdd");
+  await a.waitFor("id:note-0");
+  await a.type("id:note-0", "#航线 抵岸");
+  await a.wait(2650);
+  check("notes", ["#航线 抵岸"]);
+  await a.screenshot("./side.png");
+  await a.press("id:writingPanelClose");
+  await a.press("书架");
+  await a.waitFor("id:homeNote");
+  expect(a.value("id:homeNote")).toBe("#航线 抵岸");
+  await a.wait(550);
+  check("jots", ["", "#林间 苔痕上阶绿"]);
+  await a.screenshot("./return.png");
+  expect(a.requests().length).toBe(0);
+});

@@ -1,0 +1,63 @@
+import { test, open, expect } from "nsh/test";
+import { summary } from "./tests/portableBook";
+test("单书 JSON 参考面板计数、导出回读、再次导入与正文定位", async () => {
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    colorScheme: "light",
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-我的作品");
+  async function shot(name: string) {
+    await a.wait(300);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  }
+  async function importFile(again = false) {
+    await a.press("导入");
+    await a.press("选择文件");
+    await a.waitUntil(() => a.texts().some((s) => s.startsWith("已选择 · ")));
+    await a.press("解析预览");
+    await a.waitFor("识别到 2 章，1 卷");
+    await a.waitFor(
+      "备份含参考数据（" + summary + "），将一并导入写作台参考面板",
+    );
+    if (again) await a.type("id:transferTitle", "副本");
+    await shot(again ? "again" : "preview");
+    await a.press("确认导入");
+    await a.waitFor("参考数据已导入（" + summary + "）");
+  }
+  await importFile();
+  await shot("saved");
+  await a.press("关闭");
+  const first = JSON.parse(a.storage()["probe.books"])[0];
+  await a.hover("id:work-" + first.localBookId);
+  await a.press("导出作品");
+  await a.press("JSON");
+  await a.press("开始导出");
+  await a.waitFor("导出成功");
+  await a.waitUntil(() => !!a.storage()["probe.output"]);
+  await shot("export");
+  const file = JSON.parse(a.storage()["probe.output"]),
+    ref = file.reference;
+  expect(ref.plotBindings[0].chapterId).toBe(String(file.chapters[1].id));
+  expect(ref.timelineEvents[0].settingIds[0]).toBe(
+    String(ref.worldSettings[0].id),
+  );
+  expect(ref.characters[0].id === ref.worldSettings[0].id).toBe(false);
+  await a.press("取消");
+  await importFile(true);
+  const books = JSON.parse(a.storage()["probe.books"]);
+  expect(books.length).toBe(2);
+  expect(books[0].localBookId === books[1].localBookId).toBe(false);
+  expect(books[0].name).toBe("归航");
+  expect(books[1].name).toBe("归航副本");
+  await a.press("打开写作");
+  await a.waitFor("id:draft");
+  expect(a.value("id:draft")).toBe("灯塔亮了。");
+  await shot("draft");
+  expect(a.requests().length).toBe(0);
+});

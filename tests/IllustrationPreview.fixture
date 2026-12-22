@@ -1,0 +1,80 @@
+import { test, open, expect } from "nsh/test";
+import { annotationBook } from "./tests/annotationBook";
+test("取名七类、画师两类、示例、临时选择和历史图库", async () => {
+  const data = annotationBook(),
+    raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "model.local.remembered": "fixture",
+    },
+    network: {},
+  });
+  const capture = async (name: string) => {
+    await a.wait(380);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  const press = async (id: string) => {
+    await a.waitFor("id:" + id);
+    await a.press("id:" + id);
+  };
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  await a.press("取名");
+  await a.waitFor("id:namingPanel");
+  await capture("person");
+  for (const id of [
+    "location",
+    "faction",
+    "skill",
+    "equipment",
+    "monster",
+    "item",
+  ]) {
+    await press("naming-category-" + id);
+    await capture(id === "skill" ? "move" : id);
+  }
+  await press("naming-category-person");
+  await press("namingGenerate");
+  await a.waitFor("id:naming-insert-0");
+  await capture("results");
+  await press("namingClose");
+  await a.press("画师");
+  await a.waitFor("id:artist-dialog");
+  await capture("artist");
+  await press("artist-example");
+  await capture("artist-example");
+  await press("artist-world");
+  await capture("world");
+  await press("artist-example");
+  await capture("world-example");
+  await press("artist-history");
+  await capture("artist-history");
+  await press("artist-create");
+  await press("artist-model");
+  await press("artist-manage-models");
+  await a.waitFor("id:image-models");
+  await capture("models");
+  await press("image-close");
+  await a.wait(350);
+  await press("artist-model");
+  await press("artist-model-sd-webui");
+  await a.wait(300);
+  await press("artist-generate");
+  await a.waitFor("id:artist-image");
+  await a.waitFor("已生成");
+  await capture("preview");
+  await press("artist-open-history");
+  await capture("gallery");
+  await press("artist-close");
+  await a.waitFor("id:draft");
+  expect(a.value("id:draft")).toBe(data.books[0].chapters[0].body);
+});

@@ -34,15 +34,26 @@ test("非空白字符与字面替换", () => {
   replace(c, "", "");
   assert.equal(c.history.length, 1);
 });
-test("快照去重并保留最近十版", () => {
-  const c = chapter(1);
-  for (let i = 0; i < 13; i++) {
-    c.body = String(i);
-    snapshot(c);
-    snapshot(c);
+test("快照去重，默认保留最近二十版，已有十版偏好仍生效", () => {
+  assert.equal(initial().preferences.copies, 20);
+  for (const keep of [undefined, 10]) {
+    const c = chapter(1);
+    for (let i = 0; i < 23; i++) {
+      c.body = String(i);
+      assert.equal(snapshot(c, "手动快照", 1000 + i, keep), true);
+      assert.equal(snapshot(c, "手动快照", 2000 + i, keep), false);
+    }
+    const limit = keep ?? 20;
+    assert.deepEqual(
+      c.history,
+      Array.from({ length: limit }, (_, i) => String(22 - i)),
+    );
+    assert.equal(c.formats.length, limit);
+    assert.deepEqual(
+      c.versionMeta.map((m) => m.createdAt),
+      Array.from({ length: limit }, (_, i) => 1022 - i),
+    );
   }
-  assert.equal(c.history.length, 10);
-  assert.equal(c.history[0], "12");
 });
 
 test("恢复保留同文不同格式，已有重复历史不被清洗", async () => {
@@ -60,12 +71,16 @@ test("恢复保留同文不同格式，已有重复历史不被清洗", async ()
   c.formatted = heading;
   snapshot(c);
   assert.equal(c.history.length, 4);
-  restore(c, 1);
+  assert.equal(restore(c, 1), true);
   assert.equal(c.formatted, null);
-  assert.deepEqual(c.history, ["甲", "旧", "旧"]);
-  restore(c, 0);
+  assert.deepEqual(c.history, ["甲", "甲", "甲", "旧", "旧"]);
+  assert.deepEqual(c.formats, [heading, heading, null, null, null]);
+  assert.deepEqual(c.versionMeta.slice(0, 2).map(m => m.remark), ["历史恢复前快照", "编辑前快照"]);
+  assert.equal(restore(c, 0), true);
   assert.deepEqual(c.formatted, heading);
-  assert.deepEqual(c.history, ["旧", "旧", "甲"]);
+  assert.deepEqual(c.history, ["甲", "甲", "甲", "甲", "旧", "旧"]);
+  assert.deepEqual(c.formats, [null, heading, heading, null, null, null]);
+  assert.equal(c.versionMeta[0].remark, "历史恢复前快照");
   write(c, "甲乙");
   snapshot(c);
   const before = JSON.stringify(c);
@@ -73,7 +88,8 @@ test("恢复保留同文不同格式，已有重复历史不被清洗", async ()
   assert.equal(JSON.stringify(c), before);
   restore(c, 1);
   assert.deepEqual(c.formatted, heading);
-  assert.equal(c.history.filter((x) => x === "甲乙").length, 1);
+  assert.equal(c.history.filter((x) => x === "甲乙").length, 2);
+  assert.deepEqual(c.versionMeta.slice(0, 2).map(m => m.remark), ["历史恢复前快照", "编辑前快照"]);
 });
 
 test("跨闰日月历、连续写作与作品筛选", async () => {
@@ -116,8 +132,14 @@ test("格式嵌套键序无关，数组顺序和真实样式仍有意义", async
   c.formats = [{ doc: { content: [two], type: "doc" }, body: "甲" }, null];
   snapshot(c);
   assert.equal(c.history.length, 2);
-  restore(c, 1);
-  assert.deepEqual(c.history, ["甲"]);
+  assert.equal(restore(c, 1), true);
+  assert.equal(c.body, "乙");
+  assert.equal(c.formatted, null);
+  assert.deepEqual(c.history, ["甲", "甲", "乙"]);
+  assert.deepEqual(c.formats[0].doc.content, [one]);
+  assert.deepEqual(c.formats[1].doc.content, [two]);
+  assert.equal(restore(c, 0), true);
+  assert.deepEqual(c.formatted.doc.content, [two]);
   assert.equal(sameJson(one, two), true);
   assert.equal(
     sameJson(one, { ...one, attrs: { ...one.attrs, level: 3 } }),

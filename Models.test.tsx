@@ -19,7 +19,7 @@ test("读取本机模型不带正文、过滤云端条目、记住及清除默�
   await app.waitFor("尚未写入");
   await app.press("继续写作");
   await app.type("id:draft", "合成稿");
-  await app.keyboard.press("mod+l");
+  await app.keyboard.press("mod+shift+/");
   await app.press("带入模型草稿预览对话");
   expect(app.value("id:studioQuestion")).toBe("合成稿");
   expect(app.requests().length).toBe(0);

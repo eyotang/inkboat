@@ -1,0 +1,130 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+
+test("手机预览屏形、阅读排版与滚动联动", async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  book.name = "归港的夜船";
+  book.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  const verse = [
+    "海面上亮起了第一盏灯。",
+    "码头的钟响过两次，船还没有靠岸。阿宁把口袋里的那封信又展开了一遍。",
+    "风停了。",
+    "她抬头望向海岸，白色的灯塔从薄雾里露出了一角。",
+    "“他们回来了。”",
+    "远处传来汽笛声。有人提着一盏旧灯，站在甲板上朝她挥手。",
+  ];
+  const rect = (id: string) => a.layout("id:" + id);
+  const wait = async () => a.wait(285);
+  const shot = async (key: string) => {
+    await wait();
+    console.log(
+      "scene",
+      key,
+      a.texts().filter((t) => /^\d+%$/.test(t)),
+    );
+    for (const id of "phoneHeader phoneStage phoneShell phoneScreen phoneCutout phoneStatus phoneReader phonePage phoneTitle phoneEmpty phoneText phoneParagraph-0 phoneParagraph-1 phoneParagraph-5 phoneFooter phoneControls phone-刘海屏 phoneSize phoneWidth phone-320 chapterTitle draft chapterThumb".split(
+      " ",
+    )) {
+      const r = rect(id);
+      if (r) console.log("bounds", id, r);
+    }
+    if (key === "middle" || key === "start" || key === "end") {
+      const pct = key === "start" ? 0 : key === "middle" ? 50 : 100;
+      expect(a.shows(pct + "%")).toBe(true);
+      expect(rect("phoneFooter")!.clipped).toBe(false);
+      const thumb = rect("chapterThumb")!;
+      expect(
+        Math.abs(((thumb.y - 100) / (739 - thumb.height)) * 100 - pct) < 0.5,
+      ).toBe(true);
+      expect(a.value("id:draft")).toBe(
+        Array(6).fill(verse.join("\n")).join("\n"),
+      );
+    }
+    if (key !== "empty") expect(a.shows("id:formattedDraft")).toBe(true);
+    await a.screenshot("./" + key + ".png");
+  };
+  const write = async (copies: number) => {
+    const text = Array(copies).fill(verse.join("\n")).join("\n");
+    await a.type("id:draft", "");
+    await a.keyboard.press("mod+a");
+    await a.paste("id:draft", { text });
+    await wait();
+    expect(a.value("id:draft")).toBe(text);
+  };
+  const stage = async (bottom: boolean) => {
+    await a.scroll("id:phoneStage", bottom ? 1400 : -1400);
+    await wait();
+  };
+  await a.press("id:rail-预览");
+  await a.waitFor("当前章节暂无正文");
+  await shot("empty");
+  await write(1);
+  await shot("notch");
+  await stage(true);
+  await shot("controls");
+  const change = async (shape: string, width: number, key: string) => {
+    await stage(true);
+    await a.press("id:phone-" + shape);
+    await a.press("id:phone-" + width);
+    await wait();
+    await stage(true);
+    await shot(key + "Controls");
+    await stage(false);
+    await shot(key);
+  };
+  await change("灵动岛", 390, "island");
+  await change("挖孔屏", 320, "hole");
+  await change("刘海屏", 430, "wide");
+  await stage(true);
+  await write(6);
+  await a.scroll("id:draft", -12000);
+  await shot("start");
+  // Invert the visible scroll thumb to find half of the current scroll range.
+  const viewport = rect("draft")!.height;
+  const thumb = rect("chapterThumb")!.height + 8;
+  await a.scroll(
+    "id:draft",
+    Math.round((viewport * (viewport / thumb - 1)) / 2),
+  );
+  await shot("middle");
+  await a.scroll("id:phoneReader", 12000);
+  await shot("end");
+  await write(1);
+  await stage(false);
+  await a.press("字体");
+  await a.press("字体加粗");
+  await a.press("首行缩进");
+  await a.press("字体颜色");
+  await a.press("id:swatch-37566c");
+  await a.press("确定");
+  await a.keyboard.press("escape");
+  await shot("styled");
+  await a.waitFor("已保存");
+  const saved = a.storage();
+  expect(saved["probe.primary"]).toBe(saved["probe.copy"]);
+  expect(JSON.parse(saved["probe.primary"]).body).toBe(verse.join("\n"));
+  console.log(
+    "paired readback",
+    JSON.parse(saved["probe.primary"]).body.length,
+  );
+  expect(a.requests().length).toBe(0);
+}, 150000);

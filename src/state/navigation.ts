@@ -1,9 +1,17 @@
+import { chapterWords } from "../core/wordCount";
+import type { Feature } from "../core/palette";
 import { signal, computed, windowSize } from "nsh";
-import { chapter, book, count, replace, createVolume } from "../core/library";
+import { chapter, book, createVolume } from "../core/library";
 import type { Session } from "./session";
-export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
-  const query = signal(""),
-    replacement = signal("");
+export function createNavigation({
+  b,
+  c,
+  edit,
+  ledger,
+  access,
+  data,
+}: Session) {
+  const query = signal("");
   const typesetting = signal<ReturnType<typeof chapter> | null>(null);
   const richVisible = computed<boolean>(
     () => !!typesetting() && typesetting() === c(),
@@ -13,13 +21,25 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
     buffer = signal(""),
     message = signal("");
   const shelf = signal(true);
+  const settingsOpen = signal(false);
+  const homePage = signal<Feature | "">("");
   const wide = () => windowSize().width >= 1100;
   const section = signal("");
+  // The directory can preview a different chapter without navigating to it.
+  const historyTarget = signal<ReturnType<typeof chapter> | null>(null);
+  function openHistory(target = c()) {
+    historyTarget.set(target);
+    drawer.set(false);
+    panel.set(false);
+    typesetting.set(null);
+    section.set("历史");
+  }
   const visible = () => drawer() || (!drawerClosed() && wide());
   const drawerClosed = signal(false);
   const total = (x: ReturnType<typeof book>) =>
-    x.chapters.reduce((n, y) => n + count(y.body), 0);
+    x.chapters.reduce((n, y) => n + chapterWords(y, data().preferences), 0);
   function enter() {
+    homePage.set("");
     shelf.set(false);
     section.set("");
     panel.set(false);
@@ -35,6 +55,7 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
   const volumeInput = signal(""),
     volumeStatus = signal("");
   function addVolume() {
+    if (access.structureLocked()) return;
     edit(() => {
       if (!createVolume(b(), volumeInput())) {
         volumeStatus.set("请输入未使用的卷名");
@@ -42,20 +63,6 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
       }
       volumeStatus.set("已建立空卷");
       volumeInput.set("");
-    });
-  }
-  const replaceRequest = signal("");
-  const replacementToken = () =>
-    JSON.stringify([repo.current(), data().index, query(), replacement()]);
-  function replaceBook() {
-    if (!query()) return;
-    if (replaceRequest() !== replacementToken()) {
-      replaceRequest.set(replacementToken());
-      return;
-    }
-    replaceRequest.set("");
-    edit(() => {
-      for (const item of b().chapters) replace(item, query(), replacement());
     });
   }
   const emptyVolumes = () =>
@@ -72,7 +79,8 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
 
   return {
     query,
-    replacement,
+    historyTarget,
+    openHistory,
     typesetting,
     richVisible,
     panel,
@@ -80,7 +88,13 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
     buffer,
     message,
     shelf,
-    leave: () => { ledger.reset(); shelf.set(true); },
+    settingsOpen,
+    homePage,
+    leave: () => {
+      ledger.reset();
+      homePage.set("");
+      shelf.set(true);
+    },
     wide,
     section,
     visible,
@@ -91,9 +105,6 @@ export function createNavigation({ b, c, data, edit, repo, ledger }: Session) {
     volumeInput,
     volumeStatus,
     addVolume,
-    replaceRequest,
-    replacementToken,
-    replaceBook,
     emptyVolumes,
     matches,
   };

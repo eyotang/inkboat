@@ -1,0 +1,77 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("桌面导出、取消、失败与筛选", async () => {
+  const data = initial();
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function save(name: string) {
+    await a.wait(420);
+    console.log(
+      name,
+      JSON.stringify([
+        a.layout("id:rankSearch"),
+        a.layout("id:rankExport"),
+        a
+          .texts()
+          .filter(
+            (t) =>
+              t.includes("本作品") ||
+              t.includes("已汇总") ||
+              t.includes("番茄阅读榜"),
+          ),
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("共 5 本作品");
+  await a.press("id:rankExport");
+  let blocked = false;
+  try {
+    await a.press("id:rankExport");
+  } catch (error) {
+    blocked = String(error).includes("disabled");
+  }
+  expect(blocked).toBe(true);
+  await save("cancel");
+  expect(a.storage().attempts).toBe("1");
+  expect(a.shows("导出成功")).toBe(false);
+  await a.press("id:rankExport");
+  await a.waitFor("导出失败");
+  await save("failed");
+  await a.press("id:rankExport");
+  await a.waitFor("导出成功");
+  await save("export");
+  console.log("all", JSON.stringify([a.storage().name, a.storage().csv]));
+  expect(a.storage().csv.split("\n").length).toBe(6);
+  await a.type("id:rankSearch", "末班列车");
+  await a.press("搜索榜单");
+  await a.waitFor("共 1 本作品");
+  expect(a.shows("导出成功")).toBe(false);
+  await a.press("id:rankExport");
+  await a.wait(650);
+  await save("filtered");
+  console.log("filtered", JSON.stringify([a.storage().name, a.storage().csv]));
+  expect(a.storage().csv.split("\n").length).toBe(2);
+  expect(a.storage().csv.includes("4,末班列车,林舟,都市高武,,12.1万,0,")).toBe(
+    true,
+  );
+  await a.press("都市高武");
+  await a.wait(350);
+  await a.press("id:rankExport");
+  await a.wait(650);
+  console.log("category", JSON.stringify([a.storage().name, a.storage().csv]));
+  expect(a.storage().name).toBe(
+    "番茄小说网阅读榜男频在读排行榜_都市高武_2026-01-05.csv",
+  );
+  await save("category");
+});

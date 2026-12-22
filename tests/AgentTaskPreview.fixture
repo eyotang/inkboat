@@ -1,0 +1,93 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+
+test("逐章写作、宽窄审阅、自动接说与原生封面合成", async () => {
+  const data = initial();
+  data.preferences.theme = "light";
+  const owner = data.books[0];
+  owner.name = "落潮以后";
+  owner.chapters[0].title = "第1章 旧港";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1216,
+    height: 906,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  const save = async (name: string) => {
+    await a.wait(620);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./tasks-" + name + ".png");
+  };
+  const read = () => JSON.parse(a.storage()["probe.saved"]!);
+  const ask = async (title: string, kind: string) => {
+    await a.type("id:studioQuestion", title);
+    await a.press("预览本书工具对话");
+    await a.press("确认请求工具对话");
+    await a.waitFor("本书工具 · " + kind);
+    await a.press("确认回传本次结果");
+  };
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.type("id:agentModel", "本地写作模型");
+  await ask("写两章旧港的故事，先给我看看计划。", "章节目录");
+  await a.waitFor("按此计划批量写作");
+  await a.press("按此计划批量写作");
+  await a.waitFor("确认批量写作");
+  await save("plan");
+  await a.press("确认批量写作");
+  await a.waitFor("查看待采用候选");
+  await a.press("查看连写进度");
+  await a.press("查看待采用候选");
+  await a.waitFor("对照原文");
+  await a.press("对照原文");
+  await a.waitFor("确认采用候选正文");
+  await save("review");
+  expect(read().chapters[0].body).toBe("");
+  expect(a.layout("id:agentTaskResult")!.width > 400).toBe(true);
+  await a.press("确认采用候选正文");
+  await a.waitFor("已采用 1/2 章");
+  await a.waitFor("查看待采用候选");
+  await a.press("查看待采用候选");
+  await a.waitFor("采用新章候选");
+  await a.setViewport(736, 800);
+  await a.press("采用新章候选");
+  await a.waitFor("确认采用新章");
+  await save("narrow");
+  expect(a.layout("id:agentTaskResult")!.width > 700).toBe(true);
+  expect(read().chapters.length).toBe(1);
+  await a.press("确认采用新章");
+  await a.setViewport(1216, 906);
+  await a.waitFor(
+    "两章都已采用。下一章可以从舱板下的声音写起，暂时保留渡船失踪的原因。",
+  );
+  await save("complete");
+  expect(read().chapters.length).toBe(2);
+  expect(!!read().agentBatches![0].continuedAt).toBe(true);
+  await a.press("新对话");
+  await ask("为《落潮以后》做一张水墨风格的封面。", "作品信息");
+  await a.waitFor("确认生成本书封面");
+  await a.press("确认生成本书封面");
+  await a.waitFor(
+    "封面用了水墨远山和大面积留白。你可以先预览，再决定是否采用。",
+  );
+  await a.press("预览并采用");
+  await a.waitFor("id:agentCoverArt");
+  await save("cover");
+  expect(read().coverOverride).toBe(null);
+  await a.press("采用为封面");
+  await a.waitFor("已采用为作品封面");
+  await save("applied");
+  const book = read();
+  expect(!!book.agentCovers![0].appliedAt).toBe(true);
+  expect(book.coverOverride!.startsWith("data:image/png;base64,")).toBe(true);
+  const bytes = atob(book.coverOverride!.split(",")[1].slice(0, 32));
+  const size = (from: number) =>
+    [...bytes.slice(from, from + 4)].reduce(
+      (n, c) => n * 256 + c.charCodeAt(0),
+      0,
+    );
+  expect(size(20)).toBe(Math.round((size(16) * 400) / 225));
+  expect(size(16) > 300).toBe(true);
+});

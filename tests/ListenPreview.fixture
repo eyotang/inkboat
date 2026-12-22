@@ -1,0 +1,141 @@
+import { test, open, expect } from "nsh/test";
+import { profileDefaults } from "./src/core/bookProfile";
+import { initial, chapter } from "./src/core/library";
+test("四章听书、原段落、播放设置、空章、往返书架及独立写作位置", async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  const passages = [
+    "天刚蒙蒙亮，海面升起薄雾。渡口只剩一盏灯。\n林舟把信翻到背面。潮水洇开墨迹，露出一行很小的字。\n“等最后一班船靠岸，你就会明白。”\n他抬头看向海峡。远处，风把那串熟悉的铃声送了回来。\n守塔人说，这里已经十年没有夜航了。\n木桥尽头却有一把湿漉漉的蓝伞。伞下放着半张旧船票。\n他弯腰拾起它，忽然听见有人叫自己的小名。\n这是父亲留下的声音。\n那年冬天，海面结了一层薄冰。父亲把他抱上船，教他认北方的星星。\n灯影一晃，小船穿过了雾。\n他握紧了那封信。",
+    "岸上有一间旧书店。门口的铜铃响了。\n老板递给他一张海图。",
+    "",
+    "最后一盏灯熄灭了。",
+  ];
+  book.name = "雾港来信";
+  book.chapters = passages.map((body, i) => ({ ...chapter(i + 1), body }));
+  book.profile = {
+    ...profileDefaults(),
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  book.index = 3;
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  const press = (id: string) => a.press("id:" + id);
+  const bounds = (names: string) => {
+    for (const name of names.split(" "))
+      console.log("bounds", name, a.layout("id:" + name));
+  };
+  const shot = async (name: string, words?: string) => {
+    if (words) await a.waitFor(words);
+    if (
+      !a.shows("id:listenPanel") &&
+      !["rates", "timers", "write", "return"].includes(name)
+    )
+      await a.hover("id:playerFooter");
+    if (name === "write") await a.hover("id:draft");
+    await a.wait(440);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("我的作品");
+  await a.press("更多 ···");
+  await a.press("text:听书 >> nth=1");
+  await shot("start", "1 / 17");
+  bounds(
+    "listenPage listenHeader listenBack listenBook listenHeaderActions listenTranscript transcriptInner transcriptHeader transcriptEyebrow listenHeading listenSentence0 listenPlayer listenTime listenProgress listenMainControls playerChapter playerButtons playListen playerTools playerRate playerTimer playerFooter",
+  );
+  await a.press("目录");
+  await shot("chapters");
+  bounds(
+    "listenPanel listenPanelHead listenTabs listenClose listenChapterBody listenVolume0 listenChapter0 listenChapter1",
+  );
+  await a.press("朗读设置标签");
+  await a.waitFor("婷婷");
+  await shot("settings");
+  bounds(
+    "readerEngines readerVoices readerVoiceList readerVoice-Tingting speechRate speechVolume readerGap",
+  );
+  await a.press("朗读章节标题");
+  await shot("no-heading");
+  await press("listenClose");
+  await shot("body", "1 / 16");
+  await a.press("下一句");
+  await shot("second", "2 / 16");
+  bounds("listenSentence1");
+  await press("playerRate");
+  await shot("rates");
+  await a.press("1.25x");
+  await press("playerTimer");
+  await shot("timers");
+  await a.press("本章结束后");
+  await shot("timer", "本章结束后暂停");
+  await a.press("专注");
+  await shot("focus");
+  bounds("listenTranscript transcriptHeader listenExitFocus listenPlayer");
+  await press("listenExitFocus");
+  for (let i = 0; i < 9; i++) await a.press("下一句");
+  await shot("follow", "11 / 16");
+  bounds("listenSentence10");
+  for (let i = 0; i < 5; i++) await a.press("下一句");
+  await shot("last", "16 / 16");
+  bounds("listenSentence15");
+  await a.press("下一句");
+  await shot("next", "1 / 3");
+  await a.press("目录");
+  await shot("chapters-two");
+  await press("listenChapter2");
+  await shot("empty", "这一章还没有正文");
+  bounds("listenNotice listenPlayer");
+  await a.press("id:playerButtons >> label:下一章");
+  await shot("four", "1 / 1");
+  await a.press("音色与朗读设置");
+  await a.press("自动播放下一章");
+  await shot("manual");
+  await press("readerGap");
+  await shot("gaps");
+  await a.press("2 秒");
+  await a.press("朗读章节标题");
+  await shot("heading");
+  await a.press("云端朗读");
+  await shot("cloud");
+  bounds(
+    "listenWarning readerService readerProfileName reader-secretId reader-secretKey speechVoice readerFormat",
+  );
+  await a.press("系统朗读");
+  await press("listenClose");
+  await shot("recount", "2 / 2");
+  await a.press("上一句");
+  await shot("title-four", "1 / 2");
+  await a.press("目录");
+  await press("listenChapter0");
+  await shot("reset", "1 / 17");
+  await a.press("下一句");
+  await shot("first", "2 / 17");
+  await a.press("书架");
+  await shot("return", "继续听");
+  await a.press("继续听");
+  await shot("resume", "2 / 17");
+  await a.press("下一句");
+  await shot("second-title", "3 / 17");
+  await a.press("下一章");
+  await shot("chapter-title", "1 / 4");
+  await a.press("上一句");
+  await shot("previous", "17 / 17");
+  bounds("transcriptHeader listenSentence15");
+  expect(a.layout("id:transcriptHeader")?.y).toBe(128);
+  expect(a.layout("id:listenSentence15")?.clipped).toBe(true);
+  await a.press("去写作");
+  await a.waitFor("id:draft");
+  expect(a.value("id:draft")).toBe(passages[3]);
+  await shot("write");
+}, 180000);

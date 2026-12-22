@@ -1,0 +1,118 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("写作台导入本机字体并重命名", async () => {
+  const d = initial(),
+    b = d.books[0],
+    c = b.chapters[0];
+  b.name = "听雨记";
+  b.miaobi = [];
+  c.title = "第1章 山间小舍";
+  d.preferences.theme = "light";
+  d.preferences.grid = true;
+  d.preferences.rulerStyle = "solid";
+  c.body = [
+    "落雨的时候，屋檐下最热闹。",
+    "三两只麻雀挤在一根竹竿上，羽毛被水汽打湿了。",
+    "我把椅子挪到门边。",
+    "从这里可以看见半座山。",
+    "云雾沿着溪谷往上走，转眼就把远处的松林藏了起来。",
+    "一把青伞出现在石阶尽头。",
+    "伞下的人走得很慢，每走几步都要停一停。",
+    "院门前的石板路已经有了积水。",
+    "我起身去开门。",
+    "来的是山脚下那间茶铺的主人。",
+    "他从怀里掏出一封信，仔细放在桌上。",
+    "信纸边缘洇开了一圈淡淡的水痕。",
+    "“这是从哪儿寄来的？”",
+    "他摇了摇头。",
+    "我翻过信封，看见背面有一行小字。",
+    "那字迹有些眼熟。",
+    "雨越下越大，屋顶响成一片。",
+    "我用小刀慢慢挑开了封口。",
+    "里面只有一张旧照片。",
+    "拍的是这座院子。",
+  ].join("\n");
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  async function shot(name: string) {
+    await a.wait(450);
+    console.log(
+      "scene",
+      name,
+      a.storage()["editor.local.fonts"],
+      a.storage()["probe.writes"],
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  async function start() {
+    await a.press("字体");
+    await a.press("选择字体");
+    await a.press("导入本机字体");
+    await a.waitFor("id:settings-font-picker");
+    await a.wait(320);
+    expect(a.shows("id:writingPopover")).toBe(false);
+  }
+  async function pick() {
+    await a.press("id:settings-font-picker");
+    await a.waitFor("马善政.ttf");
+    expect(a.value("id:settings-font-name")).toBe("马善政");
+  }
+  async function submit(message: string) {
+    await a.waitUntil(() => a.enabled("id:settings-font-confirm"));
+    await a.press("id:settings-font-confirm");
+    await a.waitFor(message, { timeout: 15000 });
+    expect(a.storage()["probe.writes"]).toBe("1");
+    expect(a.storage()["probe.registration"]).toBe("1");
+    expect(a.value("id:draft")).toBe(c.body);
+  }
+  await start();
+  await shot("dialog");
+  await pick();
+  await a.press("id:settings-font-cancel");
+  await a.wait(320);
+  expect(a.storage()["editor.local.fonts"]).toBe(undefined);
+  await start();
+  await pick();
+  await a.type("id:settings-font-name", "手书");
+  await shot("named");
+  await submit("字体已导入");
+  await shot("applied");
+  const id = a.storage()["editor.local.font"];
+  expect(id).toBe(
+    "995cd290eb86e8ae2a7fd2631824047444d2434b9de6f65727423d010ff5db1d",
+  );
+  const createdAt = JSON.parse(a.storage()["editor.local.fonts"])[0].createdAt;
+  expect(createdAt > 0).toBe(true);
+  await start();
+  await pick();
+  await a.type("id:settings-font-name", "手书");
+  await submit("该字体已导入");
+  await shot("duplicate");
+  await start();
+  await pick();
+  await a.clear("id:settings-font-name");
+  await a.type("id:settings-font-name", "山间笔记");
+  await submit("字体名称已更新");
+  await shot("renamed");
+  expect(a.storage()["editor.local.font"]).toBe(id);
+  expect(a.storage()["editor.local.fonts"]).toBe(
+    JSON.stringify([{ id, label: "山间笔记", createdAt }]),
+  );
+  await a.press("字体");
+  await a.waitFor("山间笔记");
+  await a.press("选择字体");
+  await shot("list");
+  console.log("reopened", a.storage()["probe.reopened"]);
+  expect(a.storage()["probe.reopened"]).toBe("山间笔记 / Ma Shan Zheng");
+});

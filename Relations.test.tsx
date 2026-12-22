@@ -66,7 +66,7 @@ test("角色卡定位下一个同名片段，预览不发送", async () => {
   await app.press("新建卡片");
   await app.type("id:cardTitle", "阿青");
   await app.press("高亮下一处角色名");
-  await app.keyboard.press("mod+l");
+  await app.keyboard.press("mod+shift+/");
   expect(app.value("id:modelDraft")).toBe("阿青");
   expect(app.requests().length).toBe(0);
 });

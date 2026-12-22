@@ -36,9 +36,9 @@ const checkNet=async(a:any,n:number,g:number,ai=0)=>{
 for(const mode of ["书架再继续写作","书架搜索原书","全局搜索回首页再继续","留在写作页","退出后重开","切另一本再切回"])test(mode+"，再写丁删两字",async()=>{
  const d=initial();d.books.push(book(2));let a=await launch(storageFor(d));await a.type(draft,"甲乙丙");await saved(a);
  if(mode==="书架再继续写作"||mode==="书架搜索原书"){
-   await a.press("书架");await a.waitFor("继续写作");if(mode==="书架再继续写作")await a.press("继续写作");else{await a.keyboard.press("mod+k");await a.type("id:globalQuery","作品 1");await a.waitFor("› 作品 · 作品 1 #1");await a.keyboard.press("enter")}
+   await a.press("书架");await a.waitFor("继续写作");if(mode==="书架再继续写作")await a.press("继续写作");else{await a.keyboard.press("mod+k");await a.type("id:globalQuery","作品 1");await a.waitFor("id:searchActive-1");await a.keyboard.press("enter")}
  }else if(mode==="全局搜索回首页再继续"){
-   await a.keyboard.press("mod+k");await a.waitFor("› 功能 · 首页");await a.keyboard.press("enter");await a.waitFor("继续写作");await a.press("继续写作")
+   await a.keyboard.press("mod+k");await a.waitFor("id:searchActive-首页");await a.keyboard.press("enter");await a.waitFor("继续写作");await a.press("继续写作")
  }else if(mode==="退出后重开"){await a.window("main").pressClose();expect(a.windowIds().length).toBe(0);a=await launch(a.storage())}
  else if(mode==="切另一本再切回"){await a.press("书架");await a.press("作品 2");expect(a.value(draft)).toBe("");await a.press("书架");await a.press("作品 1")}
  const n=mode==="留在写作页"?2:3;

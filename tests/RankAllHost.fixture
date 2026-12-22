@@ -1,0 +1,48 @@
+import { start } from "./src/entry/start";
+import { desktop } from "./src/platform/desktop";
+const original = desktop.rankFiles;
+const row = (
+  id: string,
+  title: string,
+  author: string,
+  category: string,
+  value: string,
+) => ({ id, title, author, category, value });
+const seed = async () => {
+  const save = (code: string, day: string, rows: ReturnType<typeof row>[]) =>
+    desktop.atomic(
+      desktop.dataDir + "/rank-fanqie-" + code + ".json",
+      JSON.stringify([{ day, rows }]),
+    );
+  await save("1_2_1014", "2026-01-05", [
+    row("1", "夜渡回声", "陆沉", "都市高武", "23.6万"),
+    row("2", "末班列车", "林舟", "都市高武", "12.1万"),
+  ]);
+  await save("1_2_257", "2026-01-04", [
+    row("3", "山海来信", "小满", "玄幻脑洞", "31.5万"),
+    row("2", "末班列车", "林舟", "玄幻脑洞", "99万"),
+    row("4", "雾中行舟", "江河", "玄幻脑洞", "9.7万"),
+  ]);
+  await save("1_2_8", "2026-01-05", [
+    row("5", "落潮以后", "沈川", "科幻末世", "16万"),
+  ]);
+};
+let loading: Promise<void> | undefined;
+desktop.rankFiles = async () => {
+  await (loading ??= seed());
+  return original();
+};
+let attempts = 0;
+desktop.saveRankCsv = async (name, csv) => {
+  const count = ++attempts;
+  await desktop.storage.setItem("attempts", String(count));
+  await new Promise<void>((resolve) => setTimeout(resolve, 280));
+  if (count === 1) return false;
+  if (count === 2) throw Error("simulated disk failure");
+  const path = desktop.dataDir + "/" + name;
+  await desktop.atomic(path, csv);
+  await desktop.storage.setItem("name", name);
+  await desktop.storage.setItem("csv", await desktop.readText(path));
+  return true;
+};
+start(undefined, "desktop");

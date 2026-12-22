@@ -33,7 +33,7 @@ for (const day of [
     const parsed = recoverHistory(
       JSON.stringify([...days, { day, rows: swapped }]),
     );
-    const result = record(parsed.rows, { day: "2025-12-19", rows });
+    const result = record(parsed.rows, { day: "2025-03-01", rows });
     const delta = summarize(rows, result.prior.rows, true);
     console.log(
       JSON.stringify(day),
@@ -54,7 +54,7 @@ test("闰日保留，非法整包不覆盖", () => {
     const parsed = recoverHistory(JSON.stringify([{ day, rows: swapped }]));
     assert.equal(parsed.skipped, 0);
     assert.equal(
-      record(parsed.rows, { day: "2025-12-19", rows }).prior.day,
+      record(parsed.rows, { day: day.slice(0, 4) + "-03-01", rows }).prior.day,
       day,
     );
   }

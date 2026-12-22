@@ -1,0 +1,136 @@
+import { test, open } from "nsh/test";
+import { initial } from "./src/core/library";
+import {
+  prepareOutline,
+  materialText,
+  materialReferences,
+  pinMaterial,
+} from "./src/core/materials";
+
+test("大纲资料候选 · 本地合成书库", async () => {
+  const data = initial(),
+    b = data.books[0];
+  data.preferences.theme = "light";
+  b.name = "漫长的潮汐";
+  b.chapters[0].title = "第一章 退潮";
+  b.cards.push({
+    kind: "大纲",
+    materialId: 12,
+    title: "雾港的灯塔",
+    content: "江行在涨潮前回到港口，登上灯塔。",
+    removed: false,
+  });
+  const step = {
+    call: { name: "read_references", args: {} },
+    result: materialReferences(b, b.cards),
+  };
+  const material = prepareOutline(
+    b,
+    b.cards,
+    {
+      outlineId: "12",
+      title: "雾港的灯塔",
+      content:
+        "江行在涨潮前赶回港口。废弃的灯塔亮了三次，正是父亲教过他的求救信号。\n他爬到塔顶，发现电缆早已切断，灯座上却留着一枚温热的铜扣。",
+    },
+    [step],
+  );
+  pinMaterial(b, b.cards, material);
+  const question = "修改《雾港的灯塔》的大纲，给父亲的失踪留一条线索。";
+  b.runs.push({
+    task: "写作对话",
+    model: "创作助手",
+    inputTokens: 180,
+    outputTokens: 96,
+    time: Date.now(),
+    applied: false,
+    turn: { thread: "1", question, title: "雾港的灯塔", material },
+    output: materialText(material),
+  });
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1216,
+    height: 780,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.waitFor("采用资料候选");
+  await a.wait(350);
+  await a.screenshot("./outline.png");
+  await a.press("编辑资料候选");
+  await a.waitFor("预览资料");
+  await a.wait(400);
+  await a.screenshot("./outline-edit.png");
+  await a.press("预览资料");
+  await a.waitFor("确认保存资料");
+  await a.wait(400);
+  await a.screenshot("./outline-confirm.png");
+});
+
+import { expect } from "nsh/test";
+test("计划写入前后 · 卷末空白章和追加章", async () => {
+  const data = initial(),
+    b = data.books[0];
+  b.name = "漫长的潮汐";
+  data.preferences.theme = "light";
+  const raw = JSON.stringify(data);
+  const steps = [
+    { name: "read_book", arguments: { view: "chapters" } },
+    {
+      name: "plan_chapters",
+      arguments: {
+        volumeId: "1",
+        chapters: [
+          {
+            title: "雾港",
+            summary:
+              "江行上岸前，停用七年的灯塔突然亮起，打出父亲教过他的求救信号。",
+            beats: ["海雾中辨认信号", "发现被剪断的电缆"],
+          },
+          {
+            title: "逆潮",
+            summary: "守灯人交给江行一本潮汐簿，末页写着他明天的航程。",
+          },
+        ],
+      },
+    },
+  ];
+  const route = "POST http://127.0.0.1:11434/api/chat";
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1216,
+    height: 950,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {
+      [route]: () => ({
+        body: {
+          done: true,
+          message: {
+            role: "assistant",
+            content: "",
+            tool_calls: [{ function: steps.shift() }],
+          },
+        },
+      }),
+    },
+  });
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.type("id:agentModel", "本地示例");
+  await a.type("id:studioQuestion", "请写前两章的章纲，第一章在灯塔留下线索。");
+  await a.press("预览本书工具对话");
+  await a.press("确认请求工具对话");
+  await a.waitFor("本书工具 · 章节目录");
+  await a.press("确认回传本次结果");
+  await a.waitFor("写入目录");
+  await a.wait(480);
+  await a.screenshot("./plan.png");
+  await a.press("写入目录");
+  await a.waitFor("已把 2 章章纲写进目录，作者可在目录里改。");
+  await a.wait(550);
+  await a.waitFor("已保存");
+  expect(a.texts().some(t=>t.includes("第2章 逆潮"))).toBe(true);
+  await a.screenshot("./planned.png");
+});

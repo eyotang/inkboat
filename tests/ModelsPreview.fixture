@@ -1,0 +1,80 @@
+import { test, open, expect } from "nsh/test";
+let saved: Record<string, string> = {};
+async function start(storage: Record<string, string> = {}) {
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    network: {},
+    storage,
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("模型管理");
+  const press = async (id: string) => {
+    await a.press("id:" + id);
+    await a.wait(50);
+  };
+  const snap = async (name: string) => {
+    await a.wait(305);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  const fill = async (kind: string) => {
+    const label = kind === "text" ? "云舟写作" : "云舟画师";
+    if (a.value("id:model-name")) await a.clear("id:model-name");
+    await a.type("id:model-name", label);
+    if (a.value("id:model-code")) await a.clear("id:model-code");
+    await a.type("id:model-code", "yunzhou-" + kind);
+  };
+  const save = async () => {
+    await press("model-save");
+    await a.waitUntil(() => !a.shows("id:model-dialog"));
+  };
+  await a.waitFor("id:models-add");
+  return { a, press, snap, save, fill };
+}
+test("模型管理空状态、供应商和高级设置", async () => {
+  const { a, press, snap, save, fill } = await start();
+  await snap("empty");
+  await press("models-add");
+  await snap("add");
+  for (const id of ["deepseek", "claude", "custom", "local"]) {
+    await press("model-provider-" + id);
+    await snap(id);
+  }
+  await fill("text");
+  await press("model-advanced");
+  await a.scroll("id:model-scroll", 2000);
+  await snap("advanced");
+  await save();
+  saved = a.storage();
+  expect(a.requests().length).toBe(0);
+});
+test("重开模型管理，选择默认、添加图像、搜索、编辑和删除确认", async () => {
+  const { a, press, snap, save, fill } = await start(saved);
+  await a.waitFor("云舟写作");
+  await snap("configured");
+  await press("models-default-workflow_book");
+  await snap("choice");
+  await a.press("云舟写作 · 自定义");
+  await snap("selected");
+  await press("models-add-image_generation");
+  await snap("image");
+  await press("model-provider-local");
+  await fill("image");
+  await save();
+  await a.wait(3550);
+  await snap("library");
+  await a.type("id:modelSearch", "yunzhou-text");
+  await snap("filtered");
+  await press("models-edit-text-0");
+  await snap("edit");
+  await press("model-close");
+  await press("models-toggle-text-0");
+  await a.wait(3550);
+  await snap("disabled");
+  await press("models-delete-text-0");
+  await snap("delete");
+});

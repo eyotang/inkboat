@@ -1,0 +1,48 @@
+// Hold the first chapter until pause. The second call returns a short
+// result, which triggers the normal quality review without a model server.
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+function App() {
+  let n = 0;
+  const app = createApplication(desktop, {
+    qimao: async () => [],
+    sound: { play() {}, async set() {} },
+    async runLocal() {
+      throw Error("Unexpected service call");
+    },
+    async streamLocal(model, input, chunk, signal, options) {
+      if (options?.workflowScene !== "建书·正文")
+        throw Error("Unexpected scene");
+      const output =
+        ++n === 1
+          ? "灯影一晃，墙上的挂钟停在了三点。"
+          : "他低头看了一眼表。\n“是我。”";
+      chunk(output);
+      if (n === 1)
+        await new Promise<void>((resolve) =>
+          signal?.addEventListener("abort", () => resolve()),
+        );
+      return {
+        model,
+        task: "正文",
+        time: Date.now(),
+        inputTokens: 0,
+        outputTokens: 0,
+        applied: false,
+        output,
+      };
+    },
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

@@ -31,6 +31,7 @@ for (const day of [
     let n = 0;
     const a = await open("./RankProbe.tsx", {
       platform: "macos",
+      clock:{time:new Date(leap?"2024-03-01T12:00:00":"2025-03-01T12:00:00")},
       width: 1100,
       height: 900,
       storage: { [key]: raw },

@@ -1,0 +1,154 @@
+import { dayKey } from "./src/core/rankHistory";
+import { rankDates } from "./src/core/rankAnalysis";
+import { initial, chapter } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  pack,
+  unpack,
+} from "./src/exchange/archive";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        const pkg = unpack(exportArchive(d));
+        delete pkg.files["local-storage.json"];
+        const rows: { key: string; value: any }[] = [];
+        const dates = rankDates(dayKey(new Date()), 7);
+        const names = [
+          "渡口飞灯",
+          "晚风入梦",
+          "小城来信",
+          "天外山",
+          "回声之外",
+          "秋山有约",
+          "春日邮局",
+          "江畔",
+          "风雪灯塔",
+          "长街夜话",
+        ];
+        rows.push({
+          key: "settings",
+          value: { mode: "off", viewedSourceIds: [1, 2, 6, 23, 25] },
+        });
+        for (const [n, sourceId] of [1, 2, 6, 23, 25].entries()) {
+          for (const [j, statDate] of dates.entries()) {
+            const items = names.slice(0, 10 - n).map((_, i) => {
+              const k = (i + j) % (10 - n);
+              return {
+                bookTitle:
+                  names[k] +
+                  (n ? " · " + ["", "玄幻", "末世", "长篇", "短篇"][n] : ""),
+                bookId: String(100 + n * 20 + k),
+                authorName: ["霜桥", "陆江", "林语", "沐风"][k % 4],
+                rankNo: i + 1,
+                metricValue: (30 - i - n) * 10000,
+                metricText: String(30 - i - n) + "万",
+                categoryName: [
+                  "都市高武",
+                  "玄幻脑洞",
+                  "科幻末世",
+                  "仙侠",
+                  "都市",
+                ][n],
+                coverUrl: "local-test",
+              };
+            });
+            rows.push({
+              key: "snap:" + sourceId + ":" + statDate,
+              value: {
+                sourceId,
+                statDate,
+                fetchedAt: Date.parse(statDate),
+                items,
+              },
+            });
+          }
+        }
+        pkg.files["idb/rank.json"] = new TextEncoder().encode(
+          JSON.stringify({
+            db: "ew-local-rank",
+            store: "kv",
+            keyPath: null,
+            records: rows,
+          }),
+        );
+        const incoming = pack(pkg);
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const files = await desktop.rankFiles();
+        if (files.length !== 5) throw Error("rank");
+        console.log("PASS verified five history files");
+        await desktop.storage.setItem("probe.done", "1");
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const saved = importArchive(await desktop.readBytes(path), "probe");
+          const safety = path.includes("/砚舟安全备份-");
+          if (
+            !safety &&
+            (saved.ranks?.count !== 35 ||
+              saved.ranks.settings?.mode !== "off" ||
+              saved.ranks.histories.get(1)?.[0].easyRank?.items[0].coverUrl !==
+                "local-test")
+          )
+            throw Error("ZIP");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            saved.ranks?.count ?? 0,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            "1",
+          );
+        }
+      },
+    },
+    {
+      fanqie: async () => {
+        throw Error("offline");
+      },
+      qidian: async () => {
+        throw Error("offline");
+      },
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

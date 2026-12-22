@@ -1,3 +1,4 @@
+import { isRemote } from "../core/providers";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { View, Text } from "nsh";
@@ -9,12 +10,12 @@ export function Sparks(p: { app: ApplicationState }) {
   return (
     <View class="gap-1">
       <View class="flex-row flex-wrap gap-2">
-        <Action label="全部标签" run={() => c.tag.set("")} />
+        <Action compact selected={!c.tag()} label="全部标签" run={() => c.tag.set("")} />
         {c.tags().map((t) => (
-          <Action label={"#" + t} run={() => c.tag.set(t)} />
+          <Action compact selected={c.tag() === t} label={"#" + t} run={() => c.tag.set(t)} />
         ))}
         <Action
-          label="每日推荐与速存"
+          compact selected={c.sparkOpen()} label="每日推荐与速存"
           run={() => {
             m.reset();
             c.sparkOpen.set(!c.sparkOpen());
@@ -35,7 +36,7 @@ export function Sparks(p: { app: ApplicationState }) {
             标签 · {tagOf(m.draft()) || "未分类"}
           </Text>
           <Action
-            label="保存灵感"
+            tone="primary" label="保存灵感"
             run={() => {
               m.save();
               c.tag.set("");
@@ -46,7 +47,7 @@ export function Sparks(p: { app: ApplicationState }) {
           {m.preview() ? (
             <View>
               <Text class="dark:text-white">{m.preview()}</Text>
-              <Action label="确认本机推荐" run={m.generate} />
+              <Action tone="primary" label={isRemote(p.app.assistant.model())?"核对云端请求":"确认本机推荐"} run={m.generate} />
             </View>
           ) : null}
           {m.answer() ? (

@@ -40,6 +40,8 @@ export function createJournal({ b, edit, ready }: Session, disk: Desktop) {
     report.close();
     edit(() => {
       (current.studyNotes ??= {})[key] = text;
+      const project=b().studyProject;
+      if(project)project.updated=new Date().toISOString();
     });
   }
   function rate(score?: number) {
@@ -47,6 +49,8 @@ export function createJournal({ b, edit, ready }: Session, disk: Desktop) {
     if (!ready() || !current || whole()) return;
     report.close();
     edit(() => {
+      const project=b().studyProject;
+      if(project)project.updated=new Date().toISOString();
       if (score) current.pace = score;
       else delete current.pace;
     });

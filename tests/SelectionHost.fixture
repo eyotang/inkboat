@@ -1,0 +1,50 @@
+// Offline macOS host. Only the final scenario enables the fixture model.
+// The first partial answer resolves after Stop to test stale-result handling.
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+function App() {
+  let n = 0;
+  const app = createApplication(desktop, {
+    qimao: async () => [],
+    sound: { play() {}, async set() {} },
+    async runLocal() {
+      throw Error("Unexpected service call");
+    },
+    async streamLocal(model, input, chunk, signal, options) {
+      if (
+        model !== "fixture" ||
+        options?.workflowScene !== "润色" ||
+        !input.endsWith("【选中文本】\n林舟把信折好，压在杯底。")
+      )
+        throw Error("Unexpected model, selection or scene");
+      const output =
+        ++n === 1 ? "林舟折起那封信，" : "林舟折起那封信，拿茶杯压住了信角。";
+      chunk(output);
+      if (n === 1)
+        await new Promise<void>((resolve) =>
+          signal?.addEventListener("abort", () => resolve()),
+        );
+      return {
+        model,
+        task: "正文",
+        time: Date.now(),
+        inputTokens: 0,
+        outputTokens: 0,
+        applied: false,
+        output,
+      };
+    },
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

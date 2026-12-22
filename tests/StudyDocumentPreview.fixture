@@ -1,0 +1,54 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("原生 DOCX 与 EPUB 同文复用，改稿另建", async () => {
+  const d = initial();
+  delete d.starterId;
+  d.preferences.theme = "system";
+  d.books[0].name = "海风";
+  d.books[0].chapters[0].body = "原稿";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function shot(name: string) {
+    await a.wait(450);
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.press("id:rail-竞品拆书");
+  await a.press("选择文件");
+  await a.waitFor("项目已创建");
+  await shot("docx");
+  const initialCopy = JSON.parse(a.storage()["probe.saved"]!);
+  expect(initialCopy.books[1].studyProject.fingerprint.sourceHash.length).toBe(
+    64,
+  );
+  expect(initialCopy.index).toBe(0);
+  expect(initialCopy.books.length).toBe(2);
+  await a.press("重新上传");
+  await a.press("选择文件");
+  await a.waitFor("已找到相同内容，沿用已有拆书项目和进度。");
+  await shot("reuse");
+  await a.press("重新上传");
+  await a.press("选择文件");
+  await a.waitFor("项目已创建");
+  await a.press("查看章节预览");
+  await a.press("末章");
+  await a.waitFor("预览 2 / 2 · 第二章 归");
+  await shot("epub");
+  await a.press("进入拆解工作台");
+  await a.waitFor("江上修订");
+  await a.waitFor("已保存");
+  const saved = JSON.parse(a.storage()["probe.saved"]!);
+  expect(saved.books.length).toBe(3);
+  const body = (i: number) =>
+    saved.books[i].chapters.map((c: { body: string }) => c.body).join("|");
+  expect(body(0)).toBe("原稿");
+  expect(body(1)).toBe("江上 “一叶舟”|月落西山。");
+  expect(body(2)).toBe(body(1).replace("月落西山", "月升东海"));
+  expect(a.requests().length).toBe(0);
+});

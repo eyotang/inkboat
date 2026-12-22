@@ -1,3 +1,5 @@
+import { libraryLock, ChangedLibrary } from "./libraryLock.ts";
+import { appendStudy, receiveStudies, receiveStudyProgress } from "../core/studyMerge.ts";
 import { appendLibrary } from "../core/identity.ts";
 import { createIntegrity } from "./integrity.ts";
 import { decode, type Library } from "../core/library.ts";
@@ -18,9 +20,11 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
   const integrity = createIntegrity(disk);
   const mainPath = dataDir + "/inkboat-library.json",
     backupPath = dataDir + "/inkboat-recovery.json";
+  const guard = libraryLock(disk, mainPath, backupPath);
   let primary = Promise.resolve(),
     pending = Promise.resolve();
   let single: string | null = null;
+  let restoreCopy: { revision: number; hash: string } | undefined;
   let revision = 0,
     completion: number | undefined;
   let outcome: Outcome = {
@@ -71,6 +75,13 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       await storage.removeItem(journal);
   }
   async function load() {
+    return guard.exclusive(async () => {
+      const result = await loadRecords();
+      await guard.remember();
+      return result;
+    });
+  }
+  async function loadRecords() {
     const previous = dataDir ? await storage.getItem("zip.previous") : null;
     const previousPath =
       previous &&
@@ -152,7 +163,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
           await storage.removeItem(journal);
       }
     }
-    return { data, previousPath, status: outcome.status };
+    return { data, previousPath, status: outcome.status, fresh: raw === null };
   }
   // Retry the exact bytes loaded, without normalizing or rewriting the only good record.
   function retrySingle() {
@@ -184,11 +195,164 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     });
     return true;
   }
-  function save(raw: string) {
+  function failedWrite(error: unknown) {
+    outcome = {
+      primary: "failed",
+      copy: "unchecked",
+      status:
+        error instanceof ChangedLibrary
+          ? "保存失败，" + error.message
+          : "保存失败，请复制备份",
+    };
+    report(outcome.status);
+  }
+  // The lock spans the intent, primary rename, and recovery copy. Even when
+  // another local edit arrives mid-write, finish this pair before releasing.
+  async function persistLocked(raw: string, id: number) {
+    try {
+      await integrity.prepare(raw);
+      await atomic(mainPath, raw);
+      await storage.setItem(key, "@file");
+      try {
+        await saveCopy(raw, id);
+        outcome = saved("saved");
+      } catch {
+        outcome = saved("failed");
+      }
+    } finally {
+      await guard.remember();
+    }
+    if (id === revision) report(outcome.status);
+  }
+  type Book = Library["books"][number];
+  // Poll only on the study page. Never acknowledge a changed version if the
+  // user edited during I/O, or if the two durable copies do not agree.
+  async function refreshStudy(
+    read: () => Library,
+    publish: (next: Library) => void,
+    valid: () => boolean,
+  ) {
+    if (!guard.enabled || !valid()) return false;
+    const settled = await drain();
+    if (settled.primary === "failed" || settled.copy === "failed") return false;
+    return guard.exclusive(async () => {
+      const state = await guard.inspect();
+      if (!state.changed || !valid() || revision !== settled.revision) return false;
+      if (!state.raw || state.raw !== state.copy) throw new ChangedLibrary();
+      const next = receiveStudyProgress(read(), decode(state.raw));
+      if (!next) throw new ChangedLibrary();
+      guard.accept(state.stamp);
+      integrity.remember(state.raw);
+      revision++;
+      outcome = saved("saved");
+      publish(next);
+      return true;
+    });
+  }
+  async function checkStudy() {
+    if (!guard.enabled) return;
+    const settled = await drain();
+    if (settled.primary === "failed" || settled.copy === "failed") throw new UnsavedRevision();
+    await guard.exclusive(async () => {
+      if (revision !== settled.revision) throw new UnsavedRevision();
+      await guard.check();
+    });
+  }
+  async function importStudy(
+    current: () => Library,
+    candidate: Book,
+    find: (books: Book[]) => Book | undefined,
+    publish: (next: Library) => void,
+    valid: () => boolean,
+  ) {
+    const settled = await drain();
+    if (!guard.enabled || settled.primary === "failed")
+      throw new UnsavedRevision();
+    const work = guard.exclusive(async () => {
+      const state = await guard.inspect();
+      if (!valid() || revision !== settled.revision)
+        throw new UnsavedRevision();
+      if (state.changed && (!state.raw || state.raw !== state.copy))
+        throw new ChangedLibrary();
+      const external = state.changed ? decode(state.raw) : undefined;
+      const result = appendStudy(current(), external, candidate, find);
+      if (!result) throw new ChangedLibrary();
+      if (external) integrity.remember(state.copy);
+      clearTimeout(completion);
+      const id = ++revision;
+      if (result.reused) {
+        guard.accept(state.stamp);
+        if (external) {
+          outcome = saved("saved");
+          publish(result.next);
+        }
+        report(outcome.status);
+        return result;
+      }
+      single = null;
+      restoreCopy = undefined;
+      const raw = JSON.stringify(result.next);
+      report("保存中");
+      publish(result.next);
+      try {
+        await persistLocked(raw, id);
+      } catch (error) {
+        if (id === revision) failedWrite(error);
+      }
+      return result;
+    });
+    primary = Promise.all([primary, work.catch(() => {})]).then(() => {});
+    return work;
+  }
+  function save(
+    raw: string,
+    selection?: {
+      current: () => Library;
+      publish: (next: Library) => void;
+    },
+  ) {
     single = null;
+    restoreCopy = undefined;
     const id = ++revision;
     clearTimeout(completion);
     report("保存中");
+    if (guard.enabled) {
+      primary = primary
+        .then(async () => {
+          if (id !== revision) return;
+          await pending;
+          await guard.exclusive(async () => {
+            if (!selection) await guard.check();
+            else {
+              // A different window may have appended a study between our
+              // successful import and the author opening the workbench.
+              const state = await guard.inspect();
+              if (id !== revision) return;
+              if (state.changed) {
+                const local = selection.current();
+                if (
+                  !state.raw ||
+                  state.raw !== state.copy ||
+                  !local.books[local.index]?.studySource ||
+                  JSON.stringify(local) !== raw
+                )
+                  throw new ChangedLibrary();
+                const next = receiveStudies(local, decode(state.raw));
+                if (!next) throw new ChangedLibrary();
+                raw = JSON.stringify(next);
+                integrity.remember(state.copy);
+                guard.accept(state.stamp);
+                selection.publish(next);
+              }
+            }
+            if (id === revision) await persistLocked(raw, id);
+          });
+        })
+        .catch((error) => {
+          if (id === revision) failedWrite(error);
+        });
+      return;
+    }
     primary = primary
       .then(async () => {
         if (id !== revision) return;
@@ -266,34 +430,77 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     if (!dataDir) throw Error();
     const settled = await drain();
     if (settled.primary === "failed") throw new UnsavedRevision();
-    clearTimeout(completion);
-    report("正在提交恢复");
-    try {
-      if ((await storage.getItem(key)) !== "@file")
-        await atomic(mainPath, before);
-      await storage.setItem(key, "@file");
-      if (safety) await storage.setItem("zip.previous", safety);
-      await integrity.prepare(raw);
-      await storage.setItem(journal, "1");
+    return guard.exclusive(async () => {
+      await guard.check();
+      if (settled.revision !== revision) throw new UnsavedRevision();
       try {
-        await atomic(mainPath, raw);
-      } catch (error) {
-        if ((await readText(mainPath)) !== raw) throw error;
+        clearTimeout(completion);
+        report("正在提交恢复");
+        try {
+          if ((await storage.getItem(key)) !== "@file")
+            await atomic(mainPath, before);
+          await storage.setItem(key, "@file");
+          if (safety) await storage.setItem("zip.previous", safety);
+          await integrity.prepare(raw);
+          await storage.setItem(journal, "1");
+          try {
+            await atomic(mainPath, raw);
+          } catch (error) {
+            if ((await readText(mainPath)) !== raw) throw error;
+          }
+        } catch (error) {
+          report(settled.status);
+          throw error;
+        }
+        restoreCopy = undefined;
+        const applied = ++revision;
+        publish();
+        report("已提交，正在写入副本");
+        try {
+          await saveCopy(raw, applied);
+          outcome = saved("saved");
+        } catch {
+          outcome = saved("failed");
+          restoreCopy = { revision: applied, hash: disk.fingerprint(raw) };
+        }
+        report(outcome.status);
+        return outcome;
+      } finally {
+        await guard.remember();
       }
-    } catch (error) {
-      report(settled.status);
-      throw error;
-    }
-    const applied = ++revision;
-    publish();
-    report("已提交，正在写入副本");
-    try {
-      await saveCopy(raw, applied);
-      outcome = saved("saved");
-    } catch {
-      outcome = saved("failed");
-    }
-    report(outcome.status);
+    });
+  }
+  // Only retry the copy from this restore, without rewriting the primary.
+  // A later edit takes ownership of both files and invalidates this retry.
+  async function retryRestoredCopy() {
+    const task = restoreCopy;
+    if (!task || task.revision !== revision) return;
+    pending = pending.then(() =>
+      guard
+        .exclusive(async () => {
+          await guard.check();
+          if (task !== restoreCopy || revision !== task.revision) return;
+          try {
+            const raw = await readText(mainPath);
+            if (
+              disk.fingerprint(raw) !== task.hash ||
+              (await storage.getItem(key)) !== "@file" ||
+              revision !== task.revision
+            )
+              return;
+            await saveCopy(raw, task.revision);
+            await guard.remember();
+            if (revision !== task.revision) return;
+            restoreCopy = undefined;
+            outcome = saved("saved");
+            report(outcome.status);
+          } catch {
+            // Keep the failure visible to the close guard.
+          }
+        })
+        .catch(() => {}),
+    );
+    await pending;
   }
   async function resolveConflict(
     conflict: Conflict,
@@ -343,7 +550,12 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return safety;
   }
   return {
+    refreshStudy,
+    checkStudy,
+    importStudy,
+    guarded: guard.enabled,
     retrySingle,
+    retryRestoredCopy,
     resolveConflict,
     load,
     save,

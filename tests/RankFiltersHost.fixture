@@ -1,0 +1,67 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function Host() {
+  const app = createApplication(
+    {
+      ...desktop,
+      async saveRankCsv(name, csv) {
+        if (
+          !name.includes("都市") ||
+          csv.split("\n").length !== 2 ||
+          !csv.includes("2,晚风穿过长街,林白,都市,")
+        )
+          throw Error("CSV");
+        const path = desktop.dataDir + "/" + name;
+        await desktop.atomic(path, csv);
+        if ((await desktop.readText(path)) !== csv) throw Error("readback");
+        console.log("PASS CSV readback", name);
+        return true;
+      },
+    },
+    {
+      fanqie: async () => [],
+      qidian: async (code, page) => {
+        const titles = [
+          "深空来信",
+          "晚风穿过长街",
+          "日落电台",
+          "江海拾光",
+          "灯下故人",
+        ];
+        return [
+          {
+            id: String(page),
+            title: titles[page - 1],
+            category: page === 1 ? "未来世界" : "都市生活",
+            primary: page === 1 ? "科幻" : "都市",
+            author: ["石川", "林白", "叶青", "夏木", "江舟"][page - 1],
+            status: "连载中",
+            value: "",
+            intro: "合成榜单样本",
+          },
+        ];
+      },
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

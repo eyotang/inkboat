@@ -1,0 +1,17 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+desktop.dataDir = null;
+desktop.pick = async () => {
+  const bytes = new TextEncoder().encode(
+    "第一卷 海上\n第二章 雾笛\n一声短促的汽笛穿过浓雾。\n他收起缆绳，向对岸挥手。\n第二卷 靠岸\n第一章 归人\n木桥的尽头站着一个熟悉的身影。\n第二章 抵达\n天亮了。",
+  );
+  return {
+    name: "雾港续篇.txt",
+    file: {
+      size: bytes.length,
+      text: async () => new TextDecoder().decode(bytes),
+      arrayBuffer: async () => bytes.buffer,
+    },
+  };
+};
+start(undefined, "desktop");

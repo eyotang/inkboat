@@ -263,7 +263,7 @@ test("文档选择失败不建书，Markdown 独立建书源文重开", async ()
   const pick = "选择 Markdown、Word DOCX 或 EPUB 提取文字";
   a.onPick(() => [{ name: "坏.docx", data: new Uint8Array([1, 2]) }]);
   await a.press(pick);
-  await a.waitFor("文档无法读取，请检查 UTF-8、带 BOM 的 UTF-16 文本、DOCX 或 EPUB");
+  await a.waitFor("文档无法读取，请检查 UTF-8、UTF-16、GB18030 文本、DOCX 或 EPUB");
   expect(a.shows("另建拆解作品")).toBe(false);
   const body = "# 渡口\n**原文**";
   a.onPick(() => [{ name: "合成.md", data: new TextEncoder().encode(body) }]);

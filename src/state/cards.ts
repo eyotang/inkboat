@@ -1,3 +1,4 @@
+import { inspirationCards, reviseInspiration } from "../core/inspiration";
 import { bookLabel } from "../core/identity";
 import type { Profile } from "../core/character";
 import { signal, computed } from "nsh";
@@ -14,7 +15,7 @@ import type { Navigation } from "./navigation";
 import type { createAssistant } from "./assistant";
 
 export function createCards(
-  { b, data, edit, ready, provenance }: Session,
+  { b, data, edit, ready, provenance, access }: Session,
   nav: Navigation,
   assistant: ReturnType<typeof createAssistant>,
 ) {
@@ -26,8 +27,19 @@ export function createCards(
   const owner = () =>
     global() ? data().books.find((x) => x.cards.includes(selected()!)) : b();
   const selected = signal<Card | null>(null);
+  const collection = () => {
+    if (shared()) return data().prompts;
+    if (
+      global() &&
+      kind() === "灵感" &&
+      selected() &&
+      data().inspirations.includes(selected()!)
+    )
+      return data().inspirations;
+    return owner()?.cards;
+  };
   const active = () =>
-    (shared() ? data().prompts : owner()?.cards)?.find(
+    collection()?.find(
       (x) => x === selected() && x.kind === kind() && x.removed === removed(),
     );
   const editing = computed<boolean>(() => !!active());
@@ -49,7 +61,14 @@ export function createCards(
         delete link.syncJot;
         if (!link.title || link.title === "灵感速记") link.title = title;
       } else
-        b().cards.push({ kind: "灵感", title, content, tag, removed: false });
+        b().cards.push({
+          kind: "灵感",
+          title,
+          content,
+          tag,
+          removed: false,
+          sparkUpdated: Date.now(),
+        });
       b().jot = "";
     });
   }
@@ -71,30 +90,23 @@ export function createCards(
     });
   }
   const source = (card: Card) => {
+    if (data().inspirations.includes(card)) return "全库灵感";
     const item = data().books.find((x) => x.cards.includes(card));
     return item && bookLabel(data(), item);
   };
   const tag = signal(""),
     sparkOpen = signal(false);
-  const matches = () =>
-    findCards(
-      shared()
-        ? data().prompts
-        : global()
-          ? data().books.flatMap((x) => x.cards)
-          : b().cards,
-      kind(),
-      query(),
-      removed(),
-    );
+  const pool = () => {
+    if (shared()) return data().prompts;
+    if (!global()) return b().cards;
+    return kind() === "灵感"
+      ? inspirationCards(data())
+      : data().books.flatMap((x) => x.cards);
+  };
+  const matches = () => findCards(pool(), kind(), query(), removed());
   const labels = computed<Map<Card, string>>(() =>
     cardLabels(
-      (shared()
-        ? data().prompts
-        : global()
-          ? data().books.flatMap((x) => x.cards)
-          : b().cards
-      ).filter((c) => c.kind === kind() && c.removed === removed()),
+      pool().filter((c) => c.kind === kind() && c.removed === removed()),
     ),
   );
   const results = () =>
@@ -131,8 +143,9 @@ export function createCards(
     const card = active();
     if (!card || card.removed) return;
     edit(() => {
-      card[key] = value;
-      if (card.kind === "灵感") card.tag = tagOf(card.content);
+      if (card.kind === "灵感" && key === "content")
+        reviseInspiration(card, value);
+      else card[key] = value;
       if (card.syncJot && key === "content") owner()!.jot = value;
     });
   }
@@ -147,21 +160,25 @@ export function createCards(
   }
   function move(step: 1 | -1) {
     const card = active();
-    if (card)
-      edit(() =>
-        shiftCard(shared() ? data().prompts : owner()!.cards, card, step),
-      );
+    if (card) edit(() => shiftCard(collection()!, card, step));
   }
   function compose(text: string, selection = false, temperature?: number) {
     if (!selection) assistant.selection.reset();
     if (!ready()) return;
     nav.enter();
     assistant.review(null);
-    assistant.idea.set(text, temperature);
+    assistant.idea.set(text, temperature, !selection);
     nav.section.set("模型草稿");
   }
   function shortcut(word: boolean) {
-    if (!ready() || nav.shelf() || nav.panel() || nav.richVisible()) return;
+    if (
+      !ready() ||
+      nav.shelf() ||
+      nav.panel() ||
+      nav.richVisible() ||
+      access.actionLocked()
+    )
+      return;
     if (word) show("词库");
     else compose(assistant.selection.capture(), true);
   }

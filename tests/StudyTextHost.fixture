@@ -1,0 +1,20 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+const data = Uint8Array.from([181, 218, 210, 187, 213, 194, 32, 186, 211, 10, 180, 172, 196, 239, 176, 162, 199, 224, 202, 213, 198, 240, 214, 241, 184, 221, 163, 172, 212, 218, 190, 201, 182, 201, 191, 218, 181, 200, 208, 197, 161, 163, 10, 181, 218, 182, 254, 213, 194, 32, 208, 197, 10, 208, 197, 183, 226, 201, 207, 214, 187, 208, 180, 193, 203, 210, 187, 184, 246, 149, 50, 130, 54, 215, 214, 161, 163, 10, 181, 218, 200, 253, 213, 194, 32, 201, 189, 10, 203, 253, 180, 211, 201, 189, 182, 165, 205, 251, 185, 253, 200, 165, 163, 172, 191, 180, 188, 251, 189, 173, 208, 196, 193, 193, 215, 197, 210, 187, 213, 181, 181, 198, 161, 163]);
+let picks=0;
+desktop.pick = async () => {
+  const first=++picks===1;
+  const bytes=first?data:new TextEncoder().encode("# 第一章 河\n船娘**阿青**收起竹篙，在旧渡口等信。\n# 第二章 信\n信封上只写了一个𠀀字。\n# 第三章 山\n她从山顶望过去，看见江心亮着一盏灯。");
+  return { name: first?"旧渡口.txt":"渡口校对版.md",
+    file:{size:bytes.length,async arrayBuffer(){return bytes.buffer;},async text(){throw Error();}}};
+};
+const atomic = desktop.atomic;
+desktop.atomic = async (path, raw) => {
+  await atomic(path, raw);
+  if (path.endsWith("/inkboat-library.json")) {
+    const stored = await desktop.readText(path);
+    if (stored !== raw) throw Error("主库回读不一致");
+    await desktop.storage.setItem("probe.saved", stored);
+  }
+};
+start(undefined, "desktop");

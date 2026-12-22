@@ -1,0 +1,127 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { positionStorageKey } from "./src/core/writingPosition";
+test("光标与滚动位置在切章、退出作品和清空后恢复", async () => {
+  const data = initial(),
+    b = data.books[0],
+    c = b.chapters[0];
+  b.name = "远山来信";
+  b.miaobi = [];
+  data.preferences.theme = "light";
+  data.preferences.typewriter = 50;
+  data.preferences.focusMode = true;
+  c.title = "第1章 旧道";
+  c.body = [
+    "雨在半夜停了。",
+    "他把最后一封信放进帆布包，跨上那辆旧单车。",
+    "山路上还积着水。",
+    "风吹过竹林，细密的水珠落在他的发梢。",
+    "走到石桥的时候，天已微微发白。",
+    "桥下有人在洗衣裳。",
+    "“今天又去送信？”",
+    "他停下来，点了点头。",
+    "“往哪儿去？”",
+    "“北边。”",
+    "妇人抬起头来。",
+    "“那边的路，早就断了。”",
+    "他有些迟疑地望了一眼远山。",
+    "山顶的云层正缓慢散开。",
+    "他从衣袋里摸出那张地图，沿折痕摊开。",
+    "那条小路还在。",
+    "一条细细的红线，绕过水库，一直通往山那边。",
+    "他收好地图，推着车上了坡。",
+    "一路上再没有碰见人。",
+    "到了正午，太阳出来了。",
+    "山间的雾散尽，露出远处灰白的屋顶。",
+    "他终于找到了那座村庄。",
+    "村头的老树下，坐着一个白发苍苍的老人。",
+    "那人也在望着他。",
+  ].join("\n");
+  const at = c.body.indexOf("那张地图");
+  c.bookmark = at;
+  b.chapters.push({
+    ...chapter(2),
+    title: "第2章 回音",
+    body: "信封上没有落款。",
+  });
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  const shot = async (name: string, body: string) => {
+    await a.wait(400);
+    expect(a.value("id:draft")).toBe(body);
+    const y = a.layout("id:chapterThumb")?.y;
+    console.log(
+      name,
+      "thumb",
+      y,
+      "focus",
+      a.layout("id:focusParagraph")?.y,
+      "length",
+      body.length,
+    );
+    await a.screenshot("./" + name + ".png");
+    return y;
+  };
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.press("回到本章标记");
+  await a.wait(350);
+  await a.scroll("id:draft", 530);
+  await a.wait(3250);
+  const y = await shot("before", c.body);
+  expect(y! > 170).toBe(true);
+  const rows = Object.values(JSON.parse(a.storage()[positionStorageKey])) as {
+    pos: number;
+    scrollTop: number;
+  }[];
+  console.log("saved", rows);
+  expect(rows[0].pos).toBe(at);
+  await a.press("id:chapter-1");
+  await shot("next", b.chapters[1].body);
+  await a.press("id:chapter-0");
+  expect(await shot("restored", c.body)).toBe(y);
+  await a.keyboard.press("x");
+  let body = c.body.slice(0, at) + "x" + c.body.slice(at);
+  await shot("input", body);
+  await a.press("书架");
+  await a.waitFor("继续写作");
+  await a.press("继续写作");
+  await a.waitFor("已回到上次编辑位置");
+  await shot("reopen", body);
+  await a.keyboard.press("y");
+  body = body.slice(0, at + 1) + "y" + body.slice(at + 1);
+  await shot("resume", body);
+  await a.press("id:chapter-1");
+  await a.wait(380);
+  await a.drag("id:draft", { x: 1, y: 0 });
+  await a.keyboard.press("mod+a");
+  await a.keyboard.press("backspace");
+  await shot("empty", "");
+  await a.press("id:chapter-0");
+  await a.wait(360);
+  await a.press("id:chapter-1");
+  await a.wait(380);
+  await a.keyboard.press("z");
+  await shot("first", "z");
+  await a.waitFor("已保存");
+  for (const slot of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe.chat." + slot]).books[0]
+      .chapters;
+    expect(saved[0].body).toBe(body);
+    expect(saved[1].body).toBe("z");
+    console.log(
+      "saved",
+      slot,
+      saved[0].body.slice(at - 4, at + 6),
+      saved[1].body,
+    );
+  }
+  expect(a.requests().length).toBe(0);
+}, 55000);

@@ -1,0 +1,71 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter } from "./src/core/library";
+import { studyHash } from "./src/exchange/breakdown";
+import { queueIndex, queueKey } from "./src/core/indexQueue";
+function story() {
+  const d = initial();
+  delete d.starterId;
+  d.books[0].name = "白露渡";
+  d.books[0].chapters = [
+    "渡船靠岸",
+    "船票丢了",
+    "旧友重逢",
+    "离港",
+    "旧宅来信",
+    "临江望月",
+    "水落石出",
+    "告别渡口",
+  ].map((body, i) => ({
+    ...chapter(i + 1),
+    body,
+    title: "渡口" + (i + 1),
+  }));
+  const b = d.books[0];
+  b.studySource = true;
+  const q = queueIndex(
+    b,
+    "index-fixture",
+    [1, 2, 3, 4, 5, 6, 7, 8],
+    studyHash,
+    2,
+    Date.now(),
+  );
+  return {
+    [queueKey(1)]: JSON.stringify(q),
+    "library.v1.backup": JSON.stringify(d),
+    "library.v1": JSON.stringify(d),
+    "model.local.scene.agent_indexer": "index-fixture",
+    "model.local.scene.analysis": "different-model",
+  };
+}
+test("八章整书等待共享索引锁，不占用普通拆解章节", async () => {
+  const a = await open("./App.tsx", {
+    width: 1400,
+    height: 930,
+    platform: "macos",
+    network: {},
+    storage: story(),
+  });
+  async function press(t: string) {
+    await a.waitFor(t);
+    await a.wait(320);
+    await a.press(t);
+  }
+  await a.waitFor("已保存");
+  await a.wait(450);
+  await a.press("id:rail-竞品拆书");
+  await a.waitFor("等待其他窗口完成章节索引");
+  await a.wait(350);
+  expect(!!a.storage()["probe.calls"]).toBe(false);
+  await a.screenshot("./waiting.png");
+  await press("节奏与对比");
+  await a.waitFor("正在续建章节索引 6 / 8");
+  await a.wait(250);
+  await a.screenshot("./six.png");
+  await a.waitFor("已生成 8 章的章节索引");
+  await a.waitFor("章节卡已齐");
+  await a.wait(420);
+  await a.screenshot("./result.png");
+  expect(a.storage()["probe.calls"]).toBe("8");
+  expect(!!a.storage()[queueKey(1)]).toBe(false);
+});

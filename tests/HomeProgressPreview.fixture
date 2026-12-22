@@ -1,0 +1,89 @@
+import { test, expect, open } from "nsh/test";
+import { initial, book } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+import { exportArchive, importArchive } from "./src/exchange/archive";
+test("恢复目标和今日统计，同一时间的作品按原顺序进入写作", async () => {
+  const lib = initial();
+  const now = new Date();
+  const day = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  Object.assign(lib.preferences, {
+    otherDaily: 2500,
+    modelDaily: 0,
+    theme: "system",
+  });
+  lib.books = ["山中来信", "海上列车", "春夜"].map((name, i) => ({
+    ...book(i + 1),
+    localBookId: i + 1,
+    name,
+    profile: {
+      ...profileDefaults(),
+      category: ["悬疑灵异", "科幻未来", "历史古代"][i],
+      intro: [
+        "山间小屋的灯亮了，门前却没有脚印。",
+        "开往北岛的末班车，驶进了雾海。",
+        "柳枝已绿。",
+      ][i],
+      created: now.getTime() - 3600000,
+      updated: now.getTime() - (i === 2 ? 2400000 : 300000),
+    },
+  }));
+  lib.books[0].chapters[0].body = "雾气绕过山腰，屋里传来三声叩响。";
+  lib.books[1].chapters[0].body = "海上的火车开了。";
+  lib.books[0].importedStats = { [day]: { manual: 1450, ai: 550 } };
+  const data = importArchive(exportArchive(lib), "preview").data;
+  data.index = 1;
+  data.preferences.theme = "system";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    colorScheme: "light",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  async function shot(name: string) {
+    await a.wait(400);
+    const bottom = (id: string) => {
+      const rect = a.layout("id:" + id)!;
+      return rect.y + rect.height;
+    };
+    if (name !== "resume") {
+      if (name === "narrow")
+        expect(bottom("homeTools") > bottom("homeNoteCard")).toBe(true);
+      else expect(bottom("homeTools")).toBe(bottom("homeNoteCard"));
+      console.log(
+        name,
+        bottom("homeTools"),
+        bottom("homeNoteCard"),
+        a.layout("id:homeNote")!.height,
+      );
+    }
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.waitFor("已完成古法码字目标 58%");
+  await a.waitFor("AI辅助生成占比 28%");
+  await a.waitFor("/ 4,000 字");
+  expect(a.layout("山中来信")!.y < a.layout("海上列车")!.y).toBe(true);
+  expect(a.shows("春夜")).toBe(false);
+  await shot("goals");
+  await a.setColorScheme("dark");
+  await shot("dark");
+  await a.setColorScheme("light");
+  await a.setViewport(1285, 790);
+  await shot("wrapped");
+  await a.setViewport(1100, 720);
+  await shot("narrow");
+  await a.setViewport(1512, 875);
+  await a.press("进入写作模式");
+  await a.waitFor("id:draft");
+  expect(a.value("id:draft")).toBe(lib.books[0].chapters[0].body);
+  await shot("resume");
+  expect(a.requests().length).toBe(0);
+});

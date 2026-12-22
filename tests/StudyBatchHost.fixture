@@ -1,0 +1,64 @@
+const replies = [
+  JSON.stringify({
+    summary: "船娘沿江点起四百盏灯，等待迟来的旧信。",
+    outline: [
+      {
+        title: "江边点灯",
+        startPara: 0,
+        endPara: 2,
+        text: "灯火引出故事的时间线。",
+      },
+    ],
+  }),
+  "invalid",
+  JSON.stringify({ summary: "河灯出现。" }),
+];
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (model, idea, task) => {
+          if (idea.includes("末段不外发") || task !== "拆解" || !replies.length)
+            throw Error("意外的拆解请求");
+          if (replies.length === 2)
+            await new Promise<void>((resolve) => setTimeout(resolve, 3600));
+          return {
+            model,
+            task,
+            time: Date.now(),
+            inputTokens: 1,
+            outputTokens: 1,
+            applied: false,
+            output: replies.shift()!,
+          };
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

@@ -1,0 +1,135 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+const lines = [
+  "暮色落在雾港。",
+  "旧钟敲了七下，渡口最后一班船还没有来。",
+  "林舟把信折好，压在杯底。",
+  "“你确定要等到天亮？”",
+  "他没有回答，只把灯芯拨亮了一点。",
+  "岸边的脚印消失在潮水里。",
+  "远处，终于传来了汽笛声。",
+];
+async function start(model = "") {
+  const data = initial();
+  data.preferences.theme = "light";
+  data.books[0].profile = profileDefaults();
+  data.books[0].name = "雾港来信";
+  data.books[0].chapters[0].body = lines.join("\n");
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: {
+      ...(model ? { "model.local.remembered": model } : {}),
+      "library.v1": raw,
+      "library.v1.backup": raw,
+    },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:formattedDraft");
+  const press = async (label: string) => a.press("id:bubble-" + label);
+  const select = async (index: number, partial = false) => {
+    await a.type("id:draft", "");
+    await a.keyboard.press("mod+up");
+    for (let n = 0; n < index; n++) await a.keyboard.press("down");
+    if (partial) await a.keyboard.press("right");
+    await a.keyboard.press("mod+shift+right");
+    if (partial) await a.keyboard.press("shift+left");
+    await a.waitFor("id:selectionMenu", { timeout: 1300 });
+    console.log("bounds", a.layout("id:draft"), a.layout("id:selectionMenu"));
+  };
+  const snap = async (name: string, body = lines.join("\n")) => {
+    await a.wait(380);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(body);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  return { a, press, select, snap };
+}
+
+const result = "林舟折起那封信，拿茶杯压住了信角。";
+test("改写后就地采纳与撤销重做", async () => {
+  const { a, select, press, snap } = await start("fixture");
+  await select(2);
+  await snap("selected");
+  await press("AI润色");
+  await snap("choices");
+  await press("润色");
+  await a.waitFor("id:reviewAccept");
+  const updated = lines.join("\n").replace(lines[2], result);
+  await snap("review", updated);
+  expect(a.layout("id:reviewAccept")!.clipped).toBe(false);
+  expect(a.layout("id:reviewDiscard")!.clipped).toBe(false);
+  expect(a.layout("id:rewriteReview")!.height >= 102).toBe(true);
+  console.log(
+    "review bounds",
+    a.layout("id:rewriteReview"),
+    a.layout("id:reviewOriginal"),
+    a.layout("id:reviewAccept"),
+  );
+  await a.press("id:reviewAccept");
+  await snap("adopted", updated);
+  await a.press("id:draft-undo");
+  await snap("undo");
+  await a.press("id:draft-redo");
+  await snap("redo", updated);
+});
+test("开头、结尾、段中划词及废弃", async () => {
+  const { a, select, press, snap } = await start("fixture");
+  for (const [n, name] of [
+    [0, "first"],
+    [6, "last"],
+    [2, "partial"],
+    [2, "middle"],
+  ] as const) {
+    await select(n, name === "partial");
+    await press("AI润色");
+    await press("润色");
+    await a.waitFor("id:reviewDiscard");
+    const prev = name === "partial" ? lines[n].slice(1, -1) : lines[n];
+    await snap(name, lines.join("\n").replace(prev, result));
+    console.log(name, a.layout("id:rewriteReview"));
+    await a.press("id:reviewDiscard");
+    await snap(name + "-discard");
+  }
+});
+test("同步保留审阅范围以外的编辑", async () => {
+  const { a, select, press, snap } = await start("fixture");
+  await select(2);
+  await press("AI润色");
+  await press("润色");
+  await a.waitFor("id:reviewDiscard");
+  await a.type("id:draft", "");
+  await a.keyboard.press("mod+down");
+  await a.type("id:draft", "天亮了。");
+  await snap("edit", lines.join("\n").replace(lines[2], result) + "天亮了。");
+  await a.press("id:reviewDiscard");
+  await snap("edit-discard", lines.join("\n") + "天亮了。");
+});
+
+test("跨七段改写的上限、废弃与撤销废弃", async () => {
+  const { a, press, snap } = await start("fixture");
+  await a.type("id:draft", "");
+  await a.keyboard.press("mod+a");
+  await a.waitFor("id:selectionMenu");
+  await press("AI润色");
+  await press("润色");
+  await a.waitFor("id:reviewDiscard");
+  await snap("all", result);
+  const rect = a.layout("id:rewriteReview")!;
+  console.log("whole", rect);
+  expect(rect.height >= 190 && rect.height <= 197).toBe(true);
+  expect(a.layout("id:reviewDiscard")!.clipped).toBe(false);
+  await a.press("id:reviewDiscard");
+  await snap("all-discard");
+  await a.press("id:draft-undo");
+  await snap("discard-undo", result);
+  await a.press("id:draft-redo");
+  await snap("discard-redo");
+});

@@ -20,7 +20,10 @@ export function Cover(p: { app: ApplicationState }) {
             testID="coverPrompt"
             placeholder="手填画面描述"
             value={m.prompt()}
-            onChange={(e) => m.update(e.value)}
+            onChange={(e) => {
+              m.clear();
+              m.update(e.value);
+            }}
           />
           {m.busy() ? (
             <Text class="dark:text-white">正在生成</Text>

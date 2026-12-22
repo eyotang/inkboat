@@ -6,6 +6,8 @@ import { pacing, comparePacing } from "../src/core/pacing.ts";
 import {
   chapterJob,
   reportJob,
+  workbenchReportJob,
+  workbenchChapterJob,
   readStudyAnswer,
   addStudyAnswer,
   verifyJob,
@@ -245,4 +247,84 @@ test("拆书进度只保留题文摘要与已知状态，旧稿兼容，结构�
     c.studyWork = work;
     assert.throws(() => decode(JSON.stringify(lib)), /拆书进度/);
   }
+});
+
+test("九段拆书提示词按章序、全书范围和材料填充，修改温度及文本会使旧预览失效", () => {
+  const b = sample();
+  b.chapters.push({ ...chapter(4), body: "第四章原文" });
+  const edits = {
+    "breakdown.system": {
+      text: "审读 {{JSON形状}} 规则 {{补充要求}}",
+      temperature: 0,
+    },
+    "breakdown.chapterShape": { text: "自定单章格式" },
+    "breakdown.goldenShape": { text: "前三章格式$&" },
+    "breakdown.reportShape": { text: "自定报告格式" },
+    "breakdown.chapterNote": { text: "单章规则" },
+    "breakdown.goldenNote": { text: "前三章规则" },
+    "breakdown.reportNote": { text: "报告规则" },
+    "breakdown.chapterTask": { text: "单章任务" },
+    "breakdown.reportTask": { text: "汇总任务" },
+  };
+  const one = chapterJob(b, b.chapters[0], studyHash, edits),
+    four = chapterJob(b, b.chapters[3], studyHash, edits);
+  for (const job of [one, four]) {
+    assert.equal(job.temperature, 0);
+    for (const token of ["审读", "自定单章格式", "单章规则", "单章任务"])
+      assert.ok(job.text.includes(token));
+    assert.doesNotMatch(job.text, /报告格式|汇总任务|私有/);
+  }
+  assert.ok(one.text.includes("前三章格式$&"));
+  assert.ok(one.text.includes("前三章规则"));
+  assert.doesNotMatch(four.text, /前三章/);
+  const summary = reportJob(plan(sample()), undefined, edits);
+  for (const token of ["自定报告格式", "报告规则", "汇总任务"])
+    assert.ok(summary.text.includes(token));
+  assert.doesNotMatch(summary.text, /自定单章格式|少年下船|私有/);
+  verifyJob(b, one, studyHash, edits);
+  edits["breakdown.system"].temperature = 0.15;
+  assert.throws(() => verifyJob(b, one, studyHash, edits), /温度已变化/);
+  edits["breakdown.system"].temperature = 0;
+  edits["breakdown.chapterTask"].text = "调整后";
+  assert.throws(() => verifyJob(b, one, studyHash, edits), /重新预览/);
+  edits["breakdown.chapterTask"].text = "超".repeat(60000);
+  assert.throws(() => chapterJob(b, b.chapters[0], studyHash, edits), /60000/);
+});
+
+test("工作台按已拆卡显示报告，新卡写入后不沿用旧范围，正文与自定义指令均受快照保护",()=>{
+  const b=sample();
+  b.chapters[1].body="未拆原稿";
+  const edits={"breakdown.reportTask":{text:"整理回声"},"breakdown.system":{text:"{{JSON形状}} {{补充要求}}",temperature:0.36}};
+  const job=workbenchReportJob(b.name,plan(b),edits);
+  assert.deepEqual(job.numbers,[1,3]);
+  assert.equal(job.temperature,0.36);
+  assert.ok(job.messages.user.endsWith("【任务】整理回声"));
+  assert.doesNotMatch(job.text,/未拆原稿|私有笔记|私有设定|少年下船/);
+  assert.throws(()=>verifyJob(b,job,studyHash,{}),/变化/);
+  verifyJob(b,job,studyHash,edits);
+  apply(b,job,report);
+  const saved=plan(b);
+  assert.equal(saved.review,undefined);
+  assert.equal(saved.workbenchReview.editorNotes,"航程");
+  assert.match(saved.markdown(),/全书拆解报告 · 第1、3章/);
+  const [copy]=readProjects(projectZip(b));
+  assert.equal(plan(copy).workbenchReview.editorNotes,"航程");
+  apply(b,chapterJob(b,b.chapters[1],studyHash),{summary:"补齐",score:2});
+  assert.equal(plan(b).workbenchReview,undefined);
+  assert.throws(()=>verifyJob(b,job,studyHash,edits),/变化/);
+});
+
+test("工作台按书名和章号复核单章预览，原版无评分章节卡可往返",()=>{
+  const b=sample(), c=b.chapters[0];
+  const job=workbenchChapterJob(b,c,studyHash);
+  assert.equal(job.temperature,0.35);
+  assert.ok(job.messages.system.includes('"golden"'));
+  assert.ok(!job.messages.system.includes('"score"'));
+  assert.throws(()=>verifyJob(b,job,studyHash,{"breakdown.chapterTask":{text:"处理正文"}}),/变化/);
+  assert.throws(()=>verifyJob({...b,name:"换书名"},job,studyHash),/变化/);
+  assert.throws(()=>apply(b,job,{summary:"坏分数",score:6}),/强度/);
+  apply(b,job,{summary:"不评分",outline:[{title:"启程",startPara:1,endPara:1}]});
+  const [copy]=readProjects(projectZip(b));
+  assert.equal(plan(copy).items[0].analysis.summary,"不评分");
+  assert.equal(plan(copy).items[0].analysis.score,undefined);
 });

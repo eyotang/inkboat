@@ -1,7 +1,12 @@
 import { readWorld, writeWorld } from "./world.ts";
+import { readWords, writeWords } from "./wordLibrary.ts";
 import { timelineCards, saveEvents } from "./timeline.ts";
 import type { Card } from "../core/cards.ts";
 import { readCharacters, saveCharacters } from "./characters.ts";
+import { hasStories, importStories, saveStories, type StoryTargets } from "./stories.ts";
+import type { Stories } from "../core/stories.ts";
+import type { MaterialData } from "../core/materialContract.ts";
+import {readMaterials,saveMaterials,projectGroups,type MaterialTargets} from "./materials.ts";
 type Row = Record<string, any>;
 function record(table: Row, bookId: string) {
   const matches = table.records.filter((r: Row) => String(r.key) === bookId);
@@ -10,9 +15,9 @@ function record(table: Row, bookId: string) {
   if (value?.version !== 1) {
     if (
       table.db === "ew-local-reference" &&
-      (value?.timelineEvents?.length ||
+      (hasStories(value) || value?.timelineEvents?.length ||
         value?.characters?.length ||
-        value?.worldSettings?.length)
+        value?.worldSettings?.length || value?.commonWords?.length)
     )
       throw Error("参考资料版本不支持");
     return;
@@ -47,9 +52,17 @@ function record(table: Row, bookId: string) {
       throw Error("角色分组不存在");
   return value;
 }
-export function readReferences(table: Row, bookId: string): Card[] {
+export function readReferences(table: Row, bookId: string, target?:{stories?:Stories;materials?:MaterialData}): Card[] {
   const doc = record(table, bookId);
   if (!doc) return [];
+  const graph=importStories(doc,bookId);
+  if (graph && target) target.stories=graph;
+  const result=referenceCards(doc,bookId);
+  readMaterials(doc,bookId,result,target);
+  result.push(...readWords(doc,bookId));
+  return result;
+}
+function referenceCards(doc:Row,bookId:string):Card[] {
   const actors = readCharacters(doc, bookId);
   return [
     ...actors,
@@ -64,11 +77,11 @@ export function referenceWriter(table: Row) {
       if (Array.isArray(list))
         for (const row of list) if (row?.id != null) ids.add(Number(row.id));
   let next = 1;
-  return (bookId: string, cards: Card[], original: boolean) => {
+  return (bookId: string, cards: Card[], original: boolean, story?:StoryTargets,materials?:MaterialTargets) => {
     const actors = cards.filter((c) => c.kind === "角色");
     if (
-      !actors.length &&
-      !cards.some((c) => c.kind === "时间线" || c.kind === "设定")
+      !story && !actors.length && !materials?.data?.folders && !materials?.data?.groups &&
+      !cards.some((c) => c.kind === "时间线" || c.kind === "设定"||c.kind==="大纲"||c.kind==="词库")
     )
       return false;
     let doc = record(table, bookId);
@@ -89,12 +102,17 @@ export function referenceWriter(table: Row) {
       return next++;
     };
     let changed = saveEvents(doc, bookId, cards, original, allocate);
-    if (writeWorld(doc, bookId, cards, original, allocate)) changed = true;
+    const grouped=projectGroups(doc,bookId,cards,original,allocate,materials);
+    if (grouped.changed) changed=true;
+    if (writeWorld(doc, bookId, grouped.cards, original, allocate)) changed = true;
     if (
       actors.length &&
-      saveCharacters(doc, bookId, actors, original, allocate)
+      saveCharacters(doc, bookId, grouped.cards.filter(c=>c.kind==="角色"), original, allocate)
     )
       changed = true;
+    if(saveMaterials(doc,bookId,cards,original,allocate,materials))changed=true;
+    if(writeWords(doc,bookId,cards,original,allocate))changed=true;
+    if(story && saveStories(doc,bookId,referenceCards(doc,bookId),story,original,allocate))changed=true;
     if (changed) doc.updatedAt = new Date().toISOString();
     return changed;
   };

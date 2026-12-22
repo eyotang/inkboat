@@ -1,0 +1,93 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+
+test("全屏保留写作台、查找和偏好，退出书籍自动还原", async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  book.name = "归港的夜船";
+  book.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  const body = "海面上亮起了第一盏灯。";
+  await a.type("id:draft", body);
+  const win = a.window("main");
+  const mode = () => win.state()?.mode;
+  const shot = async (name: string, full: boolean) => {
+    await a.waitUntil(() => mode() === (full ? "fullScreen" : "normal"));
+    await a.wait(900);
+    const { mode: current, bounds, contentBounds, placement } = win.state()!;
+    console.log("window", name, {
+      mode: current,
+      bounds,
+      contentBounds,
+      placement,
+    });
+    expect(mode()).toBe(full ? "fullScreen" : "normal");
+    if (name !== "shelf") {
+      expect(a.value("id:draft")).toBe(body);
+      for (const id of [
+        "id:toolbar-" + (full ? "退出全屏" : "全屏"),
+        "id:writingDirectory",
+        "id:chapterTitle",
+        "id:rail-妙笔",
+        "id:completionStatus",
+        "id:findOpen",
+        "id:historyOpen",
+        "id:toolbar-偏好",
+        "id:draft",
+      ]) {
+        const r = a.layout(id);
+        console.log("bounds", id, r);
+        expect(r?.clipped).toBe(false);
+      }
+    }
+    await a.screenshot("./" + name + ".png");
+  };
+  await shot("desk", false);
+  await a.press("role:button[全屏]");
+  await shot("full", true);
+  await a.keyboard.press("left");
+  await a.keyboard.press("x");
+  console.log("native edit", a.value("id:draft"));
+  expect(a.value("id:draft")).toBe("海面上亮起了第一盏灯x。");
+  await a.press("id:draft-undo");
+  expect(a.value("id:draft")).toBe(body);
+  console.log("typing and undo in full screen", body);
+  await a.press("偏好");
+  await shot("prefs", true);
+  await a.keyboard.press("escape");
+  await a.press("id:findOpen");
+  await a.type("id:find", "海面");
+  await shot("find", true);
+  await a.keyboard.press("escape");
+  await a.press("role:button[退出全屏]");
+  await shot("restored", false);
+  await a.press("role:button[全屏]");
+  await shot("again", true);
+  await a.press("退出");
+  await shot("confirm", true);
+  await a.press("退出书籍");
+  await a.waitFor("id:worksScroll");
+  await shot("shelf", false);
+  const saved = a.storage();
+  expect(saved["probe.primary"]).toBe(saved["probe.copy"]);
+  expect(JSON.parse(saved["probe.primary"])).toEqual({ body, history: [] });
+  console.log("paired readback", saved["probe.primary"]);
+  expect(a.requests().length).toBe(0);
+}, 50000);

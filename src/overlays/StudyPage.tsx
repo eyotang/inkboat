@@ -1,118 +1,307 @@
-import { View, Text, signal, cleanup } from "nsh";
-import { Button } from "nsh/base";
+import { StudyResults } from "./StudyResults";
+import { View, Text, signal, cleanup, windowSize } from "nsh";
+import { projectProgress } from "../core/studyWork";
+import { Glyph } from "../ui/Glyph";
 import { Action } from "../ui/Action";
 import { Field } from "../ui/Field";
 import { bookLabel } from "../core/identity";
+import { destination, isRemote } from "../core/providers";
 import type { ApplicationState } from "../state/application";
-import { Breakdown } from "./Breakdown";
+import { StudyDrawer } from "./StudyDrawer";
+import { Compare, ReviewBatch, Breakdown } from "./Breakdown";
 import { Journal } from "./Journal";
-import { StudyReport } from "./StudyReport";
+import { StudyReportDrawer } from "./StudyReportDrawer";
+import { StudyReport, ReportResult } from "./StudyReport";
+import { StudySource, ink, subtle, card, heading } from "./StudySource";
 
 type Props = { app: ApplicationState };
-
-function Preview(p: Props) {
-  const m = p.app.studio;
-  const index = signal(0);
-  const file = () => m.studyFile()!;
-  const list = () => file().chapters;
-  const row = () => list()[index()];
+function StudyModel(p: Props & { index?: boolean }) {
+  const { studio, assistant, models } = p.app;
+  const slot = p.index ? models.scenes.agent_indexer : models.scenes.analysis;
+  const label = p.index ? "Agent 索引模型" : "拆书模型";
+  return slot.saved() ? (
+    <Text class={ink}>
+      {label} · {slot.resolve()}
+    </Text>
+  ) : (
+    <View class="flex-1 min-w-[220px] flex-row items-center gap-2">
+      <Text class={ink}>{label}</Text>
+      <Field
+        testID={p.index ? "studyIndexModel" : "studyModel"}
+        grow
+        placeholder="模型名，离线笔记无需填写"
+        value={assistant.model()}
+        change={(s) => {
+          assistant.model.set(s);
+          studio.cancel();
+          studio.breakdown.cancel();
+        }}
+      />
+    </View>
+  );
+}
+function PacingDrawer(p: Props) {
+  const d = p.app.studio.breakdown;
   return (
-    <View class="gap-2 p-4 rounded bg-[#edf2ee] dark:bg-[#20393a]">
-      <Text class="font-bold dark:text-white">{file().name} · 共 {list().length} 章</Text>
-      <Text class="text-sm dark:text-white">预览 {index() + 1} / {list().length} · {row().title}</Text>
-      <Text class="text-xs dark:text-[#d8d6ca]">{row().volume}</Text>
-      <Text class="text-sm dark:text-white">{row().body.slice(0, 160)}{row().body.length > 160 ? "…" : ""}</Text>
-      <View class="flex-row gap-3 flex-wrap">
-        {index() ? <Action label="首章" run={() => index.set(0)} /> : null}
-        {index() ? <Action label="上一章" run={() => index.set(index() - 1)} /> : null}
-        {index() + 1 < list().length ? <Action label="下一章" run={() => index.set(index() + 1)} /> : null}
-        {index() + 1 < list().length ? <Action label="末章" run={() => index.set(list().length - 1)} /> : null}
+    <StudyDrawer id="studyPacing" title="节奏与对比" close={d.closePacing}>
+      <View class="gap-3.5 pt-3">
+        <View class="flex-row items-center flex-wrap gap-2">
+          <StudyModel app={p.app} index />
+          {d.running() && !d.otherWindow() ? (
+            <Action compact label="停止后续生成并丢弃本次返回" run={d.cancel} />
+          ) : null}
+        </View>
+        {d.message() || d.otherWindow() ? (
+          <Text class={ink}>
+            {d.otherWindow()
+              ? "此项目正在其他窗口拆解，进度会自动更新"
+              : d.message()}
+          </Text>
+        ) : null}
+        {d.preview() ? <ReviewBatch app={p.app} /> : null}
+        <Compare app={p.app} workbench />
       </View>
-      <Text class="text-xs dark:text-[#d8d6ca]">确认后另存为一本作品，保留原文件和同名作品。</Text>
-      <View class="flex-row gap-3 flex-wrap">
-        <Button class="rounded bg-[#215c50] px-3 py-2" onPress={() => m.add(true)}>
-          <Text class="text-sm text-white">另建拆解作品</Text>
-        </Button>
-        <Action label="取消导入" run={m.discardFile} />
+    </StudyDrawer>
+  );
+}
+function Workbench(p: Props & { back: () => void }) {
+  const { studio: m, session } = p.app;
+  const d = m.breakdown,
+    results = signal(false),
+    indexed = () => d.ownStats().index.summary.indexedChapters,
+    history = signal(false),
+    limit = signal(6);
+  const preview = () => m.preview();
+  const showSaveStatus = () =>
+    p.app.palette.fromHome() &&
+    !session.failed() &&
+    session.status().length <= 6;
+  const count = () => d.plan().count - d.missing().length;
+  const project = () => session.b().studyProject;
+  const tags = () =>
+    project()?.tags.length ? project()!.tags : ["未设置标签"];
+  return (
+    <View class="gap-4">
+      <View
+        testID="studyHeader"
+        class={
+          card +
+          " gap-4 px-5 py-4" +
+          (windowSize().width > 900
+            ? " flex-row flex-wrap items-center justify-between"
+            : "")
+        }
+      >
+        <View class="flex-row flex-wrap items-center gap-3.5">
+          <Action
+            compact
+            label="返回"
+            disabled={m.busy() && !d.running()}
+            run={p.back}
+          />
+          <View class="w-10 h-10 items-center justify-center rounded-xl bg-[#9a46322a]">
+            <Glyph name="books" size={20} color="#a45540" />
+          </View>
+          <View class="gap-1" style={{ maxWidth: 310 }}>
+            <Text class={heading + " line-clamp-1"} testID="studyTitle">
+              {bookLabel(session.data(), session.b())}
+            </Text>
+            <Text class={subtle}>
+              作者：{project()?.author || "未知作者"} ·{" "}
+              {d.indexing()
+                ? "索引中"
+                : projectProgress(
+                    d.directory.rows(),
+                    !!d.processing() || d.otherWindow(),
+                  )}{" "}
+              · 总章数 {session.b().chapters.length}
+            </Text>
+          </View>
+          {tags().map((tag) => (
+            <View class="px-2 py-1 rounded-full bg-[#9a46321a]">
+              <Text class={subtle + " line-clamp-1"}>{tag}</Text>
+            </View>
+          ))}
+        </View>
+        <View class="flex-row flex-wrap items-center gap-2">
+          {count() ? (
+            <Action
+              compact
+              testID="studyOpenReport"
+              label={d.plan().workbenchReview ? "查看全书报告" : "生成全书报告"}
+              disabled={m.busy()}
+              run={() =>
+                d.plan().workbenchReview
+                  ? d.reportOpen.set(true)
+                  : d.prepare("workbench")
+              }
+            />
+          ) : null}
+          <Action
+            compact
+            label="历史章节卡与报告"
+            selected={history()}
+            run={() =>
+              !indexed() &&
+              !project()?.legacyParser &&
+              !project()?.repairNote &&
+              !d.plan().workbenchReview &&
+              m.reports().length
+                ? history.set(!history())
+                : results.set(true)
+            }
+          />
+          <Action compact label="节奏与对比" run={d.showPacing} />
+          <Action
+            compact
+            label="导出 Markdown"
+            disabled={m.report.saving()}
+            run={m.report.saveWorkbench}
+          />
+          <Action
+            compact
+            label="继续拆解"
+            tone="primary"
+            disabled={m.busy() || !d.directory.next().length}
+            run={d.continueChapter}
+          />
+        </View>
+      </View>
+      {m.message() ? <Text class={ink}>{m.message()}</Text> : null}
+      {d.reportOpen() && d.plan().workbenchReview && !p.app.remote.pending() ? (
+        <StudyReportDrawer
+          report={d.plan().workbenchReview!}
+          coverage={
+            d.plan().covered.length < d.plan().count
+              ? "仅覆盖已拆解的第" + d.plan().covered.join("、") + "章"
+              : undefined
+          }
+          close={() => d.reportOpen.set(false)}
+        />
+      ) : null}
+      {d.pacingOpen() && !p.app.remote.pending() ? (
+        <PacingDrawer app={p.app} />
+      ) : null}
+      {indexed() ? (
+        <View class={card + " p-3 flex-row flex-wrap items-center gap-3"}>
+          <Text class={ink}>
+            已保存 {indexed()}/{session.b().chapters.length} 章的历史章节卡。
+          </Text>
+          <Action compact label="查看拆书结果" run={() => results.set(true)} />
+          <Text class={subtle}>下方为逐段深拆工作台，使用独立的分析结果。</Text>
+        </View>
+      ) : null}
+      {results() && !p.app.remote.pending() ? (
+        <StudyResults
+          app={p.app}
+          close={() => results.set(false)}
+          records={() => {
+            results.set(false);
+            history.set(true);
+          }}
+        />
+      ) : null}
+      <ReportResult app={p.app} />
+      {history() ? (
+        <View class={card + " p-4"}>
+          <View class="flex-row items-center gap-2">
+            <Text class={"flex-1 " + heading}>
+              历史拆解 · {m.reports().length} 条
+            </Text>
+            <Action compact label="收起记录" run={() => history.set(false)} />
+          </View>
+          {!m.reports().length ? (
+            <Text class={ink}>暂无已保存的章节卡或报告</Text>
+          ) : null}
+          {m
+            .reports()
+            .slice(0, limit())
+            .map((r) => (
+              <View class="gap-2 pt-3 border-t border-[#998e7838]">
+                <Text class={heading}>
+                  {r.studyPart ? "章节小结" : r.task} · {r.model}
+                </Text>
+                <Text class={subtle}>{new Date(r.time).toLocaleString()}</Text>
+                <Text class={ink}>{m.historyText(r)}</Text>
+                {!r.applied ? (
+                  <Action label="保存为参考卡" run={() => m.retain(r)} />
+                ) : null}
+              </View>
+            ))}
+          {m.reports().length > limit() ? (
+            <Action label="显示更多记录" run={() => limit.set(limit() + 6)} />
+          ) : null}
+        </View>
+      ) : null}
+      <Breakdown app={p.app} workbench>
+        <StudyModel app={p.app} />
+        {showSaveStatus() ? (
+          <Text class={subtle} role="status">
+            {session.status()}
+          </Text>
+        ) : null}
+      </Breakdown>
+      <View class={card + " p-4"}>
+        <Journal app={p.app} />
+        <StudyReport app={p.app} workbench />
+        {preview() && preview()?.task !== "写作对话" && !m.busy() ? (
+          <View class="gap-2">
+            <Text class={ink}>
+              确认后发送至{destination(preview()?.model)} ·{" "}
+              {preview()?.model || "尚未选择模型"}
+            </Text>
+            <Text class={ink}>{preview()?.text}</Text>
+            <Action
+              label={
+                isRemote(preview()?.model) ? "核对云端请求" : "确认本机生成"
+              }
+              run={m.confirm}
+            />
+            <Action label="取消本次生成" run={m.cancel} />
+          </View>
+        ) : null}
       </View>
     </View>
   );
 }
 
 export function StudyPage(p: Props) {
-  const { studio: m, session, assistant, models } = p.app;
-  const history = signal(!p.app.palette.fromHome() && p.app.palette.text().includes("拆书历史"));
-  const query = signal("");
-  const limit = signal(8);
-  const label = (b: ReturnType<typeof session.b>) => bookLabel(session.data(), b);
-  const rows = () => m.studyBooks().filter(b => label(b).includes(query().trim()));
-  const preview = () => m.preview();
+  const { studio: m, session, palette } = p.app;
+  const history = !palette.fromHome() && palette.text().includes("拆书历史");
+  const work = palette.studyWorkbench;
+  function enter(owner?: ReturnType<typeof session.b>, select = false) {
+    if (m.studyLocked() || session.failed()) return;
+    if (m.breakdown.running() && owner === session.b()) {
+      if (!m.breakdown.open()) m.breakdown.show();
+      work.set(true);
+      return;
+    }
+    if (owner) m.openStudy(owner);
+    if (!m.breakdown.open()) m.breakdown.show();
+    m.breakdown.change("章节卡");
+    m.breakdown.directory.expanded.set(select);
+    work.set(true);
+  }
+  function back() {
+    if (!m.breakdown.running()) {
+      if (m.busy()) return;
+      m.breakdown.reset();
+      m.cancel();
+    }
+    m.discardFile();
+    work.set(false);
+  }
   cleanup(m.discardFile);
+  cleanup(m.breakdown.windows.watch());
   return (
     <View class="gap-3 pb-8">
-      <View class="p-4 rounded gap-2 bg-[#edf2ee] dark:bg-[#20393a]">
-        <Text class="text-lg font-bold text-[#153e37] dark:text-[#faf7ef]">从一本书开始拆解</Text>
-        <Text class="text-sm text-[#525d55] dark:text-[#d8d6ca]">TXT、Markdown、DOCX 或 EPUB，最大 50 MB。先在本机分章，核对后再导入。</Text>
-        <View class="flex-row gap-4 flex-wrap">
-          <Button class="rounded bg-[#215c50] px-4 py-2" onPress={() => {
-            if (m.busy()) return;
-            history.set(false);
-            m.breakdown.cancel();
-            void m.pick(true);
-          }}>
-            <Text class="text-sm text-white">选择文件</Text>
-          </Button>
-          {!m.studyFile() ? <Action label={history() ? "收起历史" : "拆书历史"} run={() => {
-            if (m.busy()) return;
-            m.breakdown.cancel();
-            m.cancel();
-            history.set(!history());
-          }} /> : null}
-        </View>
-      </View>
-      {m.message() ? <Text class="text-sm dark:text-white">{m.message()}</Text> : null}
-      {m.studyFile() ? <Preview app={p.app} /> : history() ? (
-        <View class="gap-2">
-          <Field testID="studySearch" placeholder="按作品名搜索拆书历史" value={query()}
-            change={s => { query.set(s); limit.set(8); }} />
-          {!rows().length ? <Text class="dark:text-white">{query().trim() ? "没有匹配的拆书项目" : "暂无拆书记录，请先选择文件或拆解当前作品。"}</Text> : null}
-          {rows().slice(0, limit()).map(b => (
-            <View class="gap-1">
-              <Action label={"继续拆书 · " + label(b)} run={() => {
-                m.openStudy(b);
-                history.set(false);
-              }}/>
-              <Text class="text-xs text-[#625e54] dark:text-[#d8d6ca]">{b.chapters.length} 章 · {b.chapters[0]?.title || "暂无章节"}</Text>
-            </View>
-          ))}
-          {rows().length > limit() ? <Action label="显示更多项目" run={() => limit.set(limit() + 8)} /> : null}
-        </View>
+      {m.breakdown.windows.notice() ? (
+        <Text class={ink}>{m.breakdown.windows.notice()}</Text>
+      ) : null}
+      {work() ? (
+        <Workbench app={p.app} back={back} />
       ) : (
-        <View class="gap-2">
-          <Text class="text-base font-bold dark:text-white">当前拆书 · {label(session.b())}</Text>
-          {models.scenes.analysis.saved() ?
-            <Text class="text-sm dark:text-white">拆书模型 · {models.scenes.analysis.saved()}</Text> :
-            <Field testID="studyModel" placeholder="本机模型名，离线笔记无需填写" value={assistant.model()}
-              change={s => { assistant.model.set(s); m.cancel(); m.breakdown.cancel(); }} />}
-          <Breakdown app={p.app} />
-          <Journal app={p.app} />
-          <StudyReport app={p.app} />
-          {preview() && preview()?.task !== "写作对话" && !m.busy() ? (
-            <View class="gap-1">
-              <Text class="dark:text-white">确认后发送至本机 127.0.0.1:11434 · {preview()?.model || "尚未选择模型"}</Text>
-              <Text class="dark:text-white">{preview()?.text}</Text>
-              <Action label="确认本机生成" run={m.confirm} />
-              <Action label="取消本次生成" run={m.cancel} />
-            </View>
-          ) : null}
-          {m.reports().map(r => (
-            <View class="gap-1">
-              <Text class="font-bold dark:text-white">{r.studyPart ? "章节小结" : r.task}</Text>
-              <Text class="dark:text-white">{m.historyText(r)}</Text>
-              {!r.applied ? <Action label="保存为参考卡" run={() => m.retain(r)} /> : null}
-            </View>
-          ))}
-        </View>
+        <StudySource app={p.app} history={history} enter={enter} />
       )}
     </View>
   );

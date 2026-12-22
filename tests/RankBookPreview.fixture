@@ -1,0 +1,50 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("榜单作品窗口与离线简介", async () => {
+  const data = initial();
+  data.preferences.theme = "system";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    colorScheme: "light",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("已汇总 6/19 个分类");
+  const key = "rank-book-fanqienovel.com-100";
+  await a.press("id:rankSummary-100");
+  await a.waitFor("《花与故人》 · 林舟 · 状态未知");
+  await a.wait(450);
+  await a.screenshot("./summary.png");
+  await a.press("id:rankTitle-100");
+  await a.wait(1800);
+  const w = a.window(key);
+  console.log(
+    "windows",
+    JSON.stringify(a.windowIds()),
+    JSON.stringify(w.state()?.contentBounds),
+  );
+  expect(w.state()?.visible).toBe(true);
+  await w.screenshot("./page.png");
+  await a.press("id:rankView-100");
+  await a.wait(450);
+  expect(a.windowIds().length).toBe(2);
+  await a.press("id:rankView-1");
+  await a.wait(1100);
+  expect(a.windowIds().length).toBe(3);
+  const other = a.window("rank-book-fanqienovel.com-1");
+  await other.screenshot("./denied.png");
+  await other.pressClose();
+  await w.pressClose();
+  await a.wait(450);
+  expect(a.windowIds().length).toBe(1);
+  await a.setViewport(910, 740);
+  await a.wait(400);
+  await a.screenshot("./narrow.png");
+  expect(a.requests().length).toBe(0);
+});

@@ -1,0 +1,158 @@
+import { launch } from "./src/state/commands";
+import type { ApplicationState } from "./src/state/application";
+import { desktop } from "./src/platform/desktop";
+import { readFile, writeFile, rename } from "fs/promises";
+
+import type { Services } from "./src/state/ports";
+let calls = 0;
+let finish: () => void;
+const returned = new Promise<void>((resolve) => {
+  finish = resolve;
+});
+export const simulated: Services["runLocal"] = async (model, text, task) => {
+  calls++;
+  if (task !== "拆解" || !text.includes("新月隐入芦苇"))
+    throw Error("任务归属错误");
+  await returned;
+  return {
+    task,
+    model,
+    time: Date.now(),
+    inputTokens: 1,
+    outputTokens: 1,
+    applied: false,
+    output: JSON.stringify({ summary: "芦苇映月" }),
+  };
+};
+export async function probe(app: ApplicationState) {
+  const dir = desktop.dataDir!;
+  if (!dir.includes("local.inkboat.pair")) throw Error("未隔离");
+  const role = await readFile(dir + "/role", "utf8");
+  const { session: s, studio: m } = app;
+  const emit = async (event: string) => {
+    const path = dir + "/" + role + "-" + event;
+    const result = {
+      event,
+      role,
+      ready: s.ready(),
+      calls,
+      refresh: m.breakdown.windows.notice(),
+      task: m.breakdown.message(),
+      other: m.breakdown.otherWindow(),
+      progress: s.data().books.map((book) => m.studyProgress(book).state),
+      summaries: s
+        .data()
+        .books.flatMap((book) =>
+          book.runs
+            .filter((r) => r.study)
+            .map((r) => JSON.parse(r.output).summary),
+        ),
+      status: s.status(),
+      message: m.message(),
+      reused: m.reusedStudy(),
+      selected: m.studyFile()?.name,
+      names: s.data().books.map((book) => book.name),
+      active: s.b().name,
+      ids: s.data().books.map((book) => book.localBookId),
+    };
+    await writeFile(path + ".tmp", JSON.stringify(result));
+    await rename(path + ".tmp", path);
+  };
+  const wait = async (event: string) => {
+    for (let i = 0; i < 1000; i++) {
+      try {
+        if ((await readFile(dir + "/go-" + event, "utf8")) === "go") return;
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 35));
+    }
+    throw Error("等待超时 " + event);
+  };
+  try {
+    await s.repo.drain();
+    launch(app, "竞品拆书", true);
+    await emit("ready");
+    if (role === "cold") return;
+    for (const phase of ["same", "different"]) {
+      await wait(phase);
+      m.discardFile();
+      const name =
+        phase === "same"
+          ? role === "A"
+            ? "小舟.txt"
+            : "渡口.md"
+          : role === "A"
+            ? "江月.txt"
+            : "晚钟.txt";
+      await m.pick(true, "file://" + encodeURI(dir + "/" + name));
+      await s.repo.drain();
+      await emit(phase);
+    }
+    await wait("switch");
+    m.openStudy(m.studyFile()!);
+    await s.repo.drain();
+    await emit("switch");
+    const until = async (check: () => boolean) => {
+      for (let i = 0; i < 180; i++) {
+        if (check()) return;
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      throw Error(
+        "等待跨窗口更新超时 " +
+          m.breakdown.message() +
+          " " +
+          m.breakdown.windows.notice() +
+          " " +
+          s.status(),
+      );
+    };
+    await wait("generate");
+    const source = s.data().books.find((b) => b.name === "江月")!;
+    const previous = s.b();
+    app.assistant.model.set("fixture");
+    await new Promise((r) => setTimeout(r, 2400));
+    if (role === "A") {
+      m.breakdown.prepare("chapter");
+      void m.breakdown.confirm();
+      await until(() => calls === 1);
+    } else {
+      await until(
+        () =>
+          m.breakdown.windows.elsewhere(source) &&
+          !!source.chapters[0].studyWork,
+      );
+      m.openStudy(source);
+      m.breakdown.prepare("chapter");
+      await m.breakdown.confirm();
+      if (m.breakdown.preview() || calls) throw Error("旁观窗口重复生成");
+    }
+    await emit("generate");
+    await wait("finish");
+    if (role === "A") finish();
+    else m.openStudy(previous);
+    await until(
+      () => !m.breakdown.isRunning(source) && source.runs.length === 1,
+    );
+    await emit("finish");
+    await wait("edit");
+    const active = JSON.parse(
+      await readFile(dir + "/inkboat-library.json", "utf8"),
+    ).index;
+    if (s.data().index === active) {
+      s.edit(() => {
+        s.b().chapters[0].body += "修订。";
+      });
+      await s.repo.drain();
+    }
+    await emit("edit");
+    await wait("stale");
+    if (s.data().index !== active) {
+      s.edit(() => {
+        s.b().name = "旧窗口的改稿";
+      });
+      await s.repo.drain();
+    }
+    await emit("stale");
+  } catch (e) {
+    await writeFile(dir + "/" + role + "-error", String(e));
+  }
+}

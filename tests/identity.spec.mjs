@@ -60,3 +60,34 @@ test("legacy duplicate and missing IDs do not displace valid IDs", () => {
     [3, 1, 2],
   );
 });
+
+test("向空库追加使用真实作品，导入空书架时保留其回收记录并跳过占位", () => {
+  const blank = initial();
+  recycle(blank, blank.books[0]);
+  const loaded = decode(JSON.stringify(blank));
+  const incoming = initial();
+  incoming.books[0].name = "第一部";
+  appendLibrary(loaded, incoming);
+  assert.equal(loaded.books.length, 1);
+  assert.equal(loaded.starterId, undefined);
+  appendLibrary(loaded, decode(JSON.stringify(blank)));
+  assert.equal(loaded.trash.length, 2);
+  assert.equal(loaded.index, 0);
+  assert.equal(loaded.books.length, 1);
+  assert.equal(loaded.books[0].name, "第一部");
+  assert.equal(
+    new Set(
+      [loaded.books[0], ...loaded.trash.map((x) => x.book)].map(
+        (b) => b.localBookId,
+      ),
+    ).size,
+    3,
+  );
+  const onlyTrash = decode(JSON.stringify(blank));
+  appendLibrary(onlyTrash, decode(JSON.stringify(blank)));
+  assert.equal(onlyTrash.trash.length, 2);
+  assert.equal(onlyTrash.books.length, 1);
+  bringBack(onlyTrash, 0);
+  assert.equal(onlyTrash.books.length, 1);
+  assert.equal(onlyTrash.trash.length, 1);
+});

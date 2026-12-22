@@ -1,0 +1,70 @@
+import { open, test, expect } from "nsh/test";
+import { initial, chapter, book } from "./src/core/library";
+
+const first = "拆书 · 《潮声》 · 第1章 初见";
+const second = "拆书 · 《潮声》 · 第2章 归来";
+const other = "拆书 · 《星火》 · 第1章 初见";
+const token = "fixture-key-once";
+const key = "id:remoteKey";
+const send = "确认发送这一次";
+test("并行云端核对，拒绝前一项，后一项需重新填写", async () => {
+  const d = initial();
+  delete d.starterId;
+  d.books = ["潮声", "星火"].map((name, i) => ({
+    ...book(i + 1),
+    name,
+    localBookId: i + 1,
+    studySource: true,
+    chapters: ["初见", "归来"].map((title, j) => ({
+      ...chapter(j + 1),
+      title,
+      body: name + title + "的正文",
+    })),
+  }));
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1320,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  const shot = async (name: string) => {
+    await a.wait(350);
+    await a.screenshot("./" + name + ".png");
+  };
+  await a.waitFor("已保存");
+  await a.press("id:rail-竞品拆书");
+  await a.press("进入拆解工作台");
+  await a.type("id:studyModel", "[远程:deepseek] sample");
+  await a.press("id:studyBatch");
+  await a.press("核对云端请求");
+  await a.waitFor(first);
+  await a.type(key, token);
+  await a.press(send);
+  await a.press("返回");
+  await a.press("拆书历史");
+
+  await a.press("继续拆书 · 星火");
+  await a.press("继续拆解");
+  await a.press("核对云端请求");
+  await a.waitFor(other);
+  await a.type(key, "fixture-second-project");
+  await a.waitFor("另有 1 条拆书请求待核对");
+  expect(a.value(key)).toBe("fixture-second-project");
+
+  await shot("waiting");
+  await a.press("取消请求");
+  await a.waitFor(second);
+  expect(a.value(key)).toBe("");
+  expect(a.enabled(send)).toBe(false);
+  expect(a.storage()["probe.sent"]).toBe("1");
+  await shot("next");
+  await a.setViewport(500, 475);
+  await shot("small");
+  await a.type(key, "fixture-second-chapter");
+  await a.press(send);
+  await a.waitUntil(() => a.storage()["probe.sent"] === "2");
+  expect(a.requests().length).toBe(0);
+  expect(JSON.stringify(a.storage()).includes("fixture-second")).toBe(false);
+});

@@ -1,0 +1,45 @@
+// Offline host for verifying the native panel layouts and the model reply
+// lifecycle. The image fixture is the bundled ink background.
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+function App() {
+  const app = createApplication(desktop, {
+    qimao: async () => [],
+    sound: { play() {}, async set() {} },
+    async runLocal(model, idea, task, options) {
+      if (options?.workflowScene !== "取名器" || !options.system)
+        throw Error("Expected naming system");
+      const output =
+        "林行舟 沈听澜 江知远 顾清淮 陆怀溪 周望舒 许云舟 程砚秋 孟云起 苏北辰";
+      return {
+        model,
+        task,
+        time: Date.now(),
+        inputTokens: 0,
+        outputTokens: 0,
+        applied: false,
+        output,
+      };
+    },
+    async streamLocal() {
+      throw Error("Unexpected call");
+    },
+    async image(code, prompt, opts) {
+      if (code !== "sd-webui" || opts.scene !== "world")
+        throw Error("Unexpected image request");
+      return "data:image/jpeg;base64,SAMPLE_IMAGE";
+    },
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

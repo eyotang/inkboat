@@ -1,0 +1,83 @@
+import { open, expect, test } from "nsh/test";
+import { initial } from "./src/core/library";
+test("榜单分析：分类、标签、竞品与窄窗", async () => {
+  const data = initial();
+  data.preferences.theme = "system";
+  const raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    colorScheme: "light",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function save(name: string) {
+    await a.wait(500);
+    console.log(
+      name,
+      JSON.stringify([
+        a.layout("id:rankAnalysis"),
+        a.layout("id:tagPlot"),
+        a.layout("id:bookPlot"),
+        a
+          .texts()
+          .filter(
+            (t) =>
+              t.includes("全部分类 ·") ||
+              t.includes("默认分类") ||
+              t.includes("Top "),
+          ),
+      ]),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-榜单风向");
+  await a.waitFor("已汇总 6/19 个分类");
+  await a.press("id:rankCompare-100");
+  await a.press("id:rankCompare-1");
+  await a.press("数据分析");
+  await a.waitFor("id:tagPlot");
+  await save("analysis");
+  await a.press("开始对比");
+  await a.waitFor("id:bookPlot");
+  await save("compare");
+  expect(a.layout("id:bookPlot")?.clipped).toBe(false);
+  await a.setColorScheme("dark");
+  await save("dark");
+  await a.setColorScheme("light");
+  await a.press("15天");
+  await a.wait(400);
+  await a.scroll("id:paletteDetailScroll", a.layout("id:rankAnalysis")!.y - 88);
+  await a.wait(300);
+  await a.hover("id:tagPlot");
+  await save("hover");
+  await a.press("30天");
+  await a.press("id:tagLegend0");
+  await a.wait(400);
+  await a.scroll("id:paletteDetailScroll", a.layout("id:rankAnalysis")!.y - 88);
+  await save("month");
+  await a.press("id:rankAnalysisRefresh");
+  await a.waitFor("id:tagPlot");
+  await a.setViewport(935, 760);
+  await a.wait(450);
+  await a.scroll("id:paletteDetailScroll", a.layout("id:tagPlot")!.y - 180);
+  await save("narrow");
+  await a.press("清空");
+  await a.waitFor("暂无对比对象");
+  expect(a.shows("id:bookPlot")).toBe(false);
+  await a.setViewport(1512, 875);
+  await a.press("女频");
+  await a.waitFor("暂无标签趋势");
+  await a.waitFor("暂无榜单数据");
+  await a.wait(400);
+  await a.scroll("id:paletteDetailScroll", a.layout("id:rankAnalysis")!.y - 88);
+  await save("empty");
+  await a.press("男频");
+  await a.waitFor("id:tagPlot");
+  await a.press("收起分析");
+  await save("table");
+  expect(a.requests().length).toBe(0);
+});

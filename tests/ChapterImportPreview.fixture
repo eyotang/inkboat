@@ -1,0 +1,94 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("写作台 TXT 预览、按原分卷导入和重开", async () => {
+  const lib = initial(),
+    b = lib.books[0];
+  b.name = "雾港夜航";
+  Object.assign(b.chapters[0], {
+    title: "第一章 离港",
+    body: "日落时分，船离开了码头。",
+    volume: "第一卷 海上",
+  });
+  const raw = JSON.stringify(lib);
+  async function launch(storage: Record<string, string>) {
+    const a = await open("./App.tsx", {
+      platform: "macos",
+      width: 1512,
+      height: 917,
+      colorScheme: "light",
+      network: {},
+      storage,
+    });
+    await a.waitFor("已保存");
+    await a.setViewport(1512, 875);
+    await a.press("进入写作模式");
+    await a.waitFor("id:draft");
+    return a;
+  }
+  const a = await launch({ "library.v1": raw, "library.v1.backup": raw });
+  async function shot(name: string) {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  }
+  await a.press("导入 / 导出");
+  await a.press("导入");
+  await shot("choose");
+  await a.press("选择文件");
+  await a.waitFor("已选择 · 雾港续篇.txt");
+  await a.press("解析预览");
+  await a.waitFor("识别到 3 章，2 卷");
+  await shot("preview");
+  expect(JSON.parse(a.storage()["library.v1"]).books[0].chapters.length).toBe(
+    1,
+  );
+  await a.press("确认导入");
+  await a.waitFor("导入完成");
+  await shot("done");
+  await a.press("打开写作");
+  await a.wait(450);
+  const saved = JSON.parse(a.storage()["library.v1"]).books[0];
+  expect(saved.volumeNames).toEqual(["第一卷 海上", "第二卷 靠岸"]);
+  expect(saved.chapters.length).toBe(4);
+  expect(saved.chapters[0].body).toBe(b.chapters[0].body);
+  expect(saved.index).toBe(1);
+  const r = await launch(a.storage());
+  await r.wait(500);
+  expect(r.value("id:draft")).toBe(
+    "一声短促的汽笛穿过浓雾。\n他收起缆绳，向对岸挥手。",
+  );
+  await r.screenshot("./reopened.png");
+  expect(a.requests().length + r.requests().length).toBe(0);
+});
+test("从我的作品导入独立新书，确认前不保存，完成后可写作", async () => {
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    colorScheme: "light",
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("id:rail-我的作品");
+  await a.press("导入");
+  await a.press("选择文件");
+  await a.waitFor("已选择 · 雾港续篇.txt");
+  await a.press("解析预览");
+  await a.waitFor("识别到 3 章，2 卷");
+  await a.type("id:transferIntro", "一封迟到的信，捎来海上的消息。");
+  await a.wait(350);
+  await a.screenshot("./book.png");
+  expect(a.storage()["library.v1"]).toBe(undefined);
+  await a.press("确认导入");
+  await a.waitFor("已创建作品并保存章节");
+  await a.wait(350);
+  await a.screenshot("./book-done.png");
+  const b = JSON.parse(a.storage()["library.v1"]).books[0];
+  expect(b.profile.intro).toBe("一封迟到的信，捎来海上的消息。");
+  expect(b.chapters.length).toBe(3);
+  await a.press("打开写作");
+  await a.waitFor("id:draft");
+  expect(a.value("id:draft")).toBe(b.chapters[0].body);
+  expect(a.requests().length).toBe(0);
+});

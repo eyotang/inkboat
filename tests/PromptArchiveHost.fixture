@@ -1,0 +1,138 @@
+import { initial } from "./src/core/library";
+import {
+  exportArchive,
+  importArchive,
+  unpack,
+  pack,
+} from "./src/exchange/archive";
+import { scenes } from "./src/core/prompts/catalog";
+import { resolvePrompt } from "./src/core/prompts/resolve";
+import { markdown } from "./src/core/prompts/markdown";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+import { exists } from "fs/promises";
+function Host() {
+  const d = initial();
+  d.books[0].name = "渡口的灯";
+  d.books[0].chapters[0].body = "渡船刚靠岸。";
+  const key = "editor-autocomplete.nextBeat",
+    note = "从桨落入水中的声音开始。";
+  const docs = Object.fromEntries(
+    scenes.map((file) => [
+      file.name + ".md",
+      markdown(file, { [key]: { text: note, temperature: 1.25 } }),
+    ]),
+  );
+  docs["skills/渡口/SKILL.md"] = "# 渡口\n只记录船只抵港的时间。";
+  docs["skills/渡口/参考.txt"] = "潮落时靠岸。";
+  const pkg = unpack(
+    exportArchive(d, undefined, true, true, undefined, undefined, true, docs),
+  );
+  pkg.files["prompts/skills/渡口/ignore.js"] = new TextEncoder().encode(
+    "// ignored",
+  );
+  const incoming = pack(pkg);
+  const root = desktop.dataDir + "/砚舟提示词/";
+  let calls = 0;
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick() {
+        if(!calls && !await desktop.comparePromptExtra!(root.slice(0,-1),"skills/从前/说明.txt",null,"旧笔记"))throw Error("seed")
+
+        return {
+          name: "渡口.zip",
+          file: {
+            size: incoming.length,
+            arrayBuffer: async () => incoming.buffer,
+            text: async () => "",
+          },
+        };
+      },
+      async reveal() {},
+      async restart() {
+        const value = resolvePrompt(
+          app.session.data().promptEdits,
+          "editor-autocomplete",
+          "nextBeat",
+        );
+        const current = await desktop.readText(root + scenes[0].name + ".md");
+        if(await exists(root+"skills/从前/说明.txt"))throw Error("prior document still active")
+        if (await exists(root + "skills/渡口/ignore.js"))
+          throw Error("unsupported extension");
+        if (
+          (await desktop.readText(root + "skills/渡口/参考.txt")) !==
+          docs["skills/渡口/参考.txt"]
+        )
+          throw Error("nested file");
+        if (
+          (await desktop.readText(root + "skills/渡口/SKILL.md")) !==
+          docs["skills/渡口/SKILL.md"]
+        )
+          throw Error("skill file");
+        if (++calls === 1) {
+          if (
+            value.text !== note ||
+            value.temperature !== 1.25 ||
+            current !== docs[scenes[0].name + ".md"]
+          )
+            throw Error("working mismatch");
+        } else if (value.text !== note) throw Error("merge mismatch");
+        console.log(
+          "PASS working files, resolved edit, temperature, inert extras",
+          calls,
+        );
+        await desktop.storage.setItem("probe.done", String(calls));
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (path.endsWith(".zip") && !path.includes("/source-")) {
+          const entries = importArchive(
+            await desktop.readBytes(path),
+            "probe",
+          ).documents;
+          const safety = path.includes("/砚舟安全备份-");
+          if (
+            safety
+              ? entries.edits[key] || entries.docs["skills/从前/说明.txt"]!=="旧笔记"
+              : entries.edits[key]?.text !== note ||
+                entries.docs["skills/渡口/参考.txt"] !==
+                  docs["skills/渡口/参考.txt"]
+          )
+            throw Error("wrong archive");
+          console.log(
+            "PASS verified ZIP",
+            safety ? "safety" : "reexport",
+            Object.keys(entries.docs).length,
+          );
+          await desktop.storage.setItem(
+            safety ? "probe.safety" : "probe.saved",
+            String(Object.keys(entries.docs).length),
+          );
+        }
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error();
+      },
+      async streamLocal() {
+        throw Error();
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {Host}
+  </Window>
+));

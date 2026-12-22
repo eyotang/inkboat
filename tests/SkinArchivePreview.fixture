@@ -1,0 +1,69 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("macOS 主题和自定义背景的覆盖、导出与合并", async () => {
+  const d = initial();
+  d.books[0].name = "旧港";
+  d.preferences.archiveDir = "归档";
+  d.preferences.theme = "light";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 917,
+    platform: "macos",
+    network: {},
+    storage: {
+      "library.v1": raw,
+      "library.v1.backup": raw,
+      "editor.local.font": "@kai",
+    },
+  });
+  await a.waitFor("已保存", { timeout: 30000 });
+  await a.setViewport(1512, 875);
+  const capture = async (name: string) => {
+    await a.wait(400);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name);
+  };
+  const enter = async () => {
+    await a.press("设置");
+    await a.press("id:settings-sync");
+    await a.scroll("id:settings-scroll", 1350);
+    await a.wait(300);
+  };
+  for (const merge of [false, true]) {
+    await enter();
+    await a.press("一键恢复");
+    await a.press("id:sync-choose-archive");
+    await a.waitUntil(() => a.texts().some((t) => t.includes("版本历史")), {
+      timeout: 30000,
+    });
+    if (!merge) {
+      expect(a.storage()["probe.staged"] ?? "").toBe("");
+      await capture("preview");
+    }
+    if (merge) await a.press("合并到现有数据");
+    await a.press("开始恢复");
+    if (!merge) await a.press("确认完整覆盖");
+    await a.waitFor("id:sync-result", { timeout: 30000 });
+    await a.press("id:sync-finish");
+    await a.waitUntil(() => !a.shows("id:settings-sync"), { timeout: 15000 });
+    expect(a.storage()["probe.done"]).toBe(merge ? "2" : "1");
+    await a.waitFor(merge ? "id:stockWallpaper" : "id:customWallpaper", {
+      timeout: 15000,
+    });
+    await capture(merge ? "merge" : "overwrite");
+    if (!merge) {
+      expect(a.storage()["probe.safety"]).toBe("1");
+      await enter();
+      await a.press("一键备份");
+      await a.waitUntil(
+        () => a.texts().some((t) => t.includes("份提示词与技能文档")),
+        { timeout: 30000 },
+      );
+      expect(a.storage()["probe.saved"]).toBe("1");
+      await capture("saved");
+      await a.press("取消");
+    }
+  }
+  expect(a.requests().length).toBe(0);
+});

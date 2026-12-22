@@ -1,47 +1,34 @@
+import { Weixin } from "./Weixin";
+import { Updates } from "./Updates";
+export { Updates };
 import { signal, Text, View } from "nsh";
-import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import { Field } from "../ui/Field";
-import { bundledVersion, compareRelease } from "../core/release";
 import { help } from "../core/weixin";
 import type { ApplicationState } from "../state/application";
 import { createRehearsal } from "../state/weixin";
-export function Updates() {
-  const raw = signal(""),
-    result = signal("");
+export function Bot(p: { app: ApplicationState }) {
   return (
     <View class="gap-2">
-      <Text class="dark:text-white">
-        当前版本 {bundledVersion} · 离线检查更新
-      </Text>
-      <Text class="dark:text-white">
-        粘贴本地版本清单，只比较版本号。未核验来源或签名，不下载、不安装。
-      </Text>
-      <Input
-        testID="releaseJson"
-        multiline
-        class="h-24 dark:text-white"
-        value={raw()}
-        onChange={(e) => {
-          raw.set(e.value);
-          result.set("");
-        }}
-      />
-      <Action label="比较版本" run={() => result.set(compareRelease(raw()))} />
-      <Text class="dark:text-white">{result()}</Text>
+      <Weixin app={p.app} />
+      <Rehearsal app={p.app} />
     </View>
   );
 }
-export function Bot(p: { app: ApplicationState }) {
+export function Rehearsal(p: { app: ApplicationState; settings?: boolean }) {
   const m = createRehearsal(p.app.session);
   return (
     <View class="gap-2">
-      <Text class="dark:text-white">微信机器人 · 离线预演</Text>
+      {p.settings ? null : (
+        <Text class="dark:text-white font-bold mt-3">
+          微信机器人 · 离线预演
+        </Text>
+      )}
       <Text class="dark:text-white">
-        未连接微信，不收发消息，不修改作品。仅显示本次面板最近 50 条预演记录。
+        下方预演不收发消息，不修改作品。仅显示本次面板最近 50 条预演记录。
       </Text>
       <Text class="dark:text-white">
-        本机对话模型 · {p.app.models.scenes.chat.resolve() || "未选择"}
+        对话模型 · {p.app.models.slots.resolve("weixin") || "未选择"}
         （不会调用）
       </Text>
       <Text class="dark:text-white">{help}</Text>
@@ -87,7 +74,7 @@ export function Offline(p: { app: ApplicationState }) {
         />
       ))}
       {panel() === "检查更新" ? (
-        <Updates />
+        <Updates app={p.app} />
       ) : panel() === "微信机器人" ? (
         <Bot app={p.app} />
       ) : null}

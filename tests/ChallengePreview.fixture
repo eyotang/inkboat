@@ -1,0 +1,98 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+test("停笔三秒警告、爆炸与恢复，保持偏好和编辑位置，继续写作后关闭", async () => {
+  const lib = initial(),
+    b = lib.books[0];
+  b.name = "归港的夜船";
+  b.profile = {
+    ...profileDefaults(),
+    category: "悬疑灵异",
+    created: Date.now(),
+    updated: Date.now(),
+  };
+  lib.preferences.theme = "light";
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  const start = Date.now();
+  let body = "海面上亮起了第一盏灯。";
+  const shot = async (name: string, delay = 220) => {
+    if (delay) await a.wait(delay);
+    expect(a.value("id:draft")).toBe(body);
+    expect(a.requests().length).toBe(0);
+    console.log("request", name, Date.now() - start);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured", name, Date.now() - start);
+    for (const id of "writingPopover challengeChoice-0 challengeChoice-10 challengeChoice-300 challengeWarning challengeIcon challengeTitle challengeDigit challengeTip challengeFlash challengeMessage".split(
+      " ",
+    )) {
+      const bounds = a.layout("id:" + id);
+      if (bounds) console.log("bounds", id, bounds);
+    }
+  };
+  const read = async (n: number) => {
+    await a.waitFor("已保存");
+    const storage = a.storage();
+    expect(JSON.parse(storage["probe.primary"])).toEqual([body, n]);
+    expect(storage["probe.primary"]).toBe(storage["probe.copy"]);
+    console.log("paired readback", body, n);
+  };
+  await a.type("id:draft", body);
+  await shot("draft", 1150);
+  await a.press("偏好");
+  await shot("prefs");
+  for (const n of [300, 60, 20, 10]) {
+    await a.press("id:challengeChoice-" + n);
+    expect(a.accessibility("id:challengeChoice-" + n)?.selected).toBe(true);
+    await shot(String(n));
+  }
+  await read(10);
+  await a.waitFor("id:challengeWarning", { timeout: 13500 });
+  for (const n of [3, 2, 1]) {
+    await a.waitUntil(() => a.texts().includes(String(n)));
+    await shot("count" + n, n === 3 ? 270 : 80);
+    expect(a.shows("id:writingPopover")).toBe(true);
+  }
+  await a.waitFor("id:challengeFlash");
+  // NSH waits for animations to settle before taking a screenshot.
+  // challenge-frames.py samples the test window while the effect is live.
+  console.log("request burst", Date.now() - start);
+  await a.waitFor("id:challengeReminder");
+  await a.waitUntil(() => a.shows("id:challengeMessage") && a.texts().at(-1)!.length >= 2);
+  console.log("request typing", Date.now() - start);
+  await shot("ended", 2100);
+  console.log("reminder", a.texts().slice(-3));
+  await a.keyboard.press("right");
+  await a.waitFor("id:challengeLayer", { state: "gone" });
+  await shot("resume");
+  await a.press("完成");
+  await a.type("id:draft", "");
+  await a.keyboard.press("mod+down");
+  await shot("armed");
+  await a.waitFor("id:challengeWarning", { timeout: 13500 });
+  await a.waitUntil(() => a.texts().includes("2"));
+  await shot("interrupt", 80);
+  await a.keyboard.press("end");
+  await a.waitFor("id:challengeLayer", { state: "gone" });
+  await a.type("id:draft", "小船靠岸了。");
+  body += "小船靠岸了。";
+  await shot("continued", 1100);
+  await a.press("偏好");
+  await a.press("id:challengeChoice-0");
+  await shot("off");
+  await read(0);
+  await a.wait(10500);
+  expect(a.shows("id:challengeLayer")).toBe(false);
+  expect(a.value("id:draft")).toBe(body);
+  console.log("no alarm after disabling");
+}, 100000);

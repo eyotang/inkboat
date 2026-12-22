@@ -1,14 +1,50 @@
 {
-  "name": "砚舟 InkBoat",
+  "name": "砚舟",
   "capabilities": {
     "application": true,
     "audio": true,
+    "clipboard": true,
+    "openUrl": { "schemes": ["https"] },
     "picker": true,
+    "webview": { "hosts": ["fanqienovel.com", "www.qimao.com", "www.qidian.com", "www.qdmm.com"] },
     "network": {
-      "hosts": ["www.qimao.com", "127.0.0.1:11434", "127.0.0.1:7860"],
-      "http": [{ "host": "127.0.0.1", "port": 11434 }, { "host": "127.0.0.1", "port": 7860 }]
+      "hosts": [
+        "api.deepseek.com",
+        "dashscope.aliyuncs.com",
+        "dashscope-intl.aliyuncs.com",
+        "api.openai.com",
+        "api.anthropic.com",
+        "api.minimaxi.com",
+        "ark.cn-beijing.volces.com",
+        "open.bigmodel.cn",
+        "api.siliconflow.cn",
+        "openrouter.ai",
+        "generativelanguage.googleapis.com",
+        "api.x.ai",
+        "tts.tencentcloudapi.com",
+        "dashscope-result-bj.oss-cn-beijing.aliyuncs.com",
+        "tts-api.xfyun.cn",
+        "*.fqnovelpic.com",
+        "bookcover.yuewen.com",
+        "bookcover.qidian.com",
+        "qidian.qpic.cn",
+        "*.wtzw.com",
+        "img.qimao.com",
+        "www.qimao.com",
+        "www.qidian.com",
+        "www.qdmm.com",
+        "fanqienovel.com",
+        "api.github.com",
+        "ilinkai.weixin.qq.com",
+        "127.0.0.1:11434",
+        "127.0.0.1:7860"
+      ],
+      "http": [
+        { "host": "127.0.0.1", "port": 11434 },
+        { "host": "127.0.0.1", "port": 7860 }
+      ]
     },
-    "process": { "execute": ["/usr/bin/sqlite3", "/usr/bin/say"] },
+    "process": { "execute": ["/usr/bin/sqlite3", "/usr/bin/say", "/usr/bin/base64"] },
     "windows": true,
     "fs": {
       "read": ["${dataDir}"],

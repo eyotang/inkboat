@@ -1,0 +1,34 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+import { initial } from "./src/core/library";
+import { exportArchive, unpack, pack } from "./src/exchange/archive";
+desktop.pick = async () => {
+  const lib = initial();
+  lib.books[0].name = "雾港来信";
+  lib.books[0].chapters[0].body = "凌晨三点，灯塔收到了一封没有署名的信。";
+  const pkg = unpack(exportArchive(lib));
+  delete pkg.files["local-storage.json"];
+  pkg.settings["ew-ui-preferences"] = JSON.stringify({
+    uiFontSize: 18,
+    hiddenMenus: [
+      "books",
+      "workflowBook",
+      "novelRank",
+      "breakdown",
+      "inspiration",
+      "feedback",
+    ],
+    wordCountMode: "text",
+    restoreWritingPosition: false,
+  });
+  const bytes = pack(pkg);
+  return {
+    name: "雾港.zip",
+    file: {
+      size: bytes.length,
+      text: async () => "",
+      arrayBuffer: async () => bytes.buffer,
+    },
+  };
+};
+start(undefined, "desktop");

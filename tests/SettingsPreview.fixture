@@ -1,0 +1,23 @@
+import { test, open, expect } from "nsh/test";
+test("离线空书架的设置中心、全部分区和恢复确认", async () => {
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    network: {},
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("设置");
+  for (const name of "overview writing menus appearance record sync listening pet sensitive cache weixin defaults".split(
+    " ",
+  )) {
+    await a.waitFor("id:settings-overview");
+    await a.press("id:settings-" + (name === "defaults" ? "overview" : name));
+    if (name === "defaults") await a.press("id:settings-reset");
+    await a.wait(400);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  }
+});

@@ -1,0 +1,52 @@
+import { test, open, expect } from "nsh/test";
+import { editingBook } from "./tests/editingBook";
+test("选中第二处替换，撤销重做后在新名字末尾输入", async () => {
+  const lib = editingBook(),
+    body = lib.books[0].chapters[0].body,
+    raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  const start = body.indexOf("沈川", body.indexOf("沈川") + 2);
+  const prefix = body.slice(0, start) + "陆长风",
+    suffix = body.slice(start + 2);
+  async function shot(name: string, expected: string) {
+    await a.wait(300);
+    expect(a.requests().length).toBe(0);
+    expect(a.value("id:draft")).toBe(expected);
+    console.log(
+      "scene",
+      name,
+      "offset",
+      start,
+      "context",
+      expected.slice(start - 4, start + 12),
+    );
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.keyboard.press("mod+f");
+  await a.type("id:find", "沈川");
+  await a.press("下一个匹配");
+  await a.waitFor("2/4");
+  await a.type("id:replacement", "陆长风");
+  await shot("match", body);
+  await a.press("替换当前匹配");
+  await shot("one", prefix + suffix);
+  await a.press("id:draft-undo");
+  await a.waitFor("id:selectionMenu");
+  await shot("undo", body);
+  await a.press("id:draft-redo");
+  await shot("redo", prefix + suffix);
+  await a.press("id:findClose");
+  await a.wait(150);
+  await a.type("id:draft", "");
+  await a.keyboard.press("x");
+  await shot("input", prefix + "x" + suffix);
+}, 45000);

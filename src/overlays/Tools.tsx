@@ -15,6 +15,7 @@ import { Charts } from "./Charts";
 import { BackupSettings } from "../settings/BackupSettings";
 export function Tools(p: { app: ApplicationState }) {
   const { b, c } = p.app.session;
+  const locked = p.app.workflow.structureLocked;
   const {
     typesetting,
     panel,
@@ -70,6 +71,7 @@ export function Tools(p: { app: ApplicationState }) {
               <Action label="参考与素材" run={() => p.app.cards.show("大纲")} />
               <Action
                 label="富文本排版"
+                disabled={p.app.workflow.contentLocked()}
                 run={() => {
                   panel.set(false);
                   typesetting.set(c());
@@ -79,41 +81,57 @@ export function Tools(p: { app: ApplicationState }) {
             <Text class="text-sm text-[#6c665c] dark:text-[#c8d6d3]">
               普通编辑保留标题、段落和行内标记。复杂节点请在排版模式修改，转纯文本前自动留版。
             </Text>
-            <Text class="dark:text-[#faf7ef]">当前章所属卷 · 同名归组</Text>
-            <Input
-              class="h-9 rounded-lg bg-white dark:bg-[#20393a] px-2"
-              value={c().volume}
-              onChange={(e) => p.app.manuscript.setChapter("volume", e.value)}
-            />
-            <View class="flex-row gap-2">
-              <Input
-                class="flex-1 h-9 dark:text-[#faf7ef]"
-                placeholder="新卷名"
-                testID="volumeName"
-                value={volumeInput()}
-                onChange={(e) => volumeInput.set(e.value)}
-              />
-              <Action label="新建空卷" run={addVolume} />
-            </View>
-            <Text class="dark:text-[#faf7ef]">{volumeStatus()}</Text>
-            {emptyVolumes().map((v) => (
-              <Action
-                label={"在空卷新建章节 · " + v}
-                run={() => p.app.manuscript.newChapter(v)}
-              />
-            ))}
-            <View class="flex-row gap-2">
-              <Action
-                label="卷上移"
-                run={() => p.app.manuscript.reorder(-1, true)}
-              />
-              <Action
-                label="卷下移"
-                run={() => p.app.manuscript.reorder(1, true)}
-              />
-              <Action label="章上移" run={() => p.app.manuscript.reorder(-1)} />
-              <Action label="章下移" run={() => p.app.manuscript.reorder(1)} />
-            </View>
+            {locked() ? (
+              <Text class="text-sm text-[#6c665c] dark:text-[#c8d6d3]">
+                {c().volume} · 自动生文或等待确认期间，目录暂时只读。
+              </Text>
+            ) : (
+              <View class="gap-3">
+                <Text class="dark:text-[#faf7ef]">当前章所属卷 · 同名归组</Text>
+                <Input
+                  class="h-9 rounded-lg bg-white dark:bg-[#20393a] px-2"
+                  value={c().volume}
+                  onChange={(e) =>
+                    p.app.manuscript.setChapter("volume", e.value)
+                  }
+                />
+                <View class="flex-row gap-2">
+                  <Input
+                    class="flex-1 h-9 dark:text-[#faf7ef]"
+                    placeholder="新卷名"
+                    testID="volumeName"
+                    value={volumeInput()}
+                    onChange={(e) => volumeInput.set(e.value)}
+                  />
+                  <Action label="新建空卷" run={addVolume} />
+                </View>
+                <Text class="dark:text-[#faf7ef]">{volumeStatus()}</Text>
+                {emptyVolumes().map((v) => (
+                  <Action
+                    label={"在空卷新建章节 · " + v}
+                    run={() => p.app.manuscript.newChapter(v)}
+                  />
+                ))}
+                <View class="flex-row gap-2">
+                  <Action
+                    label="卷上移"
+                    run={() => p.app.manuscript.reorder(-1, true)}
+                  />
+                  <Action
+                    label="卷下移"
+                    run={() => p.app.manuscript.reorder(1, true)}
+                  />
+                  <Action
+                    label="章上移"
+                    run={() => p.app.manuscript.reorder(-1)}
+                  />
+                  <Action
+                    label="章下移"
+                    run={() => p.app.manuscript.reorder(1)}
+                  />
+                </View>
+              </View>
+            )}
             <Order app={p.app} />
           </View>
           {heading(1)}

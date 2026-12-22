@@ -1,0 +1,540 @@
+import { cleanup, computed, signal } from "nsh";
+import {
+  type ImageProfile,
+  imageTarget,
+  sdCode,
+  sdEndpoint,
+} from "../core/imageModels";
+import {
+  compatiblePrefix,
+  codeOnly,
+  profileError,
+  type ModelProfile,
+  type ModelParameters,
+} from "../core/modelProfiles";
+import {
+  providers,
+  remoteCode,
+  remoteTarget,
+  providerDefaults,
+  thinkingSupport,
+  DeclinedRequest,
+  type Provider,
+} from "../core/providers";
+import type { ApplicationState } from "./application";
+
+type Scene = "text" | "image";
+export type Preset = Provider["id"] | "local" | "custom";
+export type ComposerProps = {
+  app: ApplicationState;
+  scene: Scene;
+  original?: ModelProfile | ImageProfile;
+  close: () => void;
+  saved: (
+    scene: Scene,
+    code: string,
+    previous?: string,
+    test?: { label: string; passed: boolean; ms: number },
+  ) => void;
+};
+type Outcome = {
+  title: string;
+  message: string;
+  kind: "idle" | "ok" | "error" | "warning";
+  reply?: string;
+  tokens?: number;
+  duration?: number;
+  time?: string;
+  address?: string;
+  tested?: boolean;
+};
+export const ollama = "http://127.0.0.1:11434";
+export const compatible = ollama + "/v1";
+export const stable = sdEndpoint.replace(/\/txt2img$/, "");
+const provider = (id: Preset) => providers.find((item) => item.id === id);
+export const presets: { id: Preset; label: string; desc: string }[] = (
+  [
+    ["openai", "OpenAI 兼容接口"],
+    ["deepseek", "DeepSeek 官方接口"],
+    ["minimax", "MiniMax 官方接口"],
+    ["aliyun", "阿里百炼兼容接口"],
+    ["volcengine", "豆包/方舟兼容接口"],
+    ["bigmodel", "智谱开放平台"],
+    ["siliconflow", "多模型聚合接口"],
+    ["openrouter", "路由聚合接口"],
+    ["gemini", "Google 兼容接口"],
+    ["claude", "Anthropic Claude 接口"],
+    ["xai", "xAI Grok 接口"],
+    ["local", "Ollama / LM Studio 等本机服务，无需 API Key"],
+    ["custom", "自定义兼容接口"],
+  ] as const
+).map(([id, desc]) => ({
+  id,
+  desc,
+  label:
+    id === "custom"
+      ? "自定义"
+      : id === "local"
+        ? "本地部署"
+        : id === "gemini"
+          ? "Gemini兼容"
+          : provider(id)!.name,
+}));
+const recommended = (id: Preset): ModelParameters =>
+  id === "custom" ? { context: 128000, output: 8192 } : providerDefaults(id);
+const params = (p: ModelParameters) => ({
+  context: String(p.context ?? ""),
+  output: String(p.output ?? ""),
+  temperature: String(p.temperature ?? ""),
+  topP: String(p.topP ?? ""),
+  think: p.think === undefined ? "default" : p.think ? "on" : "off",
+  extra: p.extraParams ?? "",
+});
+type Fields = ReturnType<typeof params> & {
+  name: string;
+  model: string;
+  base: string;
+  scene: Scene;
+  preset: Preset;
+  enabled: boolean;
+  wait: ModelProfile["wait"];
+};
+const nonempty = (s: string) => (s.trim() === "" ? undefined : Number(s));
+function initial(p: ComposerProps): Fields {
+  const prev = p.original,
+    row = prev && "parameters" in prev ? prev : undefined;
+  const target = remoteTarget(prev?.code);
+  const preset = target?.provider.id ?? (prev ? "local" : "openai");
+  const base =
+    provider(preset)?.base ??
+    (prev?.code === sdCode && p.scene === "image"
+      ? stable
+      : prev?.code.startsWith(compatiblePrefix)
+        ? compatible
+        : ollama);
+  return {
+    scene: p.scene,
+    preset,
+    base,
+    model: target?.model ?? codeOnly(prev?.code ?? ""),
+    name: prev?.name ?? "",
+    enabled: prev?.enabled ?? true,
+    ...params(row?.parameters ?? recommended(preset)),
+    wait: row?.wait ?? (preset === "local" ? 300 : 120),
+  };
+}
+function asParameters(d: Fields): ModelParameters {
+  const p: ModelParameters = {};
+  for (const k of ["temperature", "topP", "context", "output"] as const) {
+    const n = nonempty(d[k]);
+    if (n !== undefined) p[k] = n;
+  }
+  if (d.think !== "default") p.think = d.think === "on";
+  if (d.extra.trim()) p.extraParams = d.extra.trim();
+  return p;
+}
+
+const isText = (row: ImageProfile | ModelProfile): row is ModelProfile =>
+  "parameters" in row && "wait" in row;
+export function createModelComposer(p: ComposerProps) {
+  const { original, app } = p,
+    m = app.models.profiles,
+    images = app.imageModels,
+    remote = app.remote;
+  const fixedSD = p.scene === "image" && original?.code === sdCode;
+  const draft = signal(initial(p)),
+    key = signal(""),
+    reveal = signal(false),
+    advanced = signal(false);
+  const result = signal<Outcome | undefined>(undefined),
+    job = signal<"" | "test" | "list">(""),
+    elapsed = signal(0),
+    saving = signal(false);
+  const codes = signal<string[]>([]),
+    expanded = signal(false),
+    composing = signal(false);
+  let pending: AbortController | undefined,
+    live = true;
+  let userWait = !!original;
+  const base = computed(() => draft().base.trim().replace(/\/+$/, ""));
+  const host = computed(() => providers.find((item) => item.base === base()));
+  const providerId = () => host()?.id ?? "local";
+  const support = () => thinkingSupport(providerId());
+  const isImage = computed(() => draft().scene === "image");
+  const isSD = computed(() => isImage() && base() === stable);
+  const modelCode = () => {
+    const model = draft().model.trim(),
+      remoteHost = host();
+    if (remoteHost) return remoteCode(remoteHost, model);
+    if (isSD()) return sdCode;
+    return (base() === compatible ? compatiblePrefix : "") + model;
+  };
+  const remembered = () => remote.remembered().includes(modelCode());
+  function wipe() {
+    key.set("");
+    reveal.set(false);
+  }
+  function reset(dropCodes = false) {
+    const req = pending;
+    pending = undefined;
+    req?.abort();
+    job.set("");
+    result.set(undefined);
+    expanded.set(false);
+    if (dropCodes) codes.set([]);
+  }
+  cleanup(() => {
+    live = false;
+    reset(true);
+    wipe();
+  });
+  function close() {
+    if (saving() || composing() || remote.pending()) return;
+    reset(true);
+    wipe();
+    p.close();
+  }
+  function cancel() {
+    const list = job() === "list";
+    reset();
+    result.set({
+      title: list ? "已取消拉取" : "已取消测试",
+      message: "请求已停止",
+      kind: "idle",
+    });
+  }
+  function change(patch: Partial<Fields>) {
+    if (saving()) return;
+    const prev = draft(),
+      next = { ...prev, ...patch };
+    const routeChanged =
+      prev.scene !== next.scene ||
+      prev.preset !== next.preset ||
+      prev.base !== next.base;
+    if (routeChanged) wipe();
+    reset(routeChanged);
+    if ("wait" in patch) userWait = true;
+    if (!userWait && routeChanged)
+      next.wait = next.base.startsWith(ollama) ? 300 : 120;
+    draft.set(next);
+  }
+  function selectProvider(id: Preset) {
+    if (fixedSD) return;
+    const defaults = recommended(id);
+    change({
+      preset: id,
+      base: provider(id)?.base ?? (id === "local" ? compatible : draft().base),
+      context: String(defaults.context),
+      output: String(defaults.output),
+      think: params(defaults).think,
+      model: isSD() && id !== "custom" ? "" : draft().model,
+    });
+  }
+  function selectScene(scene: Scene) {
+    if (original || scene === draft().scene) return;
+    change({
+      scene,
+      ...((scene === "image" && base() === ollama) || isSD()
+        ? { base: compatible, model: "" }
+        : {}),
+    });
+  }
+  function selectLocal(url: string) {
+    if (fixedSD) return;
+    change({
+      base: url,
+      model: url === stable ? sdCode : isSD() ? "" : draft().model,
+    });
+  }
+  function error(message: string): undefined {
+    result.set({ title: "请核对连接信息", message, kind: "error" });
+  }
+  function routeError() {
+    const d = draft(),
+      target = host();
+    if (!base()) return "请填写 Base URL";
+    if (!target && base() !== ollama && base() !== compatible && !isSD())
+      return "该地址不在已授权范围内，请选用供应商预设地址或本机接口";
+    if (d.preset !== "custom" && (target?.id ?? "local") !== d.preset)
+      return "Base URL 与服务商不一致，请重新选择服务商";
+    if (isImage() && base() === ollama)
+      return "图像生成请选用本机兼容接口或 Stable Diffusion WebUI";
+    if (isImage() && target?.id === "claude")
+      return "Claude 预设仅支持文字生成";
+    if (key().trim() && (!target || !/^[!-~]{1,4096}$/.test(key().trim())))
+      return "请核对 API Key，密钥只用于已授权的云端服务";
+    return "";
+  }
+  function build(): ModelProfile | ImageProfile | undefined {
+    const d = draft(),
+      name = d.name.trim(),
+      model = d.model.trim(),
+      code = modelCode();
+    if (!name) return error("请填写模型名称");
+    if (!model) return error("请填写模型代码");
+    const reason = routeError();
+    if (reason) return error(reason);
+    if (
+      /^\[|[\u0000-\u001F]/.test(model) ||
+      model.length > 120 ||
+      (isSD() && model !== sdCode)
+    )
+      return error("请填写不带供应商前缀的模型代码");
+    const token = key().trim();
+    if (
+      token.length >= 6 &&
+      [name, model, d.extra].some((value) => value.includes(token))
+    )
+      return error("请勿把密钥填入名称、代码或额外参数");
+    const common = { name, code, enabled: d.enabled };
+    if (isImage()) {
+      if (!imageTarget(code)) return error("请核对图片模型代码");
+      return common;
+    }
+    const row = { ...common, wait: d.wait, parameters: asParameters(d) };
+    const problem = profileError(row);
+    if (problem) return error(problem);
+    return row;
+  }
+  function inputKey(value: string) {
+    reset(true);
+    key.set(value);
+  }
+  function forget() {
+    remote.forget(modelCode());
+    inputKey("");
+    reveal.set(false);
+  }
+  async function save() {
+    if (!live || saving() || job() || composing() || remote.pending()) return;
+    const row = build();
+    if (!row) return;
+    const store = isImage() ? images : m;
+    if (store.loading() || store.locked() || store.saving())
+      return error(
+        store.locked() ? store.message() : "模型列表正在更新，请稍后再试",
+      );
+    const duplicate = store.find(row.code);
+    if (
+      duplicate &&
+      duplicate !== original &&
+      (!isSD() || images.configured().includes(duplicate))
+    )
+      return error("该接口已有同名模型代码，请编辑已有记录");
+    const scene = draft().scene;
+    saving.set(true);
+    try {
+      const ok = isText(row)
+        ? await m.save(
+            row,
+            original && "parameters" in original ? original : undefined,
+          )
+        : await images.update(row, original, false);
+      if (!live) return;
+      if (!ok) return error(store.message() || "保存失败，请重新打开模型列表");
+      if (!row.enabled) remote.forget(row.code);
+      else if (host() && key().trim()) remote.remember(row.code, key().trim());
+      if (
+        original &&
+        original.code !== row.code &&
+        !m.find(original.code) &&
+        !images.find(original.code)
+      )
+        remote.forget(original.code);
+      const last = result();
+      const passed = last?.kind === "ok";
+      wipe();
+      p.saved(
+        scene,
+        row.code,
+        original?.code,
+        last?.tested
+          ? {
+              label: passed ? "已通过" : last.title,
+              passed,
+              ms: last.duration ?? 0,
+            }
+          : undefined,
+      );
+    } catch {
+      if (live) error("模型保存未确认，请重新打开模型列表");
+    } finally {
+      saving.set(false);
+    }
+  }
+  async function run(kind: "list" | "test") {
+    if (!live || saving() || job() || composing() || remote.pending()) return;
+    reset(kind === "list");
+    const reason = routeError();
+    if (reason) return error(reason);
+    if (isSD())
+      return error("SD WebUI 没有兼容模型列表，画师生成时会连接本机服务");
+    const row = kind === "test" ? build() : undefined;
+    if (kind === "test" && !row) return;
+    if (kind === "test" && !isImage() && m.testing())
+      return error("已有模型正在测试，请稍后再试");
+    const code =
+      row?.code ??
+      (host()
+        ? remoteCode(
+            host()!,
+            draft().model.trim() || (isImage() ? "models" : ""),
+          )
+        : base() === compatible
+          ? compatiblePrefix + (isImage() ? "models" : "")
+          : "");
+    const request = (pending = new AbortController()),
+      start = Date.now(),
+      address = base();
+    const current = () => pending === request && live;
+    job.set(kind);
+    elapsed.set(0);
+    const ticker = setInterval(() => {
+      if (current()) elapsed.set(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    const timeout =
+      !row || isImage()
+        ? setTimeout(() => {
+            if (current()) {
+              reset();
+              result.set({
+                title: "等待超时",
+                message: "读取模型列表超时，请检查服务状态",
+                kind: "warning",
+              });
+            }
+          }, 120000)
+        : undefined;
+    const summary = (value: Outcome) => {
+      if (current())
+        result.set({
+          ...value,
+          tested: kind === "test" && value.kind !== "idle",
+          time: new Date().toTimeString().slice(0, 8),
+          duration: value.duration ?? Date.now() - start,
+          address,
+        });
+    };
+    try {
+      if (row && isText(row)) {
+        const test = await m.test(
+          row,
+          request.signal,
+          key().trim() || undefined,
+        );
+        if (!current()) return;
+        if (!test) return error(m.result() || "当前测试不可用");
+        const cancelled =
+            test.outcome === "cancelled" || test.outcome === "测试已取消",
+          timeout = test.outcome === "timeout" || test.outcome === "测试超时";
+        const title = cancelled
+          ? "已取消测试"
+          : timeout
+            ? "等待超时"
+            : test.outcome === "unverified"
+              ? "尚未验证通过"
+              : test.ok
+                ? "测试成功"
+                : "测试未通过";
+        summary({
+          title,
+          message: test.ok
+            ? test.reply
+              ? "服务已响应"
+              : "云端服务已响应，未展示返回内容"
+            : test.message,
+          kind: test.ok
+            ? "ok"
+            : cancelled
+              ? "idle"
+              : timeout || test.outcome === "unverified"
+                ? "warning"
+                : "error",
+          reply: test.reply,
+          duration: test.latency,
+          tokens:
+            test.inputTokens != null && test.outputTokens != null
+              ? test.inputTokens + test.outputTokens
+              : undefined,
+        });
+      } else {
+        const load = isImage() ? images.retrieve : m.retrieve;
+        if (!load) return error("当前版本不支持读取模型列表");
+        const list = await load(
+          code,
+          request.signal,
+          key().trim() || undefined,
+        );
+        if (!current()) return;
+        codes.set(list);
+        if (!row) {
+          expanded.set(!!list.length);
+          summary({
+            title: list.length ? "拉取完成" : "没有可选模型",
+            message: list.length
+              ? "已拉取 " + list.length + " 个模型"
+              : "可手动填写模型代码",
+            kind: list.length ? "ok" : "idle",
+          });
+        } else {
+          const found = list.includes(draft().model.trim());
+          summary({
+            title: found ? "服务检查完成" : "尚未验证通过",
+            message: found
+              ? "接口可达，列表含所选模型。未生成图片。"
+              : "接口可达，但列表中未找到此代码。未生成图片。",
+            kind: found ? "ok" : "warning",
+          });
+        }
+      }
+    } catch (e) {
+      if (!current()) return;
+      if (e instanceof DeclinedRequest) cancel();
+      else
+        summary({
+          title: kind === "list" ? "拉取失败" : "测试未通过",
+          message: "请检查服务地址、模型代码与授权",
+          kind: "error",
+        });
+    } finally {
+      clearInterval(ticker);
+      if (timeout !== undefined) clearTimeout(timeout);
+      if (current()) {
+        pending = undefined;
+        job.set("");
+      }
+    }
+  }
+  return {
+    original,
+    fixedSD,
+    draft,
+    key,
+    reveal,
+    advanced,
+    expanded,
+    composing,
+    codes,
+    job,
+    elapsed,
+    result,
+    saving,
+    host,
+    base,
+    support,
+    isImage,
+    isSD,
+    remembered,
+    change,
+    selectProvider,
+    selectScene,
+    selectLocal,
+    inputKey,
+    forget,
+    close,
+    cancel,
+    save,
+    run,
+  };
+}
+export type Composer = ReturnType<typeof createModelComposer>;

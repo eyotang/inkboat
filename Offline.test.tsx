@@ -74,3 +74,38 @@ test("微信预演同名书隔离、重置、筛选和清空", async () => {
   expect(a.storage()["library.v1"]).toBe(raw);
   expect(a.storage()["library.v1.backup"]).toBe(raw);
 });
+
+test("更新说明按砚舟比较，忽略清单中的下载地址，不自动联网", async () => {
+  const endpoint =
+    "GET https://api.github.com/repos/eyotang/inkboat/releases/latest";
+  let n = 0;
+  const a = await open("./App.tsx", {
+    ...opts,
+    width: 1216,
+    height: 780,
+    network: {
+      [endpoint]: () => ({
+        body:
+          ++n === 1
+            ? {
+                tag_name: "2.1.4",
+                body: "合成发布说明",
+                url: "https://invalid.example/download",
+              }
+            : { tag_name: "v1.0.0" },
+      }),
+    },
+  });
+  await a.waitFor("尚未写入");
+  await a.press("检查更新");
+  expect(a.requests().length).toBe(0);
+  await a.press("检查砚舟版本");
+  await a.waitFor("发现砚舟新版本 2.1.4");
+  await a.waitFor("合成发布说明");
+  await a.press("检查砚舟版本");
+  await a.waitFor("砚舟已是最新");
+  expect(a.requests().length).toBe(2);
+  expect(a.openedUrls().length).toBe(0);
+  await a.press("查看砚舟发布页");
+  expect(a.openedUrls().join("")).toBe("https://github.com/eyotang/inkboat/releases");
+});

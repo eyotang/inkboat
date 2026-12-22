@@ -4,6 +4,8 @@ import {eventFields,dateOf} from "../core/dates";
 import {Field} from "../ui/Field";
 import {Sparks} from "./Sparks";
 import {Relations} from "./Relations";
+import {CharacterCanvasDialog} from "./WritingLoreCanvasDialog";
+import {StoryPanel} from "./StoryPanel";
 import { Scroll, View, Text, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
@@ -13,42 +15,42 @@ export function Cards(p: { app: ApplicationState; docked?:boolean; locate:(word:
   const m = p.app.cards;
   const height = () => Math.max(96, Math.min(288, windowSize().height - 268));
   const compact = () => !p.docked && height() < 224 && m.kind()==="灵感" && !m.editing() && !m.removed();
-  return (
+  return <>{p.app.relations.stories.active()?<StoryPanel {...p}/>:(
     <Scroll testID="cardScroll" style={p.docked?{flex:1}:{height:height()}}>
       <View class="gap-2">
         <View class="gap-2" style={{minHeight:compact()?height():0}}>
-        <View class={p.docked?"flex-row flex-wrap gap-2":"flex-row flex-wrap gap-3"}>
+        <View class="flex-row flex-wrap gap-1.5">
           {kinds.map((kind) => (
-            <View class={m.kind()===kind?"rounded-md bg-[#f2e0d6] dark:bg-[#4a3830]":""}>
-              <Action label={kind + "卡"} run={() => m.show(kind)} />
-            </View>
+            <Action compact selected={m.kind() === kind} label={kind + "卡"} run={() => m.show(kind)} />
           ))}
           <Action
-            label="收起参考"
+            compact label="收起参考"
             run={() => p.app.navigation.section.set("")}
           />
+          {m.kind()==="角色"&&!m.removed()?<CharacterCanvasDialog app={p.app}/>:null}
+          {m.kind()==="大纲"&&!m.editing()?<Action compact label="打开故事线" run={p.app.relations.stories.show}/>:null}
         </View>
         {!m.editing() ? (
-            <View class="flex-row items-center gap-3 pr-3">
+            <View class="flex-row items-center gap-2 pr-1">
               <Field grow
                 testID="cardQuery"
                 placeholder="查标题或内容"
                 value={m.query()}
                 change={(value) => m.query.set(value)}
               />
-              {!m.global()||m.shared()?<Action label="新建卡片" run={m.add}/>:null}
+              {!m.global()||m.shared()?<Action tone="primary" compact label="新建卡片" run={m.add}/>:null}
               <Action
-                label={m.removed() ? "返回在用" : "查看废稿"}
+                compact selected={m.removed()} label={m.removed() ? "返回在用" : "查看废稿"}
                 run={() => m.removed.set(!m.removed())}
               />
             </View>
         ) : null}
-        <View class="flex-row items-center gap-3">
+        <View class="flex-row items-center gap-2">
         <Text class="dark:text-[#faf7ef]">
           {m.global()?"全库":"本书"} · {m.kind()} · {m.results().length} 条
         </Text>
-        {m.kind()==="灵感"&&!m.editing()?<Action label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
-        {m.kind()==="提示词"&&!m.editing()?<Action label={m.shared()?"本书提示词":"全局提示词"} run={()=>{m.query.set("");m.removed.set(false);m.global.set(!m.global())}}/>:null}
+        {m.kind()==="灵感"&&!m.editing()?<Action compact selected={m.global()} label={m.global()?"只看本书":"查看全库灵感"} run={()=>m.global.set(!m.global())}/>:null}
+        {m.kind()==="提示词"&&!m.editing()?<Action compact selected={m.shared()} label={m.shared()?"本书提示词":"全局提示词"} run={()=>{m.query.set("");m.removed.set(false);m.global.set(!m.global())}}/>:null}
         {compact()?<Text class="text-xs dark:text-white">下滑查看标签与速存</Text>:null}
         </View>
         </View>
@@ -96,21 +98,22 @@ export function Cards(p: { app: ApplicationState; docked?:boolean; locate:(word:
             {(Object.keys(eventFields) as (keyof typeof eventFields)[]).map(k=><Field testID={"event-"+k} placeholder={eventFields[k]} value={m.active()?.event?.[k]??""} change={v=>m.editEvent(k,v)}/>)}
             </View>:null}
 
-            <View class="flex-row flex-wrap gap-3">
+            <View class="flex-row flex-wrap gap-2">
               <Action label="返回列表" run={() => m.selected.set(null)} />
               {!m.removed() && m.kind() !== "时间线" ? (
-                <View class="flex-row gap-3">
+                <View class="flex-row gap-2">
                   <Action label="卡片上移" run={() => m.move(-1)} />
                   <Action label="卡片下移" run={() => m.move(1)} />
                 </View>
               ) : null}
               <Action
+                tone={m.removed() ? "primary" : "danger"}
                 label={m.removed() ? "恢复卡片" : "移至废稿"}
                 run={m.toggle}
               />
               {!m.removed() && (m.kind() === "提示词"||m.kind()==="灵感") ? (
                 <Action
-                  label="填入模型草稿"
+                  tone="primary" label="填入模型草稿"
                   run={() => m.compose(m.active()?.content ?? "")}
                 />
               ) : null}
@@ -120,7 +123,7 @@ export function Cards(p: { app: ApplicationState; docked?:boolean; locate:(word:
           <View class="gap-1" style={{paddingBottom: compact() && m.results().length ? height()%40 : 0}}>
             {m.results().map((card) => (
               <Action
-                label={(m.global()&&!m.shared()?m.source(card)+" · ":"")+(m.labels().get(card)??card.title)}
+                row label={(m.global()&&!m.shared()?m.source(card)+" · ":"")+(m.labels().get(card)??card.title)}
                 run={() => m.selected.set(card)}
               />
             ))}
@@ -128,5 +131,5 @@ export function Cards(p: { app: ApplicationState; docked?:boolean; locate:(word:
         )}
       </View>
     </Scroll>
-  );
+  )}</>;
 }

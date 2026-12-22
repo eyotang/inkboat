@@ -1,0 +1,102 @@
+import { LibraryLock, StudyLock } from "inkboat-native";
+let calls = 0,
+  waiting = true;
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+desktop.libraryLock = LibraryLock;
+desktop.studyLock = StudyLock;
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (model, idea, task, options) => {
+          const n = JSON.parse(idea).narrativeOrder;
+          if (
+            waiting ||
+            n !== calls + 1 ||
+            StudyLock.enter("index", "[]") !== 0
+          )
+            throw Error("索引未独占或顺序错误");
+          const active = JSON.parse(StudyLock.active());
+          if (Object.keys(active).join(",") !== "1" || active["1"].length)
+            throw Error("索引占用了普通拆解进度");
+          if (
+            n > 1 &&
+            JSON.parse(idea).previousChapter !== "渡口见闻" + (n - 1)
+          )
+            throw Error("未读取上章");
+          if (
+            !options?.system?.includes("ChapterCard") ||
+            task !== "拆解" ||
+            model !== "index-fixture"
+          )
+            throw Error("模型或场景不符");
+          await desktop.storage.setItem("probe.calls", String(++calls));
+          await new Promise<void>((resolve) =>
+            setTimeout(resolve, n === 6 ? 1450 : 160),
+          );
+          return {
+            model,
+            task,
+            time: Date.now(),
+            inputTokens: 0,
+            outputTokens: 0,
+            applied: false,
+            output: JSON.stringify({
+              narrativeOrder: n,
+              oneLine: "渡口见闻" + n,
+              events: [],
+              facts: [],
+              stateChanges: [],
+              knowledge: [],
+              threads: [],
+              hooks: [
+                {
+                  position: "end",
+                  type: "悬念",
+                  text: "来者是谁",
+                  strength: 4,
+                },
+              ],
+              payoffs:
+                n === 2
+                  ? []
+                  : [{ type: "收获", strength: 1 + (n % 5), amplified: false }],
+              emotion: { open: "静", peak: "喜", close: "念" },
+            }),
+          };
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    const token = StudyLock.enter("index", "[]");
+    if (!token) throw Error("未占用");
+    setTimeout(() => {
+      StudyLock.leave(token);
+      waiting = false;
+    }, 3500);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

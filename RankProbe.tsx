@@ -1,3 +1,5 @@
+import { fanqie } from "./src/services/fanqie";
+import { qidian } from "./src/services/qidian";
 import { localModels } from "./src/services/models";
 import { generateCover } from "./src/services/cover";
 import { mount } from "nsh";
@@ -7,6 +9,7 @@ import { createSound } from "./src/platform/sound";
 import { qimao } from "./src/services/online";
 import { streamLocal } from "./src/services/stream";
 import { runLocal } from "./src/services/workflow";
+import { toolChat } from "./src/services/toolChat";
 import { createApplication } from "./src/state/application";
 import { Workspace } from "./src/workspace/Workspace";
 
@@ -15,7 +18,10 @@ function App() {
     {
       ...desktop,
       dataDir: "qa",
-      rankFiles: async () => [{ name: "rank-1-0-0.json", size: 1, time: 1 }],
+      rankFiles: async () =>
+        (await desktop.storage.keys!())
+          .filter((k) => k.startsWith("qa/rank-"))
+          .map((k) => ({ name: k.slice(3), size: 1, time: 1 })),
       reveal: async () => {},
       fingerprint: (s) => s,
       readText: async (path) => (await desktop.storage.getItem(path))!,
@@ -30,6 +36,9 @@ function App() {
       models: localModels,
       cover: generateCover,
       qimao,
+      fanqie,
+      qidian,
+      toolChat,
       runLocal,
       streamLocal,
     },

@@ -1,0 +1,91 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function App() {
+  const revisions = { primary: 0, copy: 0 };
+  const app = createApplication(
+    {
+      ...desktop,
+      async atomic(path, raw) {
+        const key = path.endsWith("/inkboat-library.json")
+          ? "primary"
+          : path.endsWith("/inkboat-recovery.json")
+            ? "copy"
+            : "";
+        if (
+          key &&
+          raw.includes("关窗故障样本") &&
+          (await desktop.storage.getItem("probe.fault")) === key
+        ) {
+          const data = JSON.parse(raw);
+          if (data.books[0].chapters[1]?.body.endsWith("关窗故障样本"))
+            throw Error("fixture " + key);
+        }
+        await desktop.atomic(path, raw);
+        if (!key) return;
+        const saved = await desktop.readText(path);
+        if (!saved || saved !== raw)
+          throw Error("Stored book differs from saved draft");
+        const library = JSON.parse(saved);
+        const { body, history } = library.books[0].chapters[0];
+        if (library.books[0].miaobi)
+          await desktop.storage.setItem("probe.chat." + key, saved);
+        if (library.books[0].chapters[1]?.history?.length) {
+          const { index, chapters } = library.books[0];
+          const second = chapters[1];
+          await desktop.storage.setItem(
+            "probe.history." + key,
+            JSON.stringify({
+              revision: ++revisions[key],
+              index,
+              first: body,
+              second: second.body,
+              history: second.history,
+              remarks: second.versionMeta?.map(
+                (m: { remark?: string } | null) => m?.remark,
+              ),
+            }),
+          );
+        }
+        if (library.books.some((b: { jot: string }) => b.jot))
+          await desktop.storage.setItem(
+            "probe.jots." + key,
+            JSON.stringify(library.books.map((b: { jot: string }) => b.jot)),
+          );
+        if (library.inspirations?.length)
+          await desktop.storage.setItem(
+            "probe.notes." + key,
+            JSON.stringify(
+              library.inspirations.map((c: { content: string }) => c.content),
+            ),
+          );
+        await desktop.storage.setItem(
+          "probe." + key,
+          JSON.stringify({ body, history }),
+        );
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected service call");
+      },
+    },
+  );
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

@@ -1,4 +1,5 @@
 import { eventFields } from "./dates.ts";
+import { referenceProjection } from "./referenceTreeHtml.ts";
 import { validWorld, worldInfo, type World } from "./world.ts";
 import { describe, validProfile, type Profile } from "./character.ts";
 import { compareEvents, type EventFields } from "./dates.ts";
@@ -13,7 +14,35 @@ export const kinds = [
   "词库",
 ] as const;
 export type Kind = (typeof kinds)[number];
+export type MaterialMeta = {
+  groupId?:string|null;
+  relations?:{to:number;id?:number;type?:string}[];
+  parentId?:string|null;
+  relatedChapterIds?:string[];
+  chapterId?:string|null;
+  characterIds?:string[];
+  settingIds?:string[];
+  conflictLevel?:number;
+  timeOrder?:number;
+  lineType?:string;
+  plainHtml?:boolean;
+};
+function validMeta(m:MaterialMeta){
+  const id=(s:unknown)=>typeof s==="string"&&!!s.trim();
+  return !!m&&typeof m==="object"&&!Array.isArray(m)&&
+    [m.parentId,m.chapterId,m.groupId].every(v=>v==null||id(v))&&
+    [m.relatedChapterIds,m.characterIds,m.settingIds].every(v=>v===undefined||(Array.isArray(v)&&v.every(id)))&&
+    (m.lineType===undefined||typeof m.lineType==="string")&&
+    (m.conflictLevel===undefined||Number.isFinite(m.conflictLevel))&&
+    (m.timeOrder===undefined||Number.isFinite(m.timeOrder))&&
+    (m.relations===undefined||Array.isArray(m.relations)&&m.relations.every(r=>r&&Number.isSafeInteger(r.to)&&(r.id===undefined||Number.isSafeInteger(r.id))&&(r.type===undefined||typeof r.type==="string")))&&
+    (m.plainHtml===undefined||typeof m.plainHtml==="boolean");
+}
 export type Card = {
+  canvasPosition?: { x: number; y: number };
+  materialId?:number;
+  material?:MaterialMeta;
+  storyKey?: string;
   world?: World;
   character?: Profile;
   referenceId?: number;
@@ -21,8 +50,11 @@ export type Card = {
   event?: EventFields;
   tag?: string;
   syncJot?: boolean;
+  pinned?: boolean;
+  sparkUpdated?: number;
+  sparkOrigin?: {source:string;batch:string;id:number};
   node?: number;
-  links?: { to: number; label: string }[];
+  links?: { to: number; label: string; materialId?:number; relationType?:string }[];
   kind: Kind;
   title: string;
   content: string;
@@ -34,10 +66,25 @@ export function validateCards(cards: Card[]) {
     cards.some(
       (c) =>
         !c ||
+        (c.canvasPosition !== undefined &&
+          (c.kind !== "角色" || !c.canvasPosition ||
+            !Number.isSafeInteger(c.canvasPosition.x) ||
+            !Number.isSafeInteger(c.canvasPosition.y))) ||
+        (c.materialId!==undefined&&!Number.isSafeInteger(c.materialId))||
+        (c.material!==undefined&&!validMeta(c.material))||
+        (c.pinned !== undefined &&
+          (typeof c.pinned !== "boolean" || c.kind !== "灵感")) ||
+        (c.sparkOrigin !== undefined &&
+          (c.kind!=="灵感" || !c.sparkOrigin || typeof c.sparkOrigin.source!=="string" ||
+           !/^[0-9a-f]{64}$/.test(c.sparkOrigin.source) ||
+           typeof c.sparkOrigin.batch!=="string" || !Number.isSafeInteger(c.sparkOrigin.id))) ||
+        (c.sparkUpdated !== undefined &&
+          (c.kind !== "灵感" || !Number.isSafeInteger(c.sparkUpdated) ||
+            c.sparkUpdated < 0 || c.sparkUpdated > 8640000000000000)) ||
         (c.syncJot !== undefined &&
           (typeof c.syncJot !== "boolean" || c.kind !== "灵感")) ||
         (c.referenceId !== undefined &&
-          (!["角色", "时间线", "设定"].includes(c.kind) ||
+          (!["角色", "时间线", "设定","大纲","词库"].includes(c.kind) ||
             !Number.isSafeInteger(c.referenceId))) ||
         (c.world !== undefined &&
           (c.kind !== "设定" || !validWorld(c.world))) ||
@@ -76,6 +123,8 @@ export function validateCards(cards: Card[]) {
     for (const l of c.links) {
       if (
         !l ||
+        (l.materialId!==undefined&&!Number.isSafeInteger(l.materialId))||
+        (l.relationType!==undefined&&typeof l.relationType!=="string")||
         l.to === c.node ||
         nodes.get(l.to) !== c.kind ||
         seen.has(l.to) ||
@@ -147,12 +196,14 @@ export function cardLabels(cards: Card[]) {
   );
 }
 
+export const cardText = (c: Card) =>
+  c.kind === "大纲" || c.kind === "设定" ? referenceProjection(c.content) : c.content;
 export function cardDetails(c: Card) {
   const metadata = Object.entries(eventFields).flatMap(([k, title]) => {
     const text = c.event?.[k as keyof typeof eventFields];
     return text ? [title + " · " + text] : [];
   });
-  return [c.content, describe(c.character), worldInfo(c.world), ...metadata]
+  return [cardText(c), describe(c.character), worldInfo(c.world), ...metadata]
     .filter(Boolean)
     .join("\n");
 }

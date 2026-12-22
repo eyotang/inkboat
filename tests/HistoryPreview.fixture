@@ -1,0 +1,120 @@
+import { test, open, expect } from "nsh/test";
+import { historyBook, versions } from "./tests/historyBook";
+test("目录查看其他章、取消、确认恢复、反向恢复、缩放与手动保存", async () => {
+  const lib = historyBook(),
+    [first, second] = lib.books[0].chapters;
+  const raw = JSON.stringify(lib);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 875,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  const shot = async (name: string) => {
+    await a.wait(350);
+    console.log("scene", name);
+    for (const id of "directoryMenuBody historyModal historyColumn historyItem-0 historyItem-1 historyItem-2 historyHeader historyRestore historyText historyLines historyPrompt historyConfirm".split(
+      " ",
+    )) {
+      const rect = a.layout("id:" + id);
+      if (rect) console.log("bounds", id, rect);
+    }
+    await a.screenshot("./" + name + ".png");
+  };
+  const draft = () => a.value("id:draft");
+  const view = async (menu = false, idx = 1) => {
+    await a.rightClick("id:chapter-" + idx);
+    await a.waitFor("历史版本");
+    if (menu) await shot("menu");
+    await a.press("历史版本");
+    await a.waitFor("id:historyModal");
+  };
+  const disk = (slot: string) =>
+    JSON.parse(a.storage()["probe.history." + slot]);
+  const saved = async (body: string, n: number) => {
+    await a.wait(2300);
+    for (const slot of ["primary", "copy"]) {
+      const r = disk(slot);
+      expect(r.first).toBe(first.body);
+      expect(r.index).toBe(1);
+      expect(r.second).toBe(body);
+      expect(r.history.length).toBe(n);
+      expect(r.remarks[0]).toBe("历史恢复前快照");
+      expect(r.history[0]).toBe(n === 4 ? second.body : versions[1].body);
+      console.log(
+        "checked",
+        slot,
+        r.revision,
+        r.index,
+        r.history.length,
+        r.remarks[0],
+        r.second.length,
+      );
+    }
+  };
+  await a.waitFor("id:draft");
+  await shot("draft");
+  await view(true);
+  expect(draft()).toBe(first.body);
+  await shot("preview");
+  await a.press("id:historyDiff");
+  await a.waitFor("id:historyLines");
+  await shot("diff");
+  await a.press("id:historyItem-1");
+  await shot("middle");
+  await a.press("id:historyRestore");
+  await shot("confirm");
+  await a.press("取消恢复");
+  await a.press("id:historyItem-2");
+  await a.press("id:historyPreview");
+  await a.waitFor("id:historyText");
+  await shot("oldest");
+  await a.press("id:historyClose");
+  expect(draft()).toBe(first.body);
+  await shot("cancelled");
+  await view();
+  await a.press("id:historyItem-1");
+  await shot("choice");
+  await a.press("id:historyRestore");
+  await a.press("id:historyConfirm");
+  await a.waitFor("历史版本已恢复");
+  expect(draft()).toBe(versions[1].body);
+  await saved(versions[1].body, 4);
+  await shot("recovered");
+  await a.press("id:historyOpen");
+  await a.waitFor("历史恢复前快照");
+  await shot("rollback");
+  await a.press("id:historyDiff");
+  await shot("compareBack");
+  await a.drag("id:historyResize", { x: -260, y: -150 });
+  await shot("resize");
+  await a.press("id:historyRestore");
+  await a.press("id:historyConfirm");
+  await a.waitFor("历史版本已恢复");
+  expect(draft()).toBe(second.body);
+  await saved(second.body, 5);
+  await shot("returned");
+  await a.press("id:historyOpen");
+  await a.press("id:historyItem-1");
+  await a.press("id:historyDiff");
+  await a.waitFor("两版正文没有差异");
+  await shot("same");
+  await a.press("id:historyClose");
+  await view(false, 2);
+  await a.waitFor("暂无历史版本");
+  await shot("empty");
+  await a.press("id:historyClose");
+  expect(draft()).toBe(second.body);
+  await a.type("id:draft", "灯灭了。");
+  await saved(second.body + "灯灭了。", 5);
+  const before = disk("primary").revision;
+  await a.keyboard.press("mod+s");
+  await saved(second.body + "灯灭了。", 5);
+  expect(disk("primary").revision > before).toBe(true);
+  await shot("save");
+  expect(a.requests().length).toBe(0);
+}, 90000);

@@ -1,3 +1,4 @@
+import {indexProfile} from "./indexPacing.ts";
 import type { book } from "./library.ts";
 import type { studyPlan } from "./report.ts";
 
@@ -44,6 +45,7 @@ export function pacing(
       ? (list.reduce((a, b) => a + b, 0) / list.length).toFixed(1)
       : "—";
   return {
+    index:indexProfile(b,plan),
     rows,
     count: values.length,
     average: average(values),

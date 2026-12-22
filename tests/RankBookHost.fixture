@@ -1,0 +1,15 @@
+import "./tests/rankAnalysisSeed";
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+const show = desktop.openRankBook;
+desktop.openRankBook = (target) => {
+  console.log("open book", target.key, target.title, target.url);
+  const origin = "http://127.0.0.1:LOCAL_WEB_PORT";
+  // Only the first title has a local server. Exercise a denied page for the second.
+  show({
+    ...target,
+    url: origin + new URL(target.url).pathname,
+    hosts: target.key.endsWith("-100") ? ["127.0.0.1"] : [],
+  });
+};
+start(undefined, "desktop");

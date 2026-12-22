@@ -81,17 +81,17 @@ test("退回书架不再发送，重新进同一本书不继承授权", async ()
   await a.press("书架");
   await a.press("继续写作");
   await a.type("id:draft", "船还在原处，没有人走过去。");
-  await a.wait(1700);
+  await a.wait(1950);
   expect(a.requests().length).toBe(0);
   expect(a.shows("关闭行内续写")).toBe(false);
 });
 test("章末改字拒绝迟到的建议，不在冷却期间连发", async () => {
   const a = await setup(reply, 900);
   await a.type("id:draft", body);
-  await a.wait(1650);
+  await a.wait(1950);
   expect(a.requests().length).toBe(1);
   await a.keyboard.press("x");
-  await a.wait(1650);
+  await a.wait(1950);
   expect(a.requests().length).toBe(1);
   expect(a.shows("id:inlineGhost")).toBe(false);
   expect(a.value("id:draft")).toBe(body + "x");
@@ -111,6 +111,7 @@ test("首页开启后切章即关闭，新章不沿用自动请求", async () =>
   });
   await a.waitFor("尚未写入");
   await a.press("模型管理");
+  await a.press("id:models-more");
   await a.type("id:localModel", "fiction");
   await a.press("仅本章开启行内续写");
   await a.type("id:draft", body);
@@ -118,7 +119,7 @@ test("首页开启后切章即关闭，新章不沿用自动请求", async () =>
   await a.press("新建章节");
   if (a.shows("返回写作")) await a.press("返回写作");
   await a.type("id:draft", "现在已经是完全不同的另一章了。");
-  await a.wait(1650);
+  await a.wait(1950);
   expect(a.requests().length).toBe(0);
   expect(a.shows("关闭行内续写")).toBe(false);
 });

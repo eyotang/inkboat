@@ -16,27 +16,28 @@ test("18 个入口均有对应页面，返回首页保持原作品，离线功�
     "Agent 写作": "新对话",
     工作流建书: "新建工作流草稿",
     竞品拆书: "筛选与选章",
-    灵感速记: "记在《临港》",
+    灵感速记: "灵感列表",
     工作流历史: "前往工作流建书",
     封面制作: "选择封面",
-    听书: "从头朗读本章",
-    灵感素材: "查看全库灵感",
+    听书: "这一章还没有正文",
+    灵感素材: "只看本书",
     参考与素材: "收起参考",
-    提示词管理: "本书提示词",
-    模型管理: "读取本机兼容模型",
-    备份与恢复: "选择易作 ZIP",
+    提示词管理: "编辑器-续写补全",
+    模型管理: "我的模型",
+    备份与恢复: "选择砚舟 ZIP",
     微信机器人: "本地预演",
     检查更新: "比较版本",
     问题反馈: "展开反馈草稿",
-    榜单风向: "读取男频",
+    榜单风向: "番茄阅读榜 · 男频 · 全部",
     码字统计: "今日概览 · 共 0 字",
   };
   expect(homeItems.length).toBe(18);
   for (const name of homeItems) {
     expect(typeof targets[name]).toBe("string");
-    await a.press(name);
+    await a.press(name==="灵感速记"?"id:quick-灵感速记":name);
     await a.waitFor(targets[name]);
     await a.press(a.shows("返回首页") ? "返回首页" : "书架");
+    if(name==="听书")await a.press("返回首页");
     await a.waitFor("临港");
     expect(a.requests().length).toBe(0);
     console.log(name, targets[name]);

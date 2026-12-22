@@ -1,3 +1,4 @@
+import { destination } from "../core/providers";
 import type { ApplicationState } from "../state/application";
 import { View, Text, signal } from "nsh";
 import { Action } from "../ui/Action";
@@ -54,7 +55,7 @@ export function Queue(p: { app: ApplicationState; agent?: boolean }) {
                     {q.canContinue() ? (
                       <View class="gap-2">
                         <Text class="dark:text-white">
-                          下一章将向本机 {q.model()} 发送以下内容和正文指令。
+                          下一章将向{destination(q.model())} · {q.model()} 发送以下内容和正文指令。
                           {q.following()}
                         </Text>
                         <Action
@@ -84,7 +85,7 @@ export function Queue(p: { app: ApplicationState; agent?: boolean }) {
                 ) : (
                   <View class="gap-2">
                     <Text class="dark:text-[#faf7ef]">
-                      仅将下列内容和正文生成指令发送给本机模型 {q.model()}
+                      仅将下列内容和正文生成指令发送给{destination(q.model())} · {q.model()}
                       ，每章单独确认。重开后不会自动发送。
                     </Text>
                     <Text class="dark:text-[#faf7ef]">{q.preview()}</Text>
@@ -127,7 +128,7 @@ export function Queue(p: { app: ApplicationState; agent?: boolean }) {
                 </Text>
               ))}
               <Text class="text-sm dark:text-white">
-                确认后建立断点，先向本机 {m.preview()!.model}{" "}
+                确认后建立断点，先向{destination(m.preview()!.model)} · {m.preview()!.model}{" "}
                 发送首章卷章题、目标和正文指令。逐章确认，不自动覆盖正文。
               </Text>
               <Action label="按计划生成首章" run={m.begin} />

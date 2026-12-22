@@ -346,3 +346,22 @@ test("无目录副本重试中续写，迟到成功与失败都不能覆盖新�
     console.log(late, events, "reopen", JSON.parse(expected).books[0].name);
   }
 });
+
+test("副本重试拒绝变化的主稿，新编辑优先于旧恢复任务", async () => {
+  let fail = true;
+  const { files, repo } = fixture((k) => {
+    if (fail && k.endsWith("recovery.json")) throw Error();
+  });
+  files.set("library.v1", old);
+  const result = await repo.commit(old, raw, "", () => {});
+  assert.equal(result.copy, "failed");
+  files.set(repo.mainPath, old);
+  fail = false;
+  await repo.retryRestoredCopy();
+  assert.equal((await repo.drain()).copy, "failed");
+  assert.equal(files.get("/test/inkboat-recovery.json"), undefined);
+  repo.save(old);
+  await repo.retryRestoredCopy();
+  assert.equal((await repo.drain()).copy, "saved");
+  assert.equal(await repo.readCopy(), old);
+});

@@ -1,0 +1,178 @@
+import { mount, Text } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { readFile, readdir, writeFile } from "fs/promises";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { networkServices } from "./src/services/network";
+import { createApplication } from "./src/state/application";
+import { createPromptScenes } from "./src/state/promptScenes";
+import { scenes, slotKey } from "./src/core/prompts/catalog";
+import { markdown, previewMarkdown } from "./src/core/prompts/markdown";
+
+const phase = TEST_PHASE;
+const home = TEST_HOME;
+function verify(value: unknown, reason: string) {
+  if (!value) throw Error(reason);
+}
+async function verifySync() {
+  const root = desktop.dataDir;
+  verify(
+    root?.startsWith(home + "/"),
+    "expected an isolated native data directory",
+  );
+  const folder = root + "/砚舟提示词";
+  const file = scenes.find((f) => f.id === "editor-autocomplete")!;
+  const part = file.slots.find((p) => p.key === "nextBeat")!;
+  const key = slotKey(file.id, part.key);
+  const path = folder + "/" + file.name + ".md";
+  const working = () => readFile(path, "utf8");
+  const external = (text: string) =>
+    markdown(file, { [key]: { text, temperature: 0 } });
+  const app = createApplication(
+    {
+      ...desktop,
+      pick: async () => ({
+        name: "合成外部指令.md",
+        file: { text: working, arrayBuffer: async () => new ArrayBuffer(0) },
+      }),
+    },
+    { sound: createSound(), ...networkServices() },
+  );
+  const { session, promptFiles } = app;
+  const m = createPromptScenes(app);
+  await session.load();
+  const settle = async () => {
+    const saved = await session.repo.drain();
+    await promptFiles.drain();
+    verify(
+      saved.primary !== "failed" && saved.copy !== "failed",
+      "library unavailable",
+    );
+  };
+  await settle();
+  verify(
+    session.ready() && promptFiles.working(),
+    session.status() + " " + promptFiles.warning(),
+  );
+  const local = () => session.data().promptEdits[key];
+  const persisted = async () => {
+    const main = await readFile(root + "/inkboat-library.json", "utf8");
+    verify(
+      main === (await readFile(root + "/inkboat-recovery.json", "utf8")),
+      "copies differ",
+    );
+    return JSON.parse(main).promptEdits[key];
+  };
+  async function edit(text: string) {
+    m.open(file, part);
+    m.text.set(text);
+    m.temperature.set("0");
+    verify(m.save(), m.message());
+    m.close();
+    await settle();
+    verify((await persisted())?.text === text, "missing library change");
+  }
+  const names = await readdir(folder);
+  verify(
+    names.length === 17 &&
+      scenes.every((scene) => names.includes(scene.name + ".md")),
+    "missing documents " + names.length + " " + promptFiles.warning(),
+  );
+  if (phase === 0) {
+    verify(!promptFiles.warning(), promptFiles.warning());
+    verify((await working()) === markdown(file, {}), "wrong initial template");
+    await edit("本机编辑内容");
+    verify(
+      (await working()) === external("本机编辑内容"),
+      "editor commit did not sync " + promptFiles.warning(),
+    );
+    m.updateTemp(file, part, 0.75);
+    m.updateTemp(file, part, 1.35);
+    await settle();
+    verify(
+      (await working()).includes("温度：1.35\n"),
+      "temperature did not sync",
+    );
+    m.toggle(file);
+    m.resetScene(file);
+    m.resetScene(file);
+    await settle();
+    verify(
+      (await working()) === markdown(file, {}),
+      "group reset did not sync",
+    );
+    await writeFile(
+      path,
+      "\ufeff" + external("重开后读取").replaceAll("\n", "\r\n"),
+    );
+    console.log(
+      "PASS prompt sync 0 created 17 files, saved an edit, changed temperature, restored defaults",
+    );
+  } else if (phase === 1) {
+    verify(!promptFiles.warning(), promptFiles.warning());
+    verify(
+      local()?.text === "重开后读取" && local().temperature === 0,
+      "startup did not accept external file",
+    );
+    verify(
+      (await persisted())?.text === "重开后读取",
+      "merged data not durable",
+    );
+    await edit("本地二次编辑");
+    verify(
+      (await working()) ===
+        "\ufeff" + external("本地二次编辑").replaceAll("\n", "\r\n"),
+      "UTF-8 BOM and CRLF lost on writeback " + promptFiles.warning(),
+    );
+    await writeFile(path, external("外部保留稿"));
+    await edit("本地保留稿");
+    verify(
+      (await working()) === external("外部保留稿"),
+      "external edit overwritten",
+    );
+    verify(
+      promptFiles.warning().includes("导入 Markdown"),
+      "missing recovery action",
+    );
+    console.log(
+      "PASS prompt sync 1 adopted external text and zero temperature, preserved both conflicting edits",
+    );
+  } else {
+    verify(
+      local()?.text === "本地保留稿" &&
+        promptFiles.warning().includes("不一致"),
+      "conflict lost on restart",
+    );
+    verify(
+      (await working()) === external("外部保留稿"),
+      "external version lost on restart",
+    );
+    await promptFiles.choose();
+    verify(
+      promptFiles.preview()?.changes.length === 1,
+      "manual resolution preview",
+    );
+    m.accept();
+    await settle();
+    verify(
+      !promptFiles.warning() && local()?.text === "外部保留稿",
+      "manual import failed",
+    );
+    await edit("核对完成");
+    verify(
+      previewMarkdown(await working(), session.data().promptEdits).changes
+        .length === 0,
+      "sync did not resume",
+    );
+    console.log(
+      "PASS prompt sync 2 kept conflict across restart, recovered by import and resumed synchronization",
+    );
+  }
+}
+function Host() {
+  void verifySync()
+    .catch((error) => console.error("FAIL prompt sync", phase, String(error)))
+    .finally(() => Application.quit());
+  return <Text>正在核对合成提示词与书库…</Text>;
+}
+mount(() => <Window id="main">{Host}</Window>);

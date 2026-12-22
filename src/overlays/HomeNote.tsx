@@ -3,7 +3,7 @@ import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import type { ApplicationState } from "../state/application";
 import { bookLabel } from "../core/identity";
-export function HomeNote(p: { app: ApplicationState; inline?: boolean }) {
+export function HomeNote(p: { app: ApplicationState }) {
   const app = p.app,
     { b, data } = app.session;
   const recent = () =>
@@ -19,16 +19,22 @@ export function HomeNote(p: { app: ApplicationState; inline?: boolean }) {
     <View class="gap-2">
       <View class="flex-row items-center gap-2">
         <Text class="flex-1 text-base font-bold text-[#25221c] dark:text-[#faf7ef]">
-          {p.inline ? "本书速记" : "记在《" + bookLabel(data(), b()) + "》"}
+          {"记在《" + bookLabel(data(), b()) + "》"}
         </Text>
         <Action label="查看本书灵感" run={open} />
       </View>
       <Input
         testID="homeNote"
+        accessibilityLabel="本书速记"
         multiline
-        autoFocus={!p.inline}
-        class="h-24 rounded-lg px-3 py-2 bg-[#f7f5ee] dark:bg-[#20393a] text-[#27251f] dark:text-[#faf7ef]"
-        placeholder="随手记一句，用 #标签 归类"
+        autoFocus
+        class="grow rounded-xl px-4 py-3 border border-[#cbc6bf] dark:border-[#625d54] bg-[#9678570f] text-[#27251f] dark:text-[#faf7ef]"
+        style={{
+          height: 195,
+          fontFamily: "Songti SC",
+          fontSize: 15,
+        }}
+        placeholder="点击记录灵感… 用 #标签 归类"
         value={b().jot}
         onChange={(e) => app.desk.jot(e.value)}
       />

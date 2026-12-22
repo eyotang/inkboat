@@ -53,6 +53,7 @@ async function setup(network: any, v1 = false, input = question) {
   const a = await open("./App.tsx", { ...opts, network });
   await a.waitFor("已保存");
   await a.press("模型管理");
+  await a.press("id:models-more");
   await a.type("id:localModel", v1 ? "[v1] fixture" : "fixture");
   await a.press("书架");
   await a.press("Agent 写作");

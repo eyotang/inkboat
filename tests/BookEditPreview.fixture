@@ -1,0 +1,64 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+import { profileDefaults } from "./src/core/bookProfile";
+
+test("编辑作品后留在表单，重新打开仅含已保存的修改", async () => {
+  const d = initial();
+  delete d.starterId;
+  d.preferences.theme = "system";
+  d.books[0].name = "白露渡";
+  d.books[0].profile = {
+    ...profileDefaults(),
+    platform: "番茄小说",
+    audience: "female",
+    category: "历史古代",
+    tags: ["江湖", "悬疑"],
+    intro: "渡口停航的第七天，船娘收到了一封来自对岸的信。",
+  };
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    platform: "macos", colorScheme: "light", width: 1512, height: 917,
+    network: {}, storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function shot(name: string) {
+    await a.wait(400);
+    expect(a.texts().some((text) => /砚舟|yichuang|75082807/i.test(text))).toBe(false);
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.waitFor("砚舟");
+  await shot("home");
+  await a.setColorScheme("dark");
+  await shot("home-dark");
+  await a.setColorScheme("light");
+  await a.press("id:rail-问题反馈");
+  await a.waitFor("砚舟项目主页");
+  await shot("feedback");
+  await a.press("id:rail-竞品拆书");
+  await shot("study");
+  await a.press("id:rail-我的作品");
+  await a.press("更多 ···");
+  await a.press("text:编辑作品");
+  await a.waitFor("落笔");
+  await shot("edit");
+  await a.type("id:bookName", "记");
+  await a.type("id:bookTag", "未确认");
+  await a.press("落笔");
+  await a.waitFor("修改成功");
+  await shot("saved");
+  await a.setColorScheme("dark");
+  await shot("dark");
+  await a.setViewport(550, 610);
+  await shot("narrow");
+  await a.type("id:bookName", "未保存");
+  await a.press("id:cancelBook");
+  await a.setColorScheme("light");
+  await a.setViewport(1512, 875);
+  await shot("shelf");
+  await a.press("更多 ···");
+  await a.press("text:编辑作品");
+  await a.waitFor("落笔");
+  expect(a.value("id:bookName")).toBe("白露渡记");
+  expect(a.value("id:bookTag")).toBe("");
+  expect(a.requests().length).toBe(0);
+});

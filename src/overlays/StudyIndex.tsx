@@ -4,25 +4,38 @@ import { batchLimit, selectionLabel, studyPosition } from "../core/studyWork";
 import { Action } from "../ui/Action";
 import { Field } from "../ui/Field";
 
-export function StudyIndex(p: { app: ApplicationState }) {
+export function StudyControls(p: { app: ApplicationState; compact?: boolean }) {
+  const m = p.app.studio.breakdown,
+    d = m.directory;
+  return (
+    <View class="flex-row flex-wrap gap-2">
+      <Action
+        compact={p.compact}
+        label={d.expanded() ? "收起选章" : "筛选与选章"}
+        run={() => d.expanded.set(!d.expanded())}
+      />
+      {!m.running() && d.resumable().length ? (
+        <Action
+          compact={p.compact}
+          label={
+            "预览续拆 " + Math.min(batchLimit, d.resumable().length) + " 章"
+          }
+          run={() => m.prepare("resume")}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function StudyIndex(p: {
+  app: ApplicationState;
+  expandedOnly?: boolean;
+}) {
   const m = p.app.studio.breakdown,
     d = m.directory;
   return (
     <View class="gap-2">
-      <View class="flex-row flex-wrap gap-2">
-        <Action
-          label={d.expanded() ? "收起选章" : "筛选与选章"}
-          run={() => d.expanded.set(!d.expanded())}
-        />
-        {!m.running() && d.resumable().length ? (
-          <Action
-            label={
-              "预览续拆 " + Math.min(batchLimit, d.resumable().length) + " 章"
-            }
-            run={() => m.prepare("resume")}
-          />
-        ) : null}
-      </View>
+      {!p.expandedOnly ? <StudyControls app={p.app} /> : null}
       {!m.running() && d.resumable().length ? (
         <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">
           上次未完成 {d.resumable().length}{" "}
@@ -53,7 +66,11 @@ export function StudyIndex(p: { app: ApplicationState }) {
           {d.list().map((r) => (
             <View class="gap-1 p-2 rounded bg-[#f2efe6] dark:bg-[#20393a]">
               <Text class="text-sm dark:text-[#faf7ef]">
-                {studyPosition(r.number, p.app.session.b().chapters.length, r.chapter)}
+                {studyPosition(
+                  r.number,
+                  p.app.session.b().chapters.length,
+                  r.chapter,
+                )}
               </Text>
               <View class="flex-row flex-wrap items-center gap-2">
                 <Text class="text-xs text-[#655e52] dark:text-[#d8d6ca]">

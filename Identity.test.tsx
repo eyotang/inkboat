@@ -7,9 +7,10 @@ test("同名单书包两次追加独立编号与历史，重启后原稿不变",
   await a.type("id:draft", "甲");
   await a.press("历史");
   await a.press("留存版本");
+  await a.press("收起历史");
   await a.type("id:draft", "乙");
   await a.press("工具");
-  await a.press("导出易作单书 JSON");
+  await a.press("导出砚舟单书 JSON");
   expect(JSON.parse(a.value("id:transfer")!).book.id).toBe(1);
   for (let i = 0; i < 2; i++) {
     await a.press("追加导入");

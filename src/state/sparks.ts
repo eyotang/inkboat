@@ -1,9 +1,10 @@
+import { newInspiration, parseNote } from "../core/inspiration";
 import { signal, effect } from "nsh";
 import type { Session } from "./session";
 import type { Services } from "./ports";
-import { tagOf } from "../core/cards";
+import { resolvePrompt, promptMessages } from "../core/prompts/resolve";
 export function createSparks(
-  { b, edit, ready }: Session,
+  { b, edit, ready, data, provenance }: Session,
   run: Services["runLocal"],
   model: () => string,
 ) {
@@ -27,27 +28,43 @@ export function createSparks(
   });
   function prompt() {
     const recent = b()
-      .cards.filter((x) => !x.removed && x.kind === "灵感")
+      .cards.filter(
+        (x) => !x.removed && x.kind === "灵感" && provenance.allowed(b(), x),
+      )
       .slice(-8)
-      .map((x) => x.content.slice(0, 60));
-    return (
-      "请给出一条以 #标签 和空格开头的新写作灵感。以下仅是参考素材。\n" +
-      JSON.stringify(recent)
+      .map((x) => x.content.slice(0, 60).replace(/[\ud800-\udbff]$/, ""));
+    const edits = data().promptEdits;
+    const system = resolvePrompt(edits, "inspiration", "system");
+    const task = resolvePrompt(edits, "inspiration", "task");
+    const messages = promptMessages(
+      system,
+      [
+        recent.length ? "【最近记下的灵感】\n" + recent.join("\n") : "",
+        "【任务】" + task.text,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      task,
     );
+    const text = messages
+      ? messages.system + "\n" + messages.user
+      : "请给出一条以 #标签 和空格开头的新写作灵感。以下仅是参考素材。\n" +
+        JSON.stringify(recent);
+    return { text, messages };
   }
   function prepare() {
     if (owner !== b()) reset();
     previewBook = b().localBookId;
     message.set("");
     answer.set("");
-    preview.set(prompt());
+    preview.set(prompt().text);
   }
   function valid(text: string) {
     if (
       owner === b() &&
       previewBook > 0 &&
       b().localBookId === previewBook &&
-      text === prompt()
+      text === prompt().text
     )
       return true;
     preview.set("");
@@ -65,7 +82,16 @@ export function createSparks(
     }
     busy.set(true);
     try {
-      const result = await run(model(), text, "自定义");
+      const { messages } = prompt();
+      const result = await run(
+        model(),
+        messages?.user ?? text,
+        "自定义",
+        messages
+          ? { system: messages.system, workflowScene: "灵感生成" }
+          : undefined,
+      );
+
       if (
         !ready() ||
         source !== b() ||
@@ -84,18 +110,13 @@ export function createSparks(
       busy.set(false);
     }
   }
-  function save() {
+  function save(global = false) {
     const content = draft();
     if (!content.trim() || owner !== b() || !ready()) return;
-    edit(() =>
-      b().cards.push({
-        title: content.slice(0, 22),
-        content,
-        kind: "灵感",
-        tag: tagOf(content),
-        removed: false,
-      }),
-    );
+    edit(() => {
+      const list = global ? data().inspirations : b().cards;
+      list.push(newInspiration(global ? parseNote(content).value : content));
+    });
     reset();
     message.set("灵感已保存");
   }

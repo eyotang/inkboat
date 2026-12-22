@@ -1,0 +1,70 @@
+import { generation } from "./src/services/compatible";
+import { inference } from "./src/services/transport";
+let release: () => void;
+const nextBook = new Promise<void>((resolve) => {
+  release = resolve;
+});
+let sent = 0;
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (model, idea, task, options) => {
+          if (task !== "拆解" || !options?.authorize) throw Error("缺少授权");
+          if (idea.includes("星火初见的正文")) release();
+          const transport = inference(model, options, async (_url, init) => {
+            const body = String(init?.body);
+            if (body.includes("星火") || !body.includes("潮声"))
+              throw Error("发送项目错误");
+            await desktop.storage.setItem("probe.sent", String(++sent));
+            if (sent === 1) await nextBook;
+            return new Response("{}");
+          });
+          const call = generation(
+            transport.model,
+            idea,
+            false,
+            transport.params,
+            transport.system,
+          );
+          await transport.post(call.url, call.body, transport.signal);
+          return {
+            model,
+            task,
+            time: Date.now(),
+            inputTokens: 1,
+            outputTokens: 1,
+            applied: false,
+            output: JSON.stringify({ summary: "返回章节卡" + sent }),
+          };
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

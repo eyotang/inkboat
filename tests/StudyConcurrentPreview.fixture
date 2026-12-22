@@ -1,0 +1,41 @@
+import { open, test, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("原生同一书库两个实例提交，等锁后重查", async () => {
+  const d = initial();
+  delete d.starterId;
+  d.preferences.theme = "system";
+  d.books[0].name = "海风";
+  d.books[0].chapters[0].body = "原稿";
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    platform: "macos",
+    width: 1512,
+    height: 917,
+    network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  async function shot(name: string) {
+    await a.wait(450);
+    await a.screenshot("./" + name + ".png");
+  }
+  await a.waitFor("已保存");
+  await a.press("id:rail-竞品拆书");
+  await a.press("选择文件");
+  await a.waitFor("已找到相同内容，沿用已有拆书项目和进度。");
+  await a.waitFor("另一窗口1");
+  await shot("reuse");
+  expect(JSON.parse(a.storage()["probe.saved"]!).books.length).toBe(2);
+  await a.press("重新上传");
+  await a.press("选择文件");
+  await a.waitFor("项目已创建");
+  await shot("merged");
+  await a.press("进入拆解工作台");
+  await a.waitFor("江心");
+  await a.waitFor("已保存");
+  const saved = JSON.parse(a.storage()["probe.saved"]!);
+  expect(saved.books.map((b: { name: string }) => b.name).join(",")).toBe(
+    "海风,另一窗口1,另一窗口2,江心",
+  );
+  expect(saved.books[0].chapters[0].body).toBe("原稿");
+  expect(a.requests().length).toBe(0);
+});

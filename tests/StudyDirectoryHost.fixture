@@ -1,0 +1,47 @@
+let calls = 0;
+import { mainWindow } from "./src/platform/panes";
+import { networkServices } from "./src/services/network";
+import { mount } from "nsh";
+import { Application, Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { createSound } from "./src/platform/sound";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+export function start(
+  pi?: import("./src/core/pi").PiPort,
+  layout: "portable" | "desktop" = "portable",
+) {
+  function App() {
+    const app = createApplication(
+      { ...desktop, pi, restart: () => Application.restart() },
+      {
+        sound: createSound(),
+        ...networkServices(),
+        runLocal: async (_, idea, task, options) => {
+          if (task !== "拆解" || !idea.includes("江上月明"))
+            throw Error("请求错误");
+          await desktop.storage.setItem("probe.calls", String(++calls));
+          return new Promise<never>((_, reject) => {
+            options?.signal?.addEventListener(
+              "abort",
+              () => reject(Error("已停止")),
+              { once: true },
+            );
+          });
+        },
+      },
+      layout,
+    );
+    desktop.onClosing(app.closing.request);
+    void app.session.load();
+    return <Workspace app={app} />;
+  }
+  mount(() => (
+    <Window id="main" {...mainWindow(layout)}>
+      {App}
+    </Window>
+  ));
+}
+
+start(undefined, "desktop");

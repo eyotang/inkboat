@@ -16,6 +16,7 @@ for (const fault of ["数字", "对象", "空号", "旧污染"])
     };
     const a = await open("./RankProbe.tsx", {
       platform: "macos",
+      clock:{time:new Date("2025-03-01T12:00:00")},
       width: 1100,
       height: 900,
       storage: {
@@ -69,6 +70,7 @@ for (const fault of ["数字", "对象", "空号", "旧污染"])
     expect(csv.includes("书0-5")).toBe(true);
     expect(JSON.parse(good).length).toBe(2);
     if (fault === "旧污染") return;
+    await a.wait(1800000);
     round = 1;
     await read();
     console.log(

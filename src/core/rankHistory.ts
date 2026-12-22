@@ -1,6 +1,21 @@
-import {calendarDate} from "./dates.ts";
+import { calendarDate } from "./dates.ts";
 import type { RankingRow } from "./charts.ts";
-export type Sample = { day: string; rows: RankingRow[] };
+const retentionMs = 120 * 86400000;
+const manualInterval = 30 * 60000;
+export function recentSample(
+  sample: Sample | undefined,
+  now: number,
+  manual: boolean,
+) {
+  if (!sample || sample.day !== dayKey(new Date(now))) return false;
+  return !manual || now - (sample.fetchedAt ?? 0) < manualInterval;
+}
+export type Sample = {
+  day: string;
+  fetchedAt?: number;
+  rows: RankingRow[];
+  origin?: "scroll" | "file";
+};
 export function dayKey(d: Date) {
   return [
     d.getFullYear(),
@@ -8,8 +23,8 @@ export function dayKey(d: Date) {
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 }
-export function validateRows(rows: RankingRow[]) {
-  if (!Array.isArray(rows) || !rows.length || rows.length > 500)
+export function validateRows(rows: RankingRow[], limit = 500) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > limit)
     throw Error("榜单行数异常");
   const ids = new Set<string>();
   for (const row of rows) {
@@ -18,6 +33,24 @@ export function validateRows(rows: RankingRow[]) {
       [row.id, row.title, row.author, row.category, row.value].some(
         (v) => typeof v !== "string",
       ) ||
+      (row.missingBookId !== undefined &&
+        typeof row.missingBookId !== "boolean") ||
+      (row.sourceRank !== undefined &&
+        (!Number.isSafeInteger(row.sourceRank) || row.sourceRank < 1)) ||
+      (row.rankChange !== undefined && !Number.isSafeInteger(row.rankChange)) ||
+      [
+        row.coverUrl,
+        row.bookHost,
+        row.metricText,
+        row.primary,
+        row.sourceCategory,
+        row.mainCategory,
+        row.subCategory,
+        row.intro,
+        row.status,
+        row.updated,
+        row.chapter,
+      ].some((v) => v !== undefined && typeof v !== "string") ||
       !row.id.trim() ||
       row.id !== row.id.trim() ||
       !row.title.trim() ||
@@ -42,12 +75,16 @@ export function recoverHistory(raw: string) {
 }
 export function readHistory(raw: string): Sample[] {
   const value = JSON.parse(raw);
-  if (!Array.isArray(value) || value.length > 14) throw Error();
+  if (!Array.isArray(value)) throw Error();
   const days = new Set<string>();
   for (const sample of value) {
     if (
       !sample ||
+      (sample.fetchedAt !== undefined &&
+        (!Number.isSafeInteger(sample.fetchedAt) || sample.fetchedAt < 0)) ||
       !calendarDate(sample.day) ||
+      (sample.origin !== undefined &&
+        !["scroll", "file"].includes(sample.origin)) ||
       days.has(sample.day) ||
       !Array.isArray(sample.rows) ||
       !sample.rows.length ||
@@ -79,12 +116,18 @@ export function combine(pages: RankingRow[][]) {
 export function record(history: Sample[], today: Sample) {
   if (!calendarDate(today.day)) throw Error("采样日期无效");
   validateRows(today.rows);
+  // Easy Writing prunes only after a successful crawl. Keep the cutoff
+  // day itself, including when local UTC offsets changed over the interval.
+  const captured =
+    today.fetchedAt ?? new Date(today.day + "T12:00:00").getTime();
+  const cutoff =
+    today.origin === "file" ? "" : dayKey(new Date(captured - retentionMs));
   const samples = [
     today,
-    ...history.filter((x) => calendarDate(x.day) && x.day !== today.day),
-  ]
-    .sort((a, b) => b.day.localeCompare(a.day))
-    .slice(0, 14);
+    ...history.filter(
+      (x) => calendarDate(x.day) && x.day !== today.day && x.day >= cutoff,
+    ),
+  ].sort((a, b) => b.day.localeCompare(a.day));
   const prior = samples.find((x) => x.day < today.day);
   const counts = (rows: RankingRow[]) => {
     const m = new Map<string, number>();

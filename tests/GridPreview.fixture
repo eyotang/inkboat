@@ -1,0 +1,120 @@
+import { test, open, expect } from "nsh/test";
+import { initial } from "./src/core/library";
+test("行格、段距与正文不随界面字号变化", async () => {
+  const d = initial(),
+    b = d.books[0],
+    c = b.chapters[0];
+  b.name = "听雨记";
+  b.miaobi = [];
+  c.title = "第1章 山间小舍";
+  d.preferences.theme = "light";
+  c.body = [
+    "落雨的时候，屋檐下最热闹。",
+    "三两只麻雀挤在一根竹竿上，羽毛被水汽打湿了。",
+    "我把椅子挪到门边。",
+    "从这里可以看见半座山。",
+    "云雾沿着溪谷往上走，转眼就把远处的松林藏了起来。",
+    "一把青伞出现在石阶尽头。",
+    "伞下的人走得很慢，每走几步都要停一停。",
+    "院门前的石板路已经有了积水。",
+    "我起身去开门。",
+    "来的是山脚下那间茶铺的主人。",
+    "他从怀里掏出一封信，仔细放在桌上。",
+    "信纸边缘洇开了一圈淡淡的水痕。",
+    "“这是从哪儿寄来的？”",
+    "他摇了摇头。",
+    "我翻过信封，看见背面有一行小字。",
+    "那字迹有些眼熟。",
+    "雨越下越大，屋顶响成一片。",
+    "我用小刀慢慢挑开了封口。",
+    "里面只有一张旧照片。",
+    "拍的是这座院子。",
+  ].join("\n");
+  const raw = JSON.stringify(d);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  const shot = async (name: string) => {
+    await a.wait(550);
+    expect(a.value("id:draft")).toBe(c.body);
+    const rect = a.layout("id:formattedDraft")!,
+      title = a.layout("id:chapterTitle");
+    const grid = a.layout("id:paperGrid");
+    console.log(
+      "scene",
+      name,
+      rect,
+      title?.y,
+      grid?.width,
+      a.layout("id:chapterThumb")?.y,
+    );
+    if (name === "none" || name === "off") expect(!!grid).toBe(false);
+    else expect(grid?.height).toBe(rect.height);
+    await a.screenshot("./" + name + ".png");
+  };
+  const change = async (key: string) => {
+    await a.press("字体");
+    await a.press(key);
+    await a.press("完成");
+  };
+  await shot("none");
+  await change("id:ruler-solid");
+  await shot("solid");
+  await change("id:ruler-dashed");
+  await shot("dashed");
+  await a.scroll("id:draft", 113);
+  await shot("scrolled");
+  await a.scroll("id:draft", -113);
+  await a.wait(450);
+  for (const size of [12, 20]) {
+    await a.press("书架");
+    await a.press("设置");
+    await a.press("id:settings-appearance");
+    const ui = a.layout("id:settings-uiFontSize")!;
+    await a.drag("label:界面文字大小", {
+      x: size === 12 ? -ui.width : ui.width,
+    });
+    await a.waitFor(size + "px");
+    await a.press("id:settings-save");
+    await a.waitUntil(() => !a.shows("id:settings-save"));
+    await a.wait(450);
+    await a.press("继续写作");
+    await a.waitFor("id:formattedDraft");
+    await shot(size === 12 ? "small" : "large");
+  }
+  await change("行高增大");
+  await shot("taller");
+  await change("字号增大");
+  await shot("larger");
+  await change("排版稿段间自动空1行");
+  await shot("gapless");
+  await change("id:ruler-none");
+  await shot("off");
+  await a.waitFor("已保存");
+  for (const key of ["primary", "copy"]) {
+    const saved = JSON.parse(a.storage()["probe.chat." + key]),
+      p = saved.preferences;
+    console.log(
+      key,
+      p.fontSize,
+      p.lineHeight,
+      p.scale,
+      p.paragraphGap,
+      p.rulerStyle,
+    );
+    expect(saved.books[0].chapters[0].body).toBe(c.body);
+    expect(saved.books[0].chapters[0].history).toEqual([]);
+    expect(p.lineHeight).toBe(32);
+    expect(p.fontSize).toBe(17);
+    expect(p.paragraphGap).toBe(false);
+    expect(p.rulerStyle).toBe("none");
+  }
+  expect(a.requests().length).toBe(0);
+}, 70000);

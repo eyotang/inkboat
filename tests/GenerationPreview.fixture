@@ -1,0 +1,57 @@
+import { test, open, expect } from "nsh/test";
+import { generationBook } from "./tests/generationBook";
+test("生成目标在普通模式及历史中仍受保护，暂停与待确认可改稿", async () => {
+  const data = generationBook(),
+    b = data.books[0],
+    raw = JSON.stringify(data);
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+    network: {},
+  });
+  const capture = async (name: string) => {
+    await a.wait(400);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  await a.waitFor("已保存");
+  await a.setViewport(1512, 875);
+  await a.press("继续写作");
+  await a.waitFor("id:draft");
+  await a.press("自动生文");
+  await a.press("开始生成");
+  await a.waitFor("暂停生成");
+  await a.waitFor("id:workflowDraftLocked");
+  await a.wait(550);
+  expect(a.value("id:draft")).toBe(b.chapters[1].body);
+  await capture("running");
+  await a.press("普通编辑");
+  await a.waitFor("id:workflowDraftLocked");
+  await capture("ordinary");
+  await a.press("id:historyOpen");
+  await a.waitFor("id:historyRestore");
+  expect(a.enabled("id:historyRestore")).toBe(false);
+  await capture("history");
+  await a.press("id:historyClose");
+  await a.press("id:chapter-0");
+  await a.waitFor("id:draft");
+  expect(a.shows("id:workflowDraftLocked")).toBe(false);
+  expect(a.value("id:draft")).toBe(b.chapters[0].body);
+  await capture("other");
+  await a.press("id:chapter-1");
+  await a.waitFor("id:workflowDraftLocked");
+  await a.press("自动生文");
+  await a.press("暂停生成");
+  await a.waitFor("继续生成");
+  expect(a.shows("id:workflowDraftLocked")).toBe(false);
+  expect(a.value("id:draft").includes("挂钟")).toBe(true);
+  await capture("paused");
+  await a.press("继续生成");
+  await a.waitFor("本章需要确认");
+  expect(a.shows("id:workflowDraftLocked")).toBe(false);
+  expect(a.value("id:draft").includes("是我。")).toBe(true);
+  await capture("review");
+});

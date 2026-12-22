@@ -1,0 +1,43 @@
+import { desktop } from "./src/platform/desktop";
+import { start } from "./src/entry/start";
+import { initial, chapter } from "./src/core/library";
+import { exportArchive, unpack, pack } from "./src/exchange/archive";
+desktop.pick = async () => {
+  const lib = initial(),
+    book = lib.books[0];
+  book.name = "雾港夜航";
+  book.chapters[0].body = "船驶入了雾中。";
+  book.chapters.push({
+    ...chapter(2),
+    title: "夜航",
+    body: "潮声渐近。\n远处的灯塔亮了。\n我们在等最后一班渡船。",
+  });
+  book.index = 1;
+  const pkg = unpack(exportArchive(lib));
+  const id = pkg.lib.books[0].id,
+    cid = pkg.lib.books[0].lastChapterId;
+  delete pkg.files["local-storage.json"];
+  pkg.settings["ew-writing-positions"] = JSON.stringify({
+    [id]: {
+      [cid]: {
+        pos: 11,
+        scrollTop: 0,
+        docSize: 30,
+        updatedAt: new Date().toISOString(),
+      },
+    },
+  });
+  pkg.settings["ew-ui-preferences"] = JSON.stringify({
+    restoreWritingPosition: true,
+  });
+  const bytes = pack(pkg);
+  return {
+    name: "雾港夜航.zip",
+    file: {
+      size: bytes.length,
+      text: async () => "",
+      arrayBuffer: async () => bytes.buffer,
+    },
+  };
+};
+start(undefined, "desktop");

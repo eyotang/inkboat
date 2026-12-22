@@ -1,0 +1,64 @@
+import { test, open, expect } from "nsh/test";
+import { initial, chapter, book } from "./src/core/library";
+import { queueIndex, queueKey } from "./src/core/indexQueue";
+import { studyHash } from "./src/exchange/breakdown";
+const model = "index-fixture",
+  slot = "model.local.scene.agent_indexer";
+function seed(sizes = [1, 5]) {
+  const d = initial();
+  delete d.starterId;
+  d.books = sizes.map((size, i) => ({
+    ...book(i + 1),
+    localBookId: i + 1,
+    name: ["西桥记", "北风录"][i],
+    studySource: true,
+    chapters: Array.from({ length: size }, (_, j) => ({
+      ...chapter(j + 1),
+      title: "渡口" + (j + 1),
+      body: (i === 0 ? "西桥旧事" : "北风吹过") + "第" + (j + 1) + "章",
+    })),
+  }));
+  d.lastBookId = d.books.length;
+  const raw = JSON.stringify(d);
+  const storage: Record<string, string> = {
+    "library.v1": raw,
+    "library.v1.backup": raw,
+    "model.local.scene.agent_indexer": model,
+  };
+  for (const b of d.books)
+    storage[queueKey(b.localBookId)] = JSON.stringify(
+      queueIndex(
+        b,
+        model,
+        b.chapters.map((_, i) => i + 1),
+        studyHash,
+        2,
+        b.localBookId,
+      ),
+    );
+  return storage;
+}
+test("两书混合四章，失败后重试，核对章节归属和用量", async () => {
+  const a = await open("./App.tsx", {
+    width: 1440,
+    height: 950,
+    platform: "macos",
+    network: {},
+    storage: seed(),
+  });
+  await a.waitFor("已保存");
+  await a.wait(400);
+  await a.press("id:rail-竞品拆书");
+  await a.wait(350);
+  if (a.shows("节奏与对比")) await a.press("返回");
+  await a.waitFor("本机索引 · 2 本书 · 1 批");
+  await a.waitFor("正在续建章节索引 3 / 5");
+  await a.wait(300);
+  await a.screenshot("./mixed.png");
+  await a.waitFor("已保存 6 章 · 重新排队 2 次 · 达到重试上限 0 章");
+  await a.waitFor("已保存章节用量 · 输入 1100 · 输出 160 tokens");
+  await a.wait(360);
+  await a.screenshot("./complete.png");
+  expect(a.storage()["probe.calls"]).toBe("8");
+  for (const id of [1, 2]) expect(!!a.storage()[queueKey(id)]).toBe(false);
+});

@@ -1,0 +1,58 @@
+import { toolChat } from "./src/services/toolChat";
+import { runLocal } from "./src/services/workflow";
+const steps = [
+  { name: "read_breakdown", arguments: { projectId: "2" } },
+  { name: "run_breakdown", arguments: { projectId: "2", chapterIds: ["2"] } },
+];
+const local = [
+  {
+    summary: "雾里传来钟声，守灯人提前为一艘未靠岸的船点亮旧灯。",
+    score: 4,
+    rhythm: [
+      {
+        label: "悬念",
+        value: "强",
+        desc: "先写声音，再写守灯人的反常举动。",
+      },
+    ],
+  },
+  {
+    editorNotes:
+      "钟声先于船影出现，视线从水面移向灯塔。提前亮起的灯留下了一个问题，守灯人在等谁？",
+    pacingCurve: [{ chapterNo: 2, score: 4 }],
+  },
+];
+
+async function simulate(url: string, options: { body: string }) {
+  if (/风吹过港口|他在渡船/.test(options.body))
+    throw Error("Unexpected chapter");
+  if (
+    url === "http://127.0.0.1:11434/api/chat" &&
+    steps.length &&
+    !options.body.includes("船还没有靠岸")
+  )
+    return {
+      ok: true,
+      json: async () => ({
+        done: true,
+        message: {
+          role: "assistant",
+          content: "",
+          tool_calls: [{ function: steps.shift() }],
+        },
+      }),
+    };
+  if (
+    url === "http://127.0.0.1:11434/api/generate" &&
+    !steps.length &&
+    local.length
+  )
+    return {
+      ok: true,
+      json: async () => ({
+        done: true,
+        response: JSON.stringify(local.shift()),
+      }),
+    };
+  throw Error("Unexpected request");
+}

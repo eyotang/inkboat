@@ -7,3 +7,11 @@
 *.json
 !nsh.json
 !tsconfig.json
+!assets/desk/pets/sheets.json
+!evidence/nsh-213-round11/sample.json
+!evidence/nsh-213-round12/sample-import.json
+!evidence/nsh-213-round12/sample.json
+
+ext/*/target/
+.pnpm-store/
+!assets/brand/README.txt

@@ -63,3 +63,30 @@ test("菜单定义均可搜索，旧库不隐藏首页，非法字段不会被�
   l.books[0].plans[0].created = false;
   assert.throws(() => decode(JSON.stringify(l)));
 });
+
+import { windowGeometry } from "../src/core/window.ts";
+import { recentBooks } from "../src/core/catalog.ts";
+test("首次窗口取可用屏幕 85%，保留下限、上限和小屏回退", () => {
+  const fit = (width, height) => windowGeometry({ width, height }).defaultSize;
+  assert.deepEqual(fit(1512, 930), { width: 1285, height: 790 });
+  assert.deepEqual(fit(1280, 800), { width: 1100, height: 720 });
+  assert.deepEqual(fit(2560, 1630), { width: 1440, height: 960 });
+  assert.deepEqual(fit(990, 688), { width: 990, height: 688 });
+});
+test("书架只展示最近两部，比较章节编辑和资料更新时间，平手时保留原书架顺序", () => {
+  const l = pair();
+  l.books.push(book(3));
+  l.books[1].chapters[0].edited = 120;
+  l.books[2].profile = { created: 140, updated: 0 };
+  assert.deepEqual(
+    recentBooks(l).map((b) => b.index),
+    [2, 1],
+  );
+  l.index = 2;
+  l.books[0].chapters[0].edited = 140;
+  assert.deepEqual(
+    recentBooks(l).map((b) => b.index),
+    [0, 2],
+  );
+  assert.equal(l.index, 2);
+});

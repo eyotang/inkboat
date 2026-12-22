@@ -1,0 +1,77 @@
+import { createFonts } from "./src/state/fonts";
+import { mount, effect } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+
+function App() {
+  let writes = 0,
+    registrations = 0;
+  const source = Uint8Array.from(atob("SAMPLE_IMAGE"), (c) => c.charCodeAt(0));
+  const app = createApplication(
+    {
+      ...desktop,
+      async pick(limit) {
+        if (limit !== 50 * 1024 * 1024) throw Error();
+        return {
+          name: source[0] === 79 ? "STIXGeneral.otf" : "马善政.ttf",
+          file: {
+            size: source.length,
+            async arrayBuffer() {
+              return source.buffer;
+            },
+            async text() {
+              throw Error();
+            },
+          },
+        };
+      },
+      async font(data) {
+        const result = await desktop.font(data);
+        console.log("registered", result.family);
+        await desktop.storage.setItem(
+          "probe.registration",
+          String(++registrations),
+        );
+        return result;
+      },
+      async atomic(path, raw) {
+        await desktop.atomic(path, raw);
+        if (typeof raw !== "string")
+          await desktop.storage.setItem("probe.writes", String(++writes));
+      },
+    },
+    {
+      qimao: async () => [],
+      sound: { play() {}, async set() {} },
+      async runLocal() {
+        throw Error("Unexpected service call");
+      },
+      async streamLocal() {
+        throw Error("Unexpected service call");
+      },
+    },
+  );
+  let checked = false;
+  effect(() => {
+    if (checked || app.fonts.label() !== "山间笔记") return;
+    checked = true;
+    const reopened = createFonts(desktop);
+    void reopened.ready.then(() =>
+      desktop.storage.setItem(
+        "probe.reopened",
+        reopened.label() + " / " + reopened.family(),
+      ),
+    );
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

@@ -74,7 +74,8 @@ export function reportPackets(
     const key = full
       ? version
       : hash(JSON.stringify(["section", version, numbers]));
-    const text = instruction + "[" + part.map((r) => r.raw).join(",") + "]";
+    const material = "[" + part.map((r) => r.raw).join(",") + "]";
+    const text = instruction + material;
     const review = full
       ? undefined
       : reportResult(
@@ -88,6 +89,7 @@ export function reportPackets(
       key,
       numbers,
       text,
+      material,
       review,
       oversize: text.length > limit,
     };

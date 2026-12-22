@@ -1,28 +1,30 @@
+import { claudeEventReader } from "./claude.ts";
 import { nativeReply } from "./nativeReply.ts";
 import { generation, eventReader } from "./compatible.ts";
 import type { Run } from "../core/writing.ts";
+import { inference, type InferenceOptions } from "./transport.ts";
 
 export async function streamLocal(
   model: string,
   input: string,
   chunk: (value: string) => void,
   signal: AbortSignal,
-  request = fetch,
+  config: InferenceOptions = fetch,
 ): Promise<Run> {
+  const transport = inference(model, config);
   if (!model.trim() || /cloud/i.test(model) || !input.trim())
     throw Error("请填写本地模型与续写输入");
   const call = generation(
-    model,
-    "延续片段的文风，只输出新增正文。\n" + input,
+    transport.model,
+    transport.workflowScene
+      ? input
+      : "延续片段的文风，只输出新增正文。\n" + input,
     true,
+    transport.params,
+    transport.system,
   );
-  const response = await request(call.url, {
-    method: "POST",
-    redirect: "error",
-    signal,
-    headers: { "Content-Type": "application/json" },
-    body: call.body,
-  });
+  const response = await transport.post(call.url, call.body, signal);
+  if (response.status === 429) throw Error("模型请求过于频繁");
   if (!response.ok || !response.body) throw Error("本机流式接口不可用");
   const reader = response.body.getReader(),
     decoder = new TextDecoder();
@@ -31,7 +33,7 @@ export async function streamLocal(
     finished = false,
     inputTokens = 0,
     outputTokens = 0;
-  const event = eventReader();
+  const event = transport.claude ? claudeEventReader() : eventReader();
   function row(line: string) {
     if (!line.trim()) return;
     const msg = call.compatible
@@ -46,9 +48,11 @@ export async function streamLocal(
     if (msg.done === true) {
       finished = true;
       inputTokens = Number.isSafeInteger(msg.prompt_eval_count)
-        ? msg.prompt_eval_count ?? 0
+        ? (msg.prompt_eval_count ?? 0)
         : 0;
-      outputTokens = Number.isSafeInteger(msg.eval_count) ? msg.eval_count ?? 0 : 0;
+      outputTokens = Number.isSafeInteger(msg.eval_count)
+        ? (msg.eval_count ?? 0)
+        : 0;
     }
   }
   try {
@@ -64,7 +68,7 @@ export async function streamLocal(
     row(rest);
     if (!finished || !output.trim() || signal.aborted) throw Error("续写中断");
     return {
-      task: "续写",
+      task: transport.workflowScene ? "正文" : "续写",
       output,
       model: model.trim(),
       time: Date.now(),

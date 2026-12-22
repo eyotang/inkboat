@@ -1,0 +1,73 @@
+import { open, expect, test } from "nsh/test";
+async function start() {
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    network: {},
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("提示词管理");
+  await a.waitFor("id:scene-editor-autocomplete");
+  expect(a.shows("id:sceneDirectory")).toBe(true);
+  const snap = async (name: string) => {
+    expect(a.shows("id:sceneFileWarning")).toBe(false);
+    await a.wait(380);
+    expect(a.requests().length).toBe(0);
+    await a.screenshot("./" + name + ".png");
+    console.log("captured " + name);
+  };
+  const group = async (id: string) => await a.press("id:scene-" + id);
+  return { a, snap, group };
+}
+test("提示词写作台与修改、保存、恢复确认", async () => {
+  const { a, snap, group } = await start();
+  await snap("overview");
+  await group("editor-autocomplete");
+  await snap("writing");
+  await a.press("id:scenePreview-system");
+  await snap("editor");
+  await a.clear("id:sceneText");
+  await a.type("id:sceneText", "只续写眼前的动作，保留原文视角。");
+  await snap("draft");
+  await a.press("id:sceneSave");
+  await a.waitUntil(() => !a.shows("id:sceneEditor"));
+  await a.waitFor("已修改");
+  await snap("modified");
+  await a.press("id:sceneReset");
+  await snap("reset");
+  await a.press("id:sceneResetConfirm");
+  await a.waitUntil(() => !a.shows("已修改"));
+  await group("editor-autocomplete");
+  await group("editor-selection");
+  await snap("selection");
+  await group("editor-selection");
+  await group("miaobi");
+  await snap("miaobi");
+});
+test("提示词建书、拆书、榜单与封面分组及变量编辑", async () => {
+  const { a, snap, group } = await start();
+  await a.scroll("id:paletteDetailScroll", 3000);
+  await snap("catalog");
+  await group("workflow-wizard");
+  await snap("wizard");
+  await group("workflow-wizard");
+  await group("workflow-writer");
+  await snap("workflow");
+  await a.press("id:scenePreview-jsonSystem");
+  await snap("variables");
+  await a.press("id:sceneCancel");
+  await a.waitUntil(() => !a.shows("id:sceneEditor"));
+  await group("workflow-writer");
+  for (const [id, name] of [
+    ["breakdown", "breakdown"],
+    ["distillation", "distill"],
+    ["rank-report", "ranking"],
+    ["cover-prompt", "cover"],
+  ]) {
+    await group(id);
+    await snap(name);
+    await group(id);
+  }
+});

@@ -10,7 +10,7 @@ src=src.replace("/* SETUP */",'''let fail="";
    if(path===backupPath)await new Promise(r=>setTimeout(r,130))
    return desktop.atomic(path,bytes)
  }''')
-for phase in range(3):
+for phase in range(4):
     probe='''
     const close=app.closing
     const phase=PHASE
@@ -33,6 +33,13 @@ for phase in range(3):
       console.log("INVALIDATE",close.canLeave())
       console.log("RETRY",await close.request())
     }
+    if(phase===3){
+      const history=JSON.stringify(c().history)
+      edit(()=>{write(c(),"生成中");c().workflowIncomplete=true})
+      const closed=await close.request()
+      const diskDraft=JSON.parse(await disk.readText(mainPath)).books[0].chapters[0]
+      console.log("INCOMPLETE",closed,diskDraft.body,JSON.stringify(diskDraft.history)===history)
+    }
     console.log("END",phase,c().body,c().history[0],(await disk.readText(mainPath))===(await disk.readText(backupPath)))
     setTimeout(()=>Application.quit(),350)
     '''.replace("PHASE",str(phase))
@@ -43,6 +50,11 @@ for phase in range(3):
     result=subprocess.run([root/".tools/nsh/bin/nsh","run","--port",port],cwd=d,env={**os.environ,"HOME":str(d)},capture_output=True,text=True,timeout=20)
     log=result.stdout+result.stderr
     print(log,flush=True)
-    checks=[["DECISION true 1 true 1","END 0 合成正文 合成正文 true"],["FAIL false 本次修改未保存","KEPT 合成正文","COPY false 主稿已保存","KEPT COPY 合成正文","INVALIDATE false","RETRY true"],["END 2 已重试 已重试 true"]]
+    checks=[
+        ["DECISION true 1 true 1","END 0 合成正文 合成正文 true"],
+        ["FAIL false 本次修改未保存","KEPT 合成正文","COPY false 主文件已写入，副本写入失败","KEPT COPY 合成正文","INVALIDATE false","RETRY true"],
+        ["END 2 已重试 已重试 true"],
+        ["INCOMPLETE true 生成中 true","END 3 生成中 已重试 true"],
+    ]
     for check in checks[phase]:assert check in log,check
 print("PASS")
