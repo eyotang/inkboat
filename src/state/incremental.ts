@@ -7,7 +7,7 @@ import type { Session } from "./session";
 import type { Navigation } from "./navigation";
 export function createIncremental(
   disk: Desktop,
-  { ready, data }: Session,
+  { ready, data, repo }: Session,
   nav: Navigation,
   path: () => string,
   snapshots: ReturnType<typeof createChapterSnapshots>,
@@ -22,7 +22,7 @@ export function createIncremental(
     try {
       snapshots.prepare();
       const folder = path(),
-        raw = JSON.stringify(data()),
+        raw = repo.serialize(data()),
         copies = data().preferences.copies;
       const key = "increment.cursor." + data().preferences.archiveDir;
       await disk.ensureDirectory(folder);

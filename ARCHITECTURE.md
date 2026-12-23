@@ -107,6 +107,12 @@
 - [manuscriptStudy](src/exchange/manuscriptStudy.ts) 把普通稿件的手评、手记、进度和分析历史保存在作品扩展中。合并沿用章节重编号规则。分析过正文不改变普通作品的参考书权限。
 - [完整验证](evidence/nsh-213-round77/README.md)涵盖原版实现、独立项目包、混合 ZIP、SQLite、冷启动与中断重试。校验摘要独立在 `exchange/digest`，归档入口和项目编解码器无需相互依赖。
 
+## 本机设置
+
+四个平台共用 `platform/configFile.ts`，在用户应用数据目录的 `config/settings.sqlite` 保存设置。应用 ID 和相对路径不带版本号。桌面端只读取此库中的配置，首次启动使用默认值，不导入旧设置或书库内嵌偏好。作品、恢复副本和轮换备份保留独立文件。无应用目录的 NSH 测试宿主使用模拟存储。
+
+`platform/configDatabase.ts` 通过 sql.js 执行参数化 SQL。普通设置与模型密钥分表，值使用 MessagePack 二进制编码。存储端口仍按字符串交换，普通设置枚举和作品备份无法访问密钥表。数据库未加密。NSH 只提供整文件读写，修改时在目录锁内读取最新版本，写入临时文件后原子替换。写入失败会丢弃内存中的修改。依赖构建见 [vendor/README.md](vendor/README.md)，回归用例见 [Config.test.tsx](tests/nsh/Config.test.tsx)。
+
 ## 模型配置与默认用途
 
 沿用 Nex 的状态分层方式，窗口通过应用状态读取默认用途。模型请求与备份转换分别处理。核心层 `modelBank` 定义合并规则，交换层 `modelArchive` 在原版编号与本机模型代码间转换。状态层 `modelSlots` 生成快照，通过 `savePreferences` 核对旧值、顺序写入、逐项回读，全部成功后批量更新 signal。失败时逆序恢复已尝试的键，遇到并发修改则锁定相关设置。作品库与设备偏好分开提交，恢复结果单独报告模型失败。[复测记录](evidence/nsh-213-round75/README.md)

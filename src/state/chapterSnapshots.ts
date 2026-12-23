@@ -20,10 +20,10 @@ export function createChapterSnapshots(session: Session, disk: Desktop) {
     const report: Report = { chapters: 0, references: 0, failed: 0 };
     if (!save) return Promise.resolve(report);
     const at = Date.now();
+    const { archiveDir, copies } = session.data().preferences;
     const task = queue.then(async () => {
       const library: Library = JSON.parse(raw);
       if (emptyShelf(library)) return;
-      const { archiveDir, copies } = library.preferences;
       for (const book of library.books) {
         if (onlyBook !== undefined && book.localBookId !== onlyBook) continue;
         try {

@@ -1,3 +1,4 @@
+import { desktopConfig } from "./configFile";
 import { migratePromptFolder } from "./promptFolder";
 import { ensureDirectory, archiveEntries } from "./archives";
 import { onClosing } from "./closing";
@@ -69,7 +70,7 @@ export const desktop: Desktop = {
   fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   fingerprintBytes: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,
-  storage: Storage,
+  ...(process.dataDir ? desktopConfig(process.dataDir) : { storage: Storage }),
   scale: setFontScale,
   scheme: setColorScheme,
   window: () => {

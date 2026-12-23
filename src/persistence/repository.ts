@@ -2,7 +2,7 @@ import { libraryLock, ChangedLibrary } from "./libraryLock.ts";
 import { appendStudy, receiveStudies, receiveStudyProgress } from "../core/studyMerge.ts";
 import { appendLibrary } from "../core/identity.ts";
 import { createIntegrity } from "./integrity.ts";
-import { decode, type Library } from "../core/library.ts";
+import { decode, defaults, type Library } from "../core/library.ts";
 import type { Disk } from "./ports.ts";
 
 const key = "library.v1",
@@ -18,6 +18,17 @@ type Outcome = {
 export function createRepository(disk: Disk, report: (status: string) => void) {
   const { dataDir, storage, readText, atomic } = disk;
   const integrity = createIntegrity(disk);
+  const preferenceKey = "editor.preferences";
+  let preferences: Library["preferences"] | undefined;
+  const readLibrary = (raw: string | null) => decode(raw, preferences);
+  function serialize(data: Library) {
+    return JSON.stringify(dataDir ? { ...data, preferences: undefined } : data);
+  }
+  async function savePreferences(value?: string) {
+    if (!dataDir || !value || value === JSON.stringify(preferences)) return;
+    await storage.setItem(preferenceKey, value);
+    preferences = JSON.parse(value);
+  }
   const mainPath = dataDir + "/inkboat-library.json",
     backupPath = dataDir + "/inkboat-recovery.json";
   const guard = libraryLock(disk, mainPath, backupPath);
@@ -82,6 +93,10 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     });
   }
   async function loadRecords() {
+    if (dataDir) {
+      const stored = await storage.getItem(preferenceKey);
+      preferences = stored ? JSON.parse(stored) : { ...defaults };
+    }
     const previous = dataDir ? await storage.getItem("zip.previous") : null;
     const previousPath =
       previous &&
@@ -101,10 +116,10 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
           (await storage.getItem(backupKey)) === "@file")
       )
         throw Error();
-      data = decode(raw);
+      data = readLibrary(raw);
     } catch {
       if (!copy) throw Error("无可用副本");
-      data = decode(copy);
+      data = readLibrary(copy);
       integrity.remember(copy);
       outcome = { ...saved("saved"), status: "已恢复备份" };
       try {
@@ -239,7 +254,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       const state = await guard.inspect();
       if (!state.changed || !valid() || revision !== settled.revision) return false;
       if (!state.raw || state.raw !== state.copy) throw new ChangedLibrary();
-      const next = receiveStudyProgress(read(), decode(state.raw));
+      const next = receiveStudyProgress(read(), readLibrary(state.raw));
       if (!next) throw new ChangedLibrary();
       guard.accept(state.stamp);
       integrity.remember(state.raw);
@@ -274,7 +289,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         throw new UnsavedRevision();
       if (state.changed && (!state.raw || state.raw !== state.copy))
         throw new ChangedLibrary();
-      const external = state.changed ? decode(state.raw) : undefined;
+      const external = state.changed ? readLibrary(state.raw) : undefined;
       const result = appendStudy(current(), external, candidate, find);
       if (!result) throw new ChangedLibrary();
       if (external) integrity.remember(state.copy);
@@ -291,7 +306,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       }
       single = null;
       restoreCopy = undefined;
-      const raw = JSON.stringify(result.next);
+      const raw = serialize(result.next);
       report("保存中");
       publish(result.next);
       try {
@@ -305,12 +320,14 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return work;
   }
   function save(
-    raw: string,
+    input: string | Library,
     selection?: {
       current: () => Library;
       publish: (next: Library) => void;
     },
   ) {
+    let raw = typeof input === "string" ? input : serialize(input);
+    const prefs = typeof input === "string" ? undefined : JSON.stringify(input.preferences);
     single = null;
     restoreCopy = undefined;
     const id = ++revision;
@@ -334,18 +351,21 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
                   !state.raw ||
                   state.raw !== state.copy ||
                   !local.books[local.index]?.studySource ||
-                  JSON.stringify(local) !== raw
+                  (typeof input === "string" ? JSON.stringify(local) : serialize(local)) !== raw
                 )
                   throw new ChangedLibrary();
-                const next = receiveStudies(local, decode(state.raw));
+                const next = receiveStudies(local, readLibrary(state.raw));
                 if (!next) throw new ChangedLibrary();
-                raw = JSON.stringify(next);
+                raw = serialize(next);
                 integrity.remember(state.copy);
                 guard.accept(state.stamp);
                 selection.publish(next);
               }
             }
-            if (id === revision) await persistLocked(raw, id);
+            if (id === revision) {
+              await savePreferences(prefs);
+              await persistLocked(raw, id);
+            }
           });
         })
         .catch((error) => {
@@ -358,6 +378,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         if (id !== revision) return;
         await pending;
         if (id !== revision) return;
+        await savePreferences(prefs);
         await integrity.prepare(raw);
         if (id !== revision) return;
         if (!dataDir) return writePrimaryRecord(raw);
@@ -413,11 +434,19 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       if (id === revision) return { ...outcome, revision: id };
     }
   }
-  async function snapshot(before: string) {
+  const snapshotKey = (path: string) => "editor.before." + disk.fingerprint(path);
+  async function readSnapshot(path: string) {
+    const stored = await storage.getItem(snapshotKey(path));
+    return decode(await readText(path), stored ? JSON.parse(stored) : preferences);
+  }
+  async function snapshot(input: string | Library) {
+    const before = typeof input === "string" ? input : serialize(input);
     if (!dataDir) throw Error();
     const path = dataDir + "/before-restore-" + Date.now() + ".json";
     await atomic(path, before);
     if ((await readText(path)) !== before) throw Error("原库快照校验失败");
+    if (typeof input !== "string")
+      await storage.setItem(snapshotKey(path), JSON.stringify(input.preferences));
     return path;
   }
   // Caller locks edits before entry. Only the main rename publishes the new state.
@@ -426,6 +455,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     raw: string,
     safety: string,
     publish: () => void,
+    prefs?: Library["preferences"],
   ) {
     if (!dataDir) throw Error();
     const settled = await drain();
@@ -443,10 +473,16 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
           if (safety) await storage.setItem("zip.previous", safety);
           await integrity.prepare(raw);
           await storage.setItem(journal, "1");
+          const priorPreferences = preferences;
+          if (prefs) await savePreferences(JSON.stringify(prefs));
           try {
             await atomic(mainPath, raw);
           } catch (error) {
-            if ((await readText(mainPath)) !== raw) throw error;
+            if ((await readText(mainPath).catch(() => null)) !== raw) {
+              if (prefs && priorPreferences)
+                await savePreferences(JSON.stringify(priorPreferences));
+              throw error;
+            }
           }
         } catch (error) {
           report(settled.status);
@@ -508,7 +544,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     publish: (data: Library) => void,
   ) {
     const { main, backup } = conflict;
-    const selected = decode(conflict[choice]);
+    const selected = readLibrary(conflict[choice]);
     const other = choice === "main" ? backup : main;
     if (!dataDir) {
       // Limited host storage cannot guarantee room for two extra archives.
@@ -550,6 +586,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     return safety;
   }
   return {
+    serialize,
     refreshStudy,
     checkStudy,
     importStudy,
@@ -562,6 +599,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     current,
     commit,
     snapshot,
+    readSnapshot,
     drain,
     readCopy,
     mainPath,

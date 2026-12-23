@@ -425,14 +425,14 @@ export function ModelDialogFields(p: Props) {
             label="API Key"
             placeholder={
               m.remembered()
-                ? "本次运行已记住，留空则不修改"
+                ? "已记住，留空则不修改"
                 : m.original
                   ? "留空则不修改"
                   : "请输入 API Key"
             }
             readonly={!m.host()}
           />,
-          "（仅本次运行记住，测试和拉取会直接请求服务。本地部署无需密钥）",
+          "（保存后密钥写入本机数据库。测试和拉取会直接请求服务）",
           p.width,
         )}
         {!m.isImage() ? (

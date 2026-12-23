@@ -11,6 +11,7 @@ export interface Disk {
   fingerprintBytes(raw: Uint8Array): string;
   dataDir: string | null;
   storage: StoragePort;
+  credentials?: StoragePort;
   atomic(path: string, data: string | Uint8Array): Promise<void>;
   readText(path: string): Promise<string>;
   readBytes(path: string): Promise<Uint8Array>;

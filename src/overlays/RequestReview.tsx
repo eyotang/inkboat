@@ -57,7 +57,7 @@ export function RequestReview(p: { review: Review }) {
           {review.temporary
             ? "已在表单输入临时密钥，留空使用本次输入"
             : review.saved
-              ? "本次运行已记住此模型的密钥，留空继续使用"
+              ? "已记住此模型的密钥，留空继续使用"
               : "密钥不会写入书库或设备设置"}
         </Text>
         <Input

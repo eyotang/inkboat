@@ -191,7 +191,7 @@ export function createBackups(
       const id = repo.current();
       if (!dataDir) throw Error();
       const folder = folders.path(),
-        raw = JSON.stringify(data()),
+        raw = repo.serialize(data()),
         copies = prefs().copies;
       const key = prefs().archiveDir
         ? "archive.cursor." + prefs().archiveDir

@@ -190,9 +190,10 @@ export function emptyShelf(data: Library) {
     data.books[0].localBookId === data.starterId &&
     sameJson(data.books[0], { ...book(1), localBookId: data.starterId });
 }
-export function decode(raw: string | null | undefined): Library {
-  if (raw == null) return initial();
-  const data: Library = JSON.parse(raw);
+export function decode(raw: string | null | undefined, preferences?: Library["preferences"]): Library {
+  if (raw == null && !preferences) return initial();
+  const data: Library = raw == null ? initial() : JSON.parse(raw);
+  if (preferences) data.preferences = { ...preferences };
   if (
     !Array.isArray(data.books) ||
     !Number.isInteger(data.index) ||

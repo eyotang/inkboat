@@ -327,8 +327,12 @@ export function createModelComposer(p: ComposerProps) {
     resetAfterEdit(true);
     key.set(value);
   }
-  function forget() {
-    remote.forget(modelCode());
+  async function forget() {
+    try {
+      await remote.forget(modelCode());
+    } catch {
+      return error("删除模型密钥失败，请重试");
+    }
     inputKey("");
     reveal.set(false);
   }
@@ -359,15 +363,15 @@ export function createModelComposer(p: ComposerProps) {
         : await images.update(row, original, false);
       if (!live) return;
       if (!ok) return error(store.message() || "保存失败，请重新打开模型列表");
-      if (!row.enabled) remote.forget(row.code);
-      else if (host() && key().trim()) remote.remember(row.code, key().trim());
+      if (!row.enabled) await remote.forget(row.code);
+      else if (host() && key().trim()) await remote.saveKey(row.code, key().trim());
       if (
         original &&
         original.code !== row.code &&
         !m.find(original.code) &&
         !images.find(original.code)
       )
-        remote.forget(original.code);
+        await remote.forget(original.code);
       const last = result();
       const passed = last?.kind === "ok";
       wipe();

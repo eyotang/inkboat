@@ -8,7 +8,11 @@ const raw = () => {
   d.preferences.copies = 2;
   return JSON.stringify(d);
 };
-const seed = () => ({ "library.v1": raw(), "library.v1.backup": raw() });
+const seed = () => ({
+  "editor.preferences": JSON.stringify(decode(raw()).preferences),
+  "library.v1": raw(),
+  "library.v1.backup": raw(),
+});
 const options = { platform: "macos" as const, width: 1512, height: 875 };
 type App = Awaited<ReturnType<typeof open>>;
 async function enter(a: App) {
@@ -26,10 +30,7 @@ async function start(storage: Record<string, string> = seed(), height = 875) {
   await enter(a);
   return a;
 }
-const prefs = (a: App) =>
-  decode(
-    a.storage()[root + "/inkboat-library.json"] ?? a.storage()["library.v1"],
-  ).preferences;
+const prefs = (a: App) => JSON.parse(a.storage()["editor.preferences"]);
 async function change(a: App, text: string) {
   await a.press("修改目录");
   await a.clear("id:sync-directory");
@@ -240,8 +241,8 @@ test("无桌面目录时显示设备说明并停用本机文件操作，可禁�
   await a.type("id:sync-copies", "100");
   expect(a.accessibility("id:sync-more")?.disabled).toBe(true);
   await close(a, true);
-  expect(prefs(a).copies).toBe(100);
-  expect(prefs(a).autoBackup).toBe(false);
+  expect(decode(a.storage()["library.v1"]).preferences.copies).toBe(100);
+  expect(decode(a.storage()["library.v1"]).preferences.autoBackup).toBe(false);
   expect(a.requests().length).toBe(0);
 });
 
@@ -301,6 +302,7 @@ test("同名书 ZIP 取消不写，合并和覆盖按本机新编号保存位置
   const value = JSON.stringify(local);
   const a = await start(
     {
+      "editor.preferences": JSON.stringify(local.preferences),
       "library.v1": value,
       "library.v1.backup": value,
       "fixture-position": "1",
@@ -311,11 +313,9 @@ test("同名书 ZIP 取消不写，合并和覆盖按本机新编号保存位置
   const check = () => {
     const data = decode(a.storage()[root + "/inkboat-library.json"]);
     const book = data.books[data.index];
-    expect(data.preferences.hiddenHome.join(",")).toBe(
-      "Agent 写作,我的作品,听书",
-    );
-    expect(data.preferences.desktopExtras).toBe(true);
-    expect(data.preferences.scale).toBe(18 / 14);
+    expect(prefs(a).hiddenHome.join(",")).toBe("Agent 写作,我的作品,听书");
+    expect(prefs(a).desktopExtras).toBe(true);
+    expect(prefs(a).scale).toBe(18 / 14);
     const rows = JSON.parse(a.storage()[key]);
     const matching = Object.keys(rows).filter((k) =>
       k.startsWith(book.localBookId + ":"),
@@ -471,7 +471,7 @@ test("砚舟恢复逐本提交，坏资料隔离，重试不重复成功副本",
   expect(lib().books.length).toBe(3);
   expect(lib().books[1].chapters[0].body).toBe("秋水");
   expect(lib().books[2].chapters[0].body).toBe("长天");
-  expect(lib().preferences.copies).toBe(2);
+  expect(prefs(a).copies).toBe(2);
   expect(a.enabled("id:folder-book-0")).toBe(false);
   expect(a.enabled("id:folder-book-1")).toBe(true);
   expect(a.enabled("id:folder-book-2")).toBe(false);

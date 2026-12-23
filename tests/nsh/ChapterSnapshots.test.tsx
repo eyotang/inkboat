@@ -17,6 +17,7 @@ async function setup(auto = true, fail = false, minutes = 10) {
     platform: "macos",
     network: {},
     storage: {
+      "editor.preferences": JSON.stringify(data.preferences),
       "library.v1": raw,
       "library.v1.backup": raw,
       "probe.throw": fail ? "1" : "",
@@ -83,7 +84,11 @@ for (const editor of [false, true])
         height: 875,
         platform: "macos",
         network: {},
-        storage: { "library.v1": raw, "library.v1.backup": raw },
+        storage: {
+          "editor.preferences": JSON.stringify(data.preferences),
+          "library.v1": raw,
+          "library.v1.backup": raw,
+        },
       });
       await a.waitFor("已保存");
       if (editor) {

@@ -172,7 +172,7 @@ export function createSettingsDraft(app: ApplicationState) {
         );
         applied = true;
       } else if (retryLibrary) {
-        session.repo.save(JSON.stringify(session.data()));
+        session.repo.save(session.data());
       }
       if (applied || retryLibrary) {
         const result = await session.repo.drain();

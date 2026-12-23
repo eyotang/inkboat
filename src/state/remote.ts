@@ -23,7 +23,10 @@ type Review = {
   cancel: () => void;
   send: (key: string, remember: boolean) => void;
 };
-export function createRemote() {
+export function createRemote(
+  credentials?: import("../persistence/ports").StoragePort,
+  warn: (message: string) => void = () => {},
+) {
   const pending = signal<Review | null>(null);
   const queue: Review[] = [];
   const waiting = signal(0);
@@ -47,15 +50,46 @@ export function createRemote() {
   }
   const remembered = signal<string[]>([]);
   const keys = new Map<string, string>();
+  const saved = new Map<string, string>();
 
-  function clear() {
+  function reset() {
     dismiss();
     clearTimeout(timer);
     timer = undefined;
     keys.clear();
+    saved.clear();
     remembered.set([]);
   }
-  cleanup(clear);
+  cleanup(reset);
+  async function restore() {
+    if (!credentials?.keys) return;
+    try {
+      for (const code of await credentials.keys()) {
+        const token = await credentials.getItem(code);
+        if (token && remember(code, token)) saved.set(code, token);
+      }
+    } catch {
+      warn("读取模型密钥失败，请检查配置数据库");
+    }
+  }
+  async function clear() {
+    reset();
+    if (!credentials?.keys) return;
+    try {
+      for (const code of await credentials.keys())
+        await credentials.removeItem(code);
+    } catch {
+      warn("未能清除全部模型密钥，请重试");
+    }
+  }
+  async function saveKey(code: string, value: string) {
+    const token = value.trim();
+    if (!remoteTarget(code) || code.trim() !== code || !validApiKey(token))
+      throw Error("模型密钥无效");
+    await credentials?.setItem(code, token);
+    if (credentials) saved.set(code, token);
+    remember(code, token);
+  }
   function remember(code: string, apiKey: string) {
     const token = apiKey.trim();
     if (!remoteTarget(code) || code.trim() !== code || !validApiKey(token))
@@ -65,8 +99,10 @@ export function createRemote() {
     remembered.set([...keys.keys()]);
     return true;
   }
-  function forget(code: string) {
+  async function forget(code: string) {
+    await credentials?.removeItem(code);
     dismiss(code);
+    saved.delete(code);
     keys.delete(code);
     remembered.set([...keys.keys()]);
   }
@@ -141,7 +177,11 @@ export function createRemote() {
           const token = key.trim() || temp || keys.get(code);
           if (!validApiKey(token)) return;
           if (remember && review.canRemember) keys.set(code, token);
-          else if (!temp) keys.delete(code);
+          else if (!temp) {
+            const original = saved.get(code);
+            if (original) keys.set(code, original);
+            else keys.delete(code);
+          }
           remembered.set([...keys.keys()]);
           finish();
           resolve(token);
@@ -179,6 +219,8 @@ export function createRemote() {
   return {
     pending,
     remembered,
+    restore,
+    saveKey,
     remember,
     forget,
     clear,

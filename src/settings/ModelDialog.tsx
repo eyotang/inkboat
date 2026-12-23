@@ -429,7 +429,7 @@ export function ModelEditor(p: ComposerProps & { width: number }) {
             <View class="gap-2.5">
               {section(
                 "连接信息",
-                "支持预设地址与本机接口，API Key 仅本次运行使用",
+                "支持预设地址与本机接口，API Key 保存在本机",
               )}
               <ModelDialogFields m={m} width={p.width - 30} />
             </View>

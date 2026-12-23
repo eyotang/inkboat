@@ -222,7 +222,7 @@ export function createModelManager(app: ApplicationState) {
         return;
       }
       const disabled = remove || row.profile.enabled;
-      if (disabled) app.remote.forget(code);
+      if (disabled) await app.remote.forget(code);
       if (remove) {
         invalidate(row.scene, code);
         deleting.set(null);

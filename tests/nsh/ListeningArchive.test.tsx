@@ -129,8 +129,10 @@ for (const merge of [false, true])
       expect(b.chapters[1].listen).toBe(3);
       expect(b.chapters[0].listened).toBe(true);
       expect(b.chapters[0].listen).toBe(0);
-      expect(lib.preferences.rate).toBe(225);
-      expect(lib.preferences.voice).toBe("Meijia");
+      expect(JSON.parse(a.storage()["editor.preferences"]).rate).toBe(225);
+      expect(JSON.parse(a.storage()["editor.preferences"]).voice).toBe(
+        "Meijia",
+      );
       expect((merge ? visit.prior[0] : visit).book).toBe(b.localBookId);
       expect((merge ? visit.prior[0] : visit).index).toBe(1);
       expect(JSON.parse(storage[controls]).sleepDefault).toBe("30 分钟");
@@ -156,7 +158,7 @@ for (const merge of [false, true])
         expect(JSON.parse(a.storage()[audio]).profiles[0].voice).toBe("onyx");
         expect(JSON.parse(a.storage()[audio]).enabled).toBe(false);
         expect(JSON.parse(a.storage()[controls]).sleepDefault).toBe("15 分钟");
-        expect(JSON.parse(a.storage()[main]).preferences.rate).toBe(180);
+        expect(JSON.parse(a.storage()["editor.preferences"]).rate).toBe(180);
       }
       expect(a.requests().length).toBe(0);
     },

@@ -248,9 +248,9 @@ export function createExchange(
   }
   async function stagePrevious() {
     if (!previousPath()) return;
-    return stageLocal(() => disk.readText(previousPath()), true);
+    return stageLocal(() => repo.readSnapshot(previousPath()), true);
   }
-  async function stageLocal(read: () => Promise<string>, previous = false) {
+  async function stageLocal(read: () => Promise<string | ReturnType<typeof decode>>, previous = false) {
     if (!ready() || zipBusy) return;
     zipBusy = true;
     mergeRequest.set(-1);
@@ -259,7 +259,8 @@ export function createExchange(
     staged.set(null);
     confirmReplace.set(false);
     try {
-      const copy = decode(await read());
+      const record = await read();
+      const copy = typeof record === "string" ? decode(record) : record;
       staged.set({ data: copy, source: "", entries: 0, ranks:previous?await rankings.previous(previousPath()):undefined,previousCalls:previous?await records.previous(previousPath()):undefined,previousModels:previous?await slots.previous(previousPath()):undefined, previousListening: previous ? await reading.previous(previousPath()) : undefined, fontTransfer: previous ? await fonts.previous(previousPath()) : undefined });
       zipMessage.set(
         (previous ? "已读取覆盖前快照 · " : "备份校验通过 · ") +
@@ -311,8 +312,8 @@ export function createExchange(
         if (p.skin === "自定义背景" && !p.skinFile) {
           const source = await skin.snapshot(p);
           if (source) p.skinFile = await skin.stage(source);
-          safety = await repo.snapshot(JSON.stringify(previous));
-        } else safety = await repo.snapshot(before);
+        }
+        safety = await repo.snapshot(previous);
         await reading.remember(safety);
         await slots.remember(safety);
         await records.remember(safety);
@@ -367,7 +368,7 @@ export function createExchange(
           ? await promptFiles.plan({},true,next.promptEdits,data().promptEdits)
           : undefined;
       if (id !== repo.current()) throw Error();
-      const raw = JSON.stringify(next);
+      const raw = repo.serialize(next);
       restoringArchive.set(true);
       ready.set(false);
 
@@ -380,7 +381,7 @@ export function createExchange(
         finishFonts=await fonts.prepare(pick.fontTransfer,replaceAll,raw,safety);
       }
       zipMessage.set("正在提交恢复，请勿退出");
-      const committed = await repo.commit(before, raw, safety, () => {
+      const committed = await repo.commit(repo.serialize(decode(before)), raw, safety, () => {
         skin.reset();
         data.set(next);
         if (safety) previousPath.set(safety);
@@ -389,7 +390,7 @@ export function createExchange(
         databaseRequest.set("");
         staged.set(null);
         confirmReplace.set(false);
-      });
+      }, next.preferences);
       const rankResult=pick.ranks?await rankings.restore(pick.ranks,replaceAll&&!pick.ranks.skipped).catch(()=>null):undefined;
       const calls=pick.calls?.skipped&&!pick.calls.rows.length?undefined:pick.calls?.rows??(replaceAll?pick.previousCalls:undefined);
       const ledger=calls?await records.restore(calls,replaceAll).catch(()=>null):undefined;
@@ -397,7 +398,7 @@ export function createExchange(
       const count=bank?bank.text.length+bank.images.profiles.length-1+Number(!!bank.images.sdConfigured):0;
       const skipBank=!!pick.models?.skipped&&!count;
       const kept=bank&&!skipBank?await slots.restore(bank,replaceAll).catch(()=>-1):0;
-      if(bank&&!skipBank&&kept>=0)clearKeys();
+      if(bank&&!skipBank&&kept>=0)await clearKeys();
       const heard = !visits || await reading.restore(visits,replaceAll,pick.listening?.playback??pick.previousListening,pick.listening?.speech??pick.previousListening?.speech).then(()=>true,()=>false);
       const savedFonts = !finishFonts || await finishFonts(true);
       finishFonts=undefined;

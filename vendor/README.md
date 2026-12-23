@@ -35,3 +35,16 @@ node --experimental-strip-types --test tests/bookTransfer.spec.mjs
 ## Skill calculations
 
 The macOS extension uses quickjs-jit 0.15.1 for independent JavaScript calculations. The Rust binding license is in `quickjs-jit-LICENSE` and the engine license in `quickjs-ng-LICENSE`. Both are copied into the application bundle by the packaging script.
+
+## SQLite settings
+
+`sqlite.mjs` bundles sql.js 1.13.0 (SQLite compiled to asm.js for NSH QuickJS) and @msgpack/msgpack 3.1.2. Both are MIT licensed. See sql.js-LICENSE and msgpack-LICENSE. No separate runtime, WASM loader or network request is needed.
+
+```sh
+npm install --prefix .tools/config-deps --no-audit --no-fund --ignore-scripts sql.js@1.13.0 @msgpack/msgpack@3.1.2 esbuild@0.25.12
+cd .tools/config-deps
+echo 'export {default as sqlite} from "sql.js/dist/sql-asm.js";export {encode,decode} from "@msgpack/msgpack";' >index.js
+node_modules/.bin/esbuild index.js --bundle --platform=browser --format=esm --external:fs --external:path --external:crypto --define:process=undefined --minify --outfile=../../vendor/sqlite.mjs
+cp node_modules/sql.js/LICENSE ../../vendor/sql.js-LICENSE
+cp node_modules/@msgpack/msgpack/LICENSE ../../vendor/msgpack-LICENSE
+```

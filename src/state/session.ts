@@ -20,7 +20,7 @@ type WritingAccess = {
   actionLocked(chapter?: Draft, owner?: Owner): boolean;
   structureLocked(owner?: Owner): boolean;
 };
-export function createSession(disk: Disk) {
+export function createSession(disk: Disk, restoreKeys?: () => Promise<void>) {
   // One policy per window. Keep the writer's own commits and conflict
   // detection independent from the author's commands.
   let prompts: PromptWorkspace | undefined;
@@ -81,6 +81,7 @@ export function createSession(disk: Disk) {
   async function load() {
     try {
       const loaded = await repo.load();
+      await restoreKeys?.();
       await provenance.audit(loaded.data);
       if (loaded.fresh)
         loaded.data.starterId = loaded.data.books[0].localBookId;
@@ -95,7 +96,7 @@ export function createSession(disk: Disk) {
       ready.set(!loaded.conflict);
       status.set(loaded.status);
       if (merge) {
-        repo.save(JSON.stringify(loaded.data));
+        repo.save(loaded.data);
         void prompts?.loaded();
       }
     } catch {
@@ -132,7 +133,7 @@ export function createSession(disk: Disk) {
     const selection = owner !== b() && b().studySource
       ? { current: data, publish: (next: ReturnType<typeof data>) => data.set(next) }
       : undefined;
-    repo.save(JSON.stringify(data()), selection);
+    repo.save(data(), selection);
   }
   return {
     access,

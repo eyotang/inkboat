@@ -68,11 +68,13 @@ export function createApplication(
   ports: Services,
   layout: "portable" | "desktop" = "portable",
 ) {
-  const session = createSession(disk);
+  const toast = createToasts();
+  const { diagnostic, restore, ...remote } = createRemote(disk.credentials,
+    message => toast.show("modelCredentials", message, "warning"));
+  const session = createSession(disk, restore);
   const promptFiles = createPromptFiles(session, disk);
   session.bindPromptFiles(promptFiles);
   const records = createRecords(disk, session, ports);
-  const { diagnostic, ...remote } = createRemote();
   const profiles = createModelProfiles(
     disk,
     records.services,
@@ -261,7 +263,7 @@ export function createApplication(
     assistant.selection,
   );
   return {
-    toast: createToasts(),
+    toast,
     layout,
     session,
     naming: createNaming(

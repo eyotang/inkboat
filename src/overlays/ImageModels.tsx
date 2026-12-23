@@ -240,7 +240,7 @@ export function ImageModels(p: { app: ApplicationState }) {
               <Text class={ink}>{imageTarget(id("models"))?.url}</Text>
               <Text class={note}>
                 {provider()
-                  ? "请求前核对发送内容并填写 API Key。密钥仅在本次运行中使用。"
+                  ? "请求前核对发送内容。可在模型配置中保存 API Key。"
                   : "请先启动本机的 OpenAI 兼容服务。接口须支持图像生成。"}
               </Text>
               <View class={wide() ? "flex-row gap-3" : "gap-3"}>
@@ -317,7 +317,7 @@ export function ImageModels(p: { app: ApplicationState }) {
               {p.app.remote.remembered().length ? (
                 <Action
                   compact
-                  label="忘记本次所有密钥"
+                  label="忘记所有模型密钥"
                   run={p.app.remote.clear}
                 />
               ) : null}

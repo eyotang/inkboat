@@ -82,7 +82,7 @@ export function Providers(p: {
         {remote.remembered().length ? (
           <Action
             compact
-            label="忘记本次所有密钥"
+            label="忘记所有模型密钥"
             run={() => {
               resetProbe();
               key.set("");
