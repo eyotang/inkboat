@@ -1,5 +1,6 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { signal, Text, View, windowSize, keymap, cleanup } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import { createModelManager, type Manager } from "../state/modelManager";
 import type { ApplicationState } from "../state/application";
 import { CenterTheme, centerSerif as serif, centerColors } from "./CenterParts";
@@ -18,11 +19,10 @@ function DeleteDialog(p: { m: Manager }) {
   };
   cleanup(keymap.bind("escape", cancel, { when: "always", overFocused: true }));
   return (
-    <Dialog
+    <TopDialog
       open
       accessibilityLabel="删除模型"
-      animation="fade"
-      class="m-auto rounded-md border shadow-lg p-3 gap-3"
+      class="rounded-md border shadow-lg p-3 gap-3"
       backdropClass="bg-[#00000080]"
       style={{
         backgroundColor: c().surface + "ee",
@@ -34,7 +34,7 @@ function DeleteDialog(p: { m: Manager }) {
         if (!e.open) cancel();
       }}
     >
-      <View class="flex-row items-center">
+      <View testID="models-delete-title" class="flex-row items-center">
         <Text
           class="flex-1 text-base leading-6 font-bold"
           style={{ ...serif, color: c().ink }}
@@ -98,7 +98,7 @@ function DeleteDialog(p: { m: Manager }) {
           </Text>
         </Button>
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 export function ModelManager(p: { app: ApplicationState }) {

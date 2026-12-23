@@ -2,7 +2,6 @@ import { MiaobiConfirm } from "../overlays/MiaobiHistory";
 import { ChallengeStage } from "./ChallengeLayer";
 import { DeskNotice } from "./DeskNotice";
 import { WritingPlan } from "./WritingPlan";
-import { SelectionNotice } from "./SelectionMenu";
 import { SettingsCenter } from "../overlays/SettingsCenter";
 import { ImageModels } from "../overlays/ImageModels";
 import { Artist } from "../overlays/Artist";
@@ -54,7 +53,12 @@ export function Workspace(p: { app: ApplicationState }) {
   // Never mount editor shortcuts against a provisional book. A folder
   // append locks an already loaded library behind its modal during commit.
   // Keep its preview, selections and settings draft mounted across that lock.
-  const loaded = computed(() => session.ready() || p.app.exchange.folderRestore.restoring() || p.app.exchange.restoringArchive());
+  const loaded = computed(
+    () =>
+      session.ready() ||
+      p.app.exchange.folderRestore.restoring() ||
+      p.app.exchange.restoringArchive(),
+  );
   return (
     <View class="flex-1 bg-[#fcfbf7] dark:bg-[#122526]">
       {loaded() ? <Unlocked app={p.app} /> : <Recovery app={p.app} />}
@@ -68,6 +72,12 @@ function Unlocked(p: { app: ApplicationState }) {
   const nav = p.app.navigation;
   const formatting = createFormatSelection(p.app);
   const menu = signal<WritingMenu>("");
+  const planNotice = signal(false);
+  effect(() => {
+    if (!p.app.quickNote.message()) return;
+    const timer = setTimeout(() => p.app.quickNote.message.set(""), 2400);
+    return () => clearTimeout(timer);
+  });
   bindShortcuts(p.app);
   installPet(p.app);
   const { ready, failed, status, b, c, edit, hasFiles } = p.app.session;
@@ -310,33 +320,7 @@ function Unlocked(p: { app: ApplicationState }) {
       expandedDesk() &&
       (wide() || !visible()) &&
       p.app.writingPlan.visible() ? (
-        <WritingPlan app={p.app} />
-      ) : null}
-      {!shelf() && !p.app.skin.applied() && p.app.paper.position.hint() ? (
-        <DeskNotice
-          app={p.app}
-          testID="writingPositionHint"
-          message="已回到上次编辑位置"
-        />
-      ) : null}
-      {p.app.fonts.notice() && !shelf() ? (
-        <DeskNotice
-          app={p.app}
-          testID="fontImportNotice"
-          message={p.app.fonts.notice()}
-          success
-        />
-      ) : null}
-      {p.app.skin.applied() ? (
-        <DeskNotice
-          app={p.app}
-          testID="customSkinNotice"
-          message="自定义背景已应用"
-          success
-        />
-      ) : null}
-      {formatting.notice() && !shelf() ? (
-        <SelectionNotice message={formatting.notice()} />
+        <WritingPlan app={p.app} onNotice={planNotice.set} />
       ) : null}
       {p.app.entities.hover() &&
       !menu() &&
@@ -347,44 +331,8 @@ function Unlocked(p: { app: ApplicationState }) {
         <EntityHover app={p.app} />
       ) : null}
       {p.app.find.visible() ? <FindReplace app={p.app} /> : null}
-      {!shelf() && p.app.screen.warning() ? (
-        <DeskNotice
-          app={p.app}
-          testID="screenWarning"
-          message={p.app.screen.warning()}
-          warning
-        />
-      ) : null}
-      {!shelf() &&
-      !nav.section() &&
-      !failed() &&
-      p.app.manuscript.restored() === p.app.session.c() ? (
-        <DeskNotice
-          app={p.app}
-          testID="historyRestored"
-          message="历史版本已恢复"
-          success
-        />
-      ) : null}
       {sideWidth() && p.app.miaobi.removal() ? (
         <MiaobiConfirm app={p.app} />
-      ) : null}
-      {!shelf() && p.app.miaobi.feedback() ? (
-        <DeskNotice
-          app={p.app}
-          testID="miaobiFeedback"
-          message={p.app.miaobi.feedback()}
-          success={!p.app.miaobi.warning()}
-          warning={p.app.miaobi.warning()}
-        />
-      ) : null}
-      {p.app.continuation.notice() ? (
-        <DeskNotice
-          app={p.app}
-          testID="completionNotice"
-          warning
-          message={p.app.continuation.notice()}
-        />
       ) : null}
       {menu() ? <WritingMenuPanel app={p.app} menu={menu} /> : null}
       {flow.visible() && !flow.docked() ? <WorkflowDrawer flow={flow} /> : null}
@@ -408,22 +356,101 @@ function Unlocked(p: { app: ApplicationState }) {
       {!nav.settingsOpen() && p.app.reading.cloud.pending() ? (
         <SpeechReview review={p.app.reading.cloud.pending()!} />
       ) : null}
-      <EntityNotice app={p.app} />
+      <View
+        class="absolute top-4 left-3 right-3 items-center gap-2"
+        style={{ pointerEvents: "none" }}
+      >
+        {!shelf() && !p.app.skin.applied() && p.app.paper.position.hint() ? (
+          <DeskNotice
+            app={p.app}
+            testID="writingPositionHint"
+            message="已回到上次编辑位置"
+          />
+        ) : null}
+        {p.app.fonts.notice() && !shelf() ? (
+          <DeskNotice
+            app={p.app}
+            testID="fontImportNotice"
+            message={p.app.fonts.notice()}
+            success
+          />
+        ) : null}
+        {p.app.skin.applied() ? (
+          <DeskNotice
+            app={p.app}
+            testID="customSkinNotice"
+            message="自定义背景已应用"
+            success
+          />
+        ) : null}
+        {formatting.notice() && !shelf() ? (
+          <DeskNotice
+            app={p.app}
+            testID="selectionNotice"
+            message={formatting.notice()}
+            warning
+          />
+        ) : null}
+        {!shelf() && p.app.screen.warning() ? (
+          <DeskNotice
+            app={p.app}
+            testID="screenWarning"
+            message={p.app.screen.warning()}
+            warning
+          />
+        ) : null}
+        {!shelf() &&
+        !nav.section() &&
+        !failed() &&
+        p.app.manuscript.restored() === p.app.session.c() ? (
+          <DeskNotice
+            app={p.app}
+            testID="historyRestored"
+            message="历史版本已恢复"
+            success
+          />
+        ) : null}
+        {!shelf() && p.app.miaobi.feedback() ? (
+          <DeskNotice
+            app={p.app}
+            testID="miaobiFeedback"
+            message={p.app.miaobi.feedback()}
+            success={!p.app.miaobi.warning()}
+            warning={p.app.miaobi.warning()}
+          />
+        ) : null}
+        {p.app.continuation.notice() ? (
+          <DeskNotice
+            app={p.app}
+            testID="completionNotice"
+            warning
+            message={p.app.continuation.notice()}
+          />
+        ) : null}
+        {planNotice() ? (
+          <DeskNotice
+            app={p.app}
+            testID="planUpdated"
+            message="已更新写作计划"
+            success
+          />
+        ) : null}
+        {p.app.quickNote.message() ? (
+          <DeskNotice
+            app={p.app}
+            testID="quickNoteNotice"
+            message={p.app.quickNote.message()}
+          />
+        ) : null}
+        {!shelf() && p.app.entities.notice() ? (
+          <DeskNotice
+            app={p.app}
+            testID="entityNotice"
+            message={p.app.entities.notice()}
+            success
+          />
+        ) : null}
+      </View>
     </ChallengeStage>
-  );
-}
-
-function EntityNotice(p: { app: ApplicationState }) {
-  return (
-    <View class="absolute inset-0" style={{ pointerEvents: "none" }}>
-      {!p.app.navigation.shelf() && p.app.entities.notice() ? (
-        <DeskNotice
-          app={p.app}
-          testID="entityNotice"
-          message={p.app.entities.notice()}
-          success
-        />
-      ) : null}
-    </View>
   );
 }

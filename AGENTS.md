@@ -5,3 +5,8 @@
 - 四个平台均在交付范围内。macOS arm64 生成 DMG 和 ZIP，Windows x64 生成安装 EXE 和便携 ZIP，Ubuntu amd64 生成 DEB，Omarchy x64 生成含用户安装脚本的 tar.gz。每个文件都附 SHA-256。
 - [统一命令](scripts/package-native.mjs)从 [release.ts](src/core/release.ts)读取版本。按[工作流](.github/workflows/desktop.yml)在匹配的主机上构建。不得把 macOS 文件改名冒充其他平台包，不得把仅在 Ubuntu 上验证过的结果写成 Omarchy 实机验收。
 - 发版前核对版本标签、原生架构、安装与启动记录，在合并六份产物的目录执行 `node scripts/package-native.mjs --target all --verify`。明确注明签名、公证和平台功能差异。不要将签名密钥、用户书库、构建缓存、安装包提交到 Git。分支构建仅上传 Actions 产物。有同名发布说明的版本标签会在验证通过后创建草稿。正式发布 Release 需用户授权。
+
+## 测试与提示
+
+- Node 测试放在 `tests/*.spec.mjs`，运行 `node --test tests/*.spec.mjs`。NSH 界面测试和模拟窗口放在 `tests/nsh/`，运行 `bash scripts/test-nsh.sh`。原生测试模板放在 `tests/`，不在根目录新增测试文件。
+- 提示与确认框使用 [TopPrompt](src/ui/TopPrompt.tsx) 从顶部居中出现，短消息在写作台顶部依次排列。模型测试、配置与刷新在页内完成。菜单和输入建议跟随操作位置。

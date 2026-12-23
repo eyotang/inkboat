@@ -1,10 +1,11 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { RestoreResult } from "./RestoreResult";
 import type { RestoreReport } from "../state/exchange";
 import { ArchivePreview } from "./ArchivePreview";
 import { FolderPreview } from "./FolderPreview";
 import { launch } from "../state/commands";
 import { View, Text, Scroll, signal, windowSize } from "nsh";
-import { Button, Dialog, Input, Select } from "nsh/base";
+import { Button, Input, Select } from "nsh/base";
 import {
   CenterCard,
   CenterTheme,
@@ -532,16 +533,15 @@ export function CenterSync(p: CenterProps) {
         </View>
       </CenterCard>
       {dialog() ? (
-        <Dialog
+        <TopDialog
           open
-          animation="fade"
           accessibilityLabel={title()}
           closeOnBackdropPress={false}
           closeOnEscape={!busy() && !report()}
           onOpenChange={(e) => {
             if (!e.open) close();
           }}
-          class="m-auto rounded-lg border shadow-xl p-5 gap-4"
+          class="rounded-lg border shadow-xl p-5 gap-4"
           backdropClass="bg-[#20191466]"
           style={{
             width: Math.min(
@@ -835,7 +835,7 @@ export function CenterSync(p: CenterProps) {
               </View>
             ) : null}
           </View>
-        </Dialog>
+        </TopDialog>
       ) : null}
     </View>
   );

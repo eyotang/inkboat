@@ -1,3 +1,4 @@
+import { TopDialog } from "../ui/TopPrompt";
 import {
   Text,
   View,
@@ -10,7 +11,7 @@ import {
   windowSize,
   type InputRef,
 } from "nsh";
-import { Button, Input, Dialog } from "nsh/base";
+import { Button, Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import type { MatchGroup } from "../core/bookFind";
 import { themes } from "../core/skin";
@@ -38,12 +39,12 @@ function Confirm(p: Props) {
     : "删除 " + total + " 处“" + term + "”";
   const cancel = () => m.pending.set(null);
   return (
-    <Dialog
+    <TopDialog
       open
       onOpenChange={(e) => {
         if (!e.open) cancel();
       }}
-      class="m-auto rounded-md shadow-xl border border-[#96897732] p-3 gap-3 bg-[#fbfaf6] dark:bg-[#282621]"
+      class="rounded-md shadow-xl border border-[#96897732] p-3 gap-3 bg-[#fbfaf6] dark:bg-[#282621]"
       backdropClass="bg-[#00000080]"
       style={{ width: Math.min(420, windowSize().width - 24) }}
     >
@@ -99,7 +100,7 @@ function Confirm(p: Props) {
           </Text>
         </Button>
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 export function FindReplace(p: Props) {

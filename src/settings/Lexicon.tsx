@@ -1,4 +1,5 @@
-import { cleanup, computed, signal, Text, View } from "nsh";
+import { TopCard } from "../ui/TopPrompt";
+import { Overlay, cleanup, computed, signal, Text, View } from "nsh";
 import { Button, Input, Select, Tooltip } from "nsh/base";
 import { CenterTheme } from "./CenterParts";
 import { dark, feedback } from "../ui/Action";
@@ -337,23 +338,25 @@ export function Lexicon(p: {
         ))}
       </View>
       {notice() ? (
-        <View
-          class="absolute left-0 right-0 top-0 items-center"
+        <Overlay
+          class="absolute left-3 right-3 top-0 items-center"
           style={{ pointerEvents: "none" }}
         >
-          <Text
-            role="status"
-            style={font}
-            class={
-              "text-[13px] rounded border px-3 py-2 " +
-              (success()
-                ? "bg-[#f0f9eb] border-[#e1f3d8] text-[#477e30]"
-                : "bg-[#fdf6ec] border-[#faecd8] text-[#935d16]")
-            }
-          >
-            {notice()}
-          </Text>
-        </View>
+          <TopCard>
+            <Text
+              role="status"
+              style={font}
+              class={
+                "text-[13px] rounded border px-3 py-2 " +
+                (success()
+                  ? "bg-[#f0f9eb] border-[#e1f3d8] text-[#477e30]"
+                  : "bg-[#fdf6ec] border-[#faecd8] text-[#935d16]")
+              }
+            >
+              {notice()}
+            </Text>
+          </TopCard>
+        </Overlay>
       ) : null}
     </View>
   );

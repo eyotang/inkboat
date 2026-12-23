@@ -502,22 +502,3 @@ export function SelectionMenu(p: MenuProps) {
     </View>
   );
 }
-
-export function SelectionNotice(p: { message: string }) {
-  return (
-    <View
-      testID="selectionNotice"
-      class="absolute top-4 h-10 self-center flex-row items-center gap-2 rounded-md px-3.5 border border-[#bc995633] bg-[#f6efdf] dark:bg-[#473a2c]"
-      style={{ pointerEvents: "none" }}
-    >
-      <Glyph
-        name="circleExclamation"
-        size={14}
-        color={dark() ? "#ffcf8c" : "#986126"}
-      />
-      <Text class="text-sm text-[#986126] dark:text-[#ffcf8c]">
-        {p.message}
-      </Text>
-    </View>
-  );
-}

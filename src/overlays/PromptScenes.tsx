@@ -1,3 +1,4 @@
+import { TopDialog } from "../ui/TopPrompt";
 import {
   Text,
   View,
@@ -8,7 +9,7 @@ import {
   keymap,
   type JSX,
 } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import { feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 import {
@@ -33,12 +34,11 @@ function ResetScene(p: { m: PromptScenesModel }) {
     keymap.bind("escape", m.clear, { when: "always", overFocused: true }),
   );
   return (
-    <Dialog
+    <TopDialog
       open
       closeOnEscape={false}
       accessibilityLabel="恢复默认"
-      animation="fade"
-      class="m-auto rounded-md border p-3 gap-3 shadow-lg"
+      class="rounded-md border p-3 gap-3 shadow-lg"
       backdropClass="bg-[#00000080]"
       style={{
         width: Math.min(420, windowSize().width - 24),
@@ -106,7 +106,7 @@ function ResetScene(p: { m: PromptScenesModel }) {
           </Text>
         </Button>
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 

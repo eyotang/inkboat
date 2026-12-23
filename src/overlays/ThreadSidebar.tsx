@@ -1,6 +1,7 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { threadTitles } from "../core/threadGroups";
 import { View, Text, signal, computed, windowSize } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import type { AgentTurn } from "../core/agentTurns";
 import { Action, dark, feedback } from "../ui/Action";
@@ -28,7 +29,8 @@ function GroupDialog(p: App) {
     ).size;
   const removing = dialog.mode === "删除分组";
   return (
-    <Dialog
+    <TopDialog
+      prompt={removing}
       open
       closeOnEscape={false}
       onOpenChange={(e) => {
@@ -75,7 +77,7 @@ function GroupDialog(p: App) {
           run={list.saveGroup}
         />
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 

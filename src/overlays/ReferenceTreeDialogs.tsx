@@ -1,5 +1,6 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { Scroll, Text, View, windowSize } from "nsh";
-import { Dialog, Input, Button } from "nsh/base";
+import { Input, Button } from "nsh/base";
 import type { ReferenceTreeState } from "../state/referenceTree";
 import type { ApplicationState } from "../state/application";
 import { rootTitle, virtual } from "../core/referenceTree";
@@ -43,7 +44,8 @@ export function ReferenceTreeDialog(p: Props) {
     </Button>
   );
   return (
-    <Dialog
+    <TopDialog
+      prompt={!menu()}
       open
       animation="fade"
       class={
@@ -160,7 +162,7 @@ export function ReferenceTreeDialog(p: Props) {
           </View>
         </View>
       )}
-    </Dialog>
+    </TopDialog>
   );
 }
 export function ReferenceTreeReview(p: Props & { floating: boolean }) {
@@ -168,7 +170,7 @@ export function ReferenceTreeReview(p: Props & { floating: boolean }) {
   const ai = m.ai;
   const remote = () => isRemote(ai.preview()?.code);
   return (
-    <Dialog
+    <TopDialog
       open={!app.remote.pending()}
       class={surface + " p-4 gap-3"}
       backdropClass="bg-[#00000044]"
@@ -191,7 +193,11 @@ export function ReferenceTreeReview(p: Props & { floating: boolean }) {
       <Scroll class="flex-1">
         <Text class={ink}>{ai.result() || ai.preview()?.text}</Text>
       </Scroll>
-      {ai.append() ? <Text class={ink + " text-xs"}>将保留现有图文和表格，把结果追加到末尾。</Text> : null}
+      {ai.append() ? (
+        <Text class={ink + " text-xs"}>
+          将保留现有图文和表格，把结果追加到末尾。
+        </Text>
+      ) : null}
       {m.notice() ? <Text class={ink}>{m.notice()}</Text> : null}
       {remote() && floating && !ai.result() ? (
         <Text class={ink}>云端请求将在主窗口确认。</Text>
@@ -209,7 +215,9 @@ export function ReferenceTreeReview(p: Props & { floating: boolean }) {
           disabled={ai.busy()}
           label={
             ai.result()
-              ? ai.append() ? "追加到末尾" : "采用"
+              ? ai.append()
+                ? "追加到末尾"
+                : "采用"
               : ai.busy()
                 ? "生成中…"
                 : remote()
@@ -219,6 +227,6 @@ export function ReferenceTreeReview(p: Props & { floating: boolean }) {
           run={() => (ai.result() ? ai.apply() : void ai.generate())}
         />
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }

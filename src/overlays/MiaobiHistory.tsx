@@ -1,3 +1,4 @@
+import { TopCard } from "../ui/TopPrompt";
 import { EmptyBox } from "../ui/EmptyBox";
 import {
   Overlay,
@@ -229,9 +230,9 @@ export function MiaobiConfirm(p: Props) {
         ? "删除后不可恢复，确认删除该消息吗？"
         : "删除该对话后不可恢复，确认删除吗？";
   return (
-    <View class="absolute inset-0 items-center justify-center">
+    <View class="absolute inset-0 items-center">
       <View class="absolute inset-0 bg-[#00000080]" onPress={cancel} />
-      <View
+      <TopCard
         testID="miaobiPrompt"
         class="p-3 rounded shadow-xl gap-3 border"
         style={{
@@ -288,7 +289,7 @@ export function MiaobiConfirm(p: Props) {
             <Text class="text-white text-sm font-bold">删除</Text>
           </Button>
         </View>
-      </View>
+      </TopCard>
     </View>
   );
 }

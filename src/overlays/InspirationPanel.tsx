@@ -1,3 +1,5 @@
+import { Overlay } from "nsh";
+import { TopCard } from "../ui/TopPrompt";
 import { InspirationInput } from "./InspirationInput";
 import { Clipboard, Scroll, View, Text, cleanup, signal, computed } from "nsh";
 import { Button, Input } from "nsh/base";
@@ -272,10 +274,18 @@ export function InspirationPanel(p: Props) {
         </View>
       </Scroll>
       {m.deleting() || m.preview() ? (
-        <View class="absolute inset-0 bg-[#241a113d] p-3 justify-center">
-          <View
+        <Overlay
+          class="absolute inset-0 items-center px-3"
+          style={{ pointerEvents: "box-none" }}
+        >
+          <TopCard
             class="p-4 rounded-[14px] gap-3"
-            style={{ backgroundColor: theme(app).surface, maxHeight: "96%" }}
+            style={{
+              backgroundColor: theme(app).surface,
+              width: "100%",
+              maxWidth: 420,
+              maxHeight: "96%",
+            }}
           >
             {m.deleting() ? (
               <View class="gap-2">
@@ -334,8 +344,8 @@ export function InspirationPanel(p: Props) {
                 />
               )}
             </View>
-          </View>
-        </View>
+          </TopCard>
+        </Overlay>
       ) : null}
     </View>
   );

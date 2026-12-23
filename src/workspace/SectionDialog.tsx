@@ -1,6 +1,7 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { Scroll, Text, View, windowSize } from "nsh";
-import { Button, Dialog, Input } from "nsh/base";
-import {chapterWords} from "../core/wordCount";
+import { Button, Input } from "nsh/base";
+import { chapterWords } from "../core/wordCount";
 import { restoreName, sectionTitle, type Section } from "../core/sections";
 import type { ApplicationState } from "../state/application";
 import type { SectionActions } from "../state/sections";
@@ -28,7 +29,10 @@ export function SectionDialog(p: {
       ? item.volume || "未分卷"
       : item.rows.length + " 章") +
     " · " +
-    item.rows.reduce((n, row) => n + chapterWords(row.chapter,p.app.desk.prefs()), 0) +
+    item.rows.reduce(
+      (n, row) => n + chapterWords(row.chapter, p.app.desk.prefs()),
+      0,
+    ) +
     " 字" +
     " · " +
     item.rows.reduce((n, row) => n + row.chapter.history.length, 0) +
@@ -113,7 +117,8 @@ export function SectionDialog(p: {
     );
   }
   return (
-    <Dialog
+    <TopDialog
+      prompt={view() === "delete"}
       open
       animation="fade"
       accessibilityLabel={heading()}
@@ -176,6 +181,6 @@ export function SectionDialog(p: {
           <Action tone="primary" label="重命名" run={submit} />
         ) : null}
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }

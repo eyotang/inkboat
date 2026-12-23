@@ -1,5 +1,6 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { View, Text, cleanup, signal, untracked } from "nsh";
-import { Dialog, Button } from "nsh/base";
+import { Button } from "nsh/base";
 import { showBytes } from "../core/space";
 import { CenterCard, CenterTheme, centerSerif } from "./CenterParts";
 import { StorageSpace } from "./StorageSpace";
@@ -130,10 +131,10 @@ export function CenterCache(p: {
         </View>
       </CenterCard>
       {confirm() ? (
-        <Dialog
+        <TopDialog
           open
           accessibilityLabel="清理缓存"
-          class="m-auto p-4 gap-4 rounded-lg w-[92%] max-w-[420px]"
+          class="p-4 gap-4 rounded-lg w-[92%] max-w-[420px]"
           style={{ backgroundColor: c().surface }}
           backdropClass="bg-[#00000080]"
           onOpenChange={(e) => {
@@ -167,7 +168,7 @@ export function CenterCache(p: {
               true,
             )}
           </View>
-        </Dialog>
+        </TopDialog>
       ) : null}
     </View>
   );

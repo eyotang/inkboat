@@ -1,6 +1,7 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { View, Text, WebView, signal, cleanup, windowSize, keymap } from "nsh";
 import { RankIcon } from "../ui/RankIcon";
-import { Button, Select, Dialog } from "nsh/base";
+import { Button, Select } from "nsh/base";
 import { Action, dark, feedback } from "../ui/Action";
 import { charts, type Chart } from "../core/charts";
 import { themes } from "../core/skin";
@@ -33,13 +34,12 @@ function ConfirmAll(p: {
     keymap.bind("escape", p.cancel, { when: "always", overFocused: true }),
   );
   return (
-    <Dialog
+    <TopDialog
       open
       closeOnEscape={false}
       closeOnBackdropPress={false}
       accessibilityLabel="抓取全部分类"
-      animation="fade"
-      class="m-auto rounded-xl border border-[#998e7844] shadow-xl p-6 gap-5"
+      class="rounded-xl border border-[#998e7844] shadow-xl p-6 gap-5"
       backdropClass="bg-[#00000066]"
       style={{
         width: Math.min(448, windowSize().width - 32),
@@ -58,7 +58,7 @@ function ConfirmAll(p: {
         <Action label="取消" run={p.cancel} />
         <Action label="确认抓取全部" tone="primary" run={p.confirm} />
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 export function RankFilters(p: {

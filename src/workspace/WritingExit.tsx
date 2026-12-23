@@ -1,5 +1,6 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { signal, Text, View } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
@@ -55,11 +56,10 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
     }
   }
   return (
-    <Dialog
+    <TopDialog
       open
-      animation="fade"
       accessibilityLabel="退出确认"
-      class="m-auto w-[420px] max-w-full rounded-lg border border-[#97897147] shadow-md"
+      class="w-[420px] max-w-full rounded-lg border border-[#97897147] shadow-md"
       backdropClass="bg-[#00000066]"
       backdropStyle={{
         backdropFilter: "blur(3px)",
@@ -189,6 +189,6 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
           </Text>
         </Button>
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }

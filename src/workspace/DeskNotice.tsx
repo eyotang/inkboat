@@ -1,3 +1,4 @@
+import { useTopEntry } from "../ui/TopPrompt";
 import { View, Text } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { Glyph } from "../ui/Glyph";
@@ -11,6 +12,7 @@ export function DeskNotice(p: {
   success?: boolean;
   warning?: boolean;
 }) {
+  const entry = useTopEntry();
   const tone = () =>
     p.warning
       ? dark()
@@ -20,8 +22,9 @@ export function DeskNotice(p: {
   return (
     <View
       testID={p.testID}
-      class="absolute self-center top-4 h-10 flex-row items-center gap-2 rounded-lg border px-4"
+      class="max-w-full min-h-10 py-2 flex-row items-center gap-2 rounded-lg border px-4"
       style={{
+        ...entry,
         pointerEvents: "none",
         ...(p.warning ? { paddingHorizontal: 19 } : {}),
         backgroundColor: tone().background,
@@ -39,7 +42,11 @@ export function DeskNotice(p: {
         size={14}
         color={tone().ink}
       />
-      <Text class="text-sm" style={{ color: tone().ink, lineHeight: 20 }}>
+      <Text
+        role="status"
+        class="text-sm shrink"
+        style={{ color: tone().ink, lineHeight: 20 }}
+      >
         {p.message}
       </Text>
     </View>

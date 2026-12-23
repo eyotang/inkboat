@@ -1,3 +1,5 @@
+import { Overlay } from "nsh";
+import { TopCard } from "../ui/TopPrompt";
 import { WritingLoreCanvas } from "./WritingLoreCanvas";
 import { cleanup, computed, Scroll, signal, Text, View } from "nsh";
 import { Button, Input } from "nsh/base";
@@ -520,19 +522,24 @@ function Body(p: LoreProps) {
         <Tree {...p} />
       )}
       {s.message() ? (
-        <View class="flex-row items-center px-3 py-1 gap-2 border-t border-[#97897333]">
-          <Text class={muted + " flex-1"}>{s.message()}</Text>
-          {!s.workflow && s.dirty() ? (
-            <Action label="取消编辑" compact run={s.discard} />
-          ) : null}
-          <Icon name="close" label="关闭提示" run={() => s.message.set("")} />
-        </View>
+        <Overlay
+          class="absolute left-3 right-3 top-0 items-center"
+          style={{ pointerEvents: "box-none" }}
+        >
+          <TopCard class="max-w-full flex-row items-center px-3 py-2 gap-2 rounded-lg border border-[#97897333] bg-[#fffefa] dark:bg-[#342f28]">
+            <Text class={muted + " shrink"}>{s.message()}</Text>
+            {!s.workflow && s.dirty() ? (
+              <Action label="取消编辑" compact run={s.discard} />
+            ) : null}
+            <Icon name="close" label="关闭提示" run={() => s.message.set("")} />
+          </TopCard>
+        </Overlay>
       ) : null}
       {s.question() ? (
-        <View class="absolute inset-0 justify-center p-4 bg-[#19151044]">
-          <View
+        <Overlay class="absolute inset-0 items-center px-4 bg-[#19151044]">
+          <TopCard
             class="rounded-lg bg-[#fffefa] dark:bg-[#342f28] gap-3 p-4"
-            style={{ maxHeight: "95%" }}
+            style={{ width: "100%", maxWidth: 420, maxHeight: "95%" }}
           >
             <Text class={heading}>{s.question()!.label}</Text>
             <Scroll style={{ flexShrink: 1 }}>
@@ -561,8 +568,8 @@ function Body(p: LoreProps) {
                 }}
               />
             </View>
-          </View>
-        </View>
+          </TopCard>
+        </Overlay>
       ) : null}
     </View>
   );

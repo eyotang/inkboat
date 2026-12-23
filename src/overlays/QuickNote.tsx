@@ -1,4 +1,4 @@
-import { cleanup, effect, Text, View, windowSize, type InputRef } from "nsh";
+import { cleanup, Text, View, windowSize, type InputRef } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { editTime } from "../core/home";
 import { InspirationInput } from "./InspirationInput";
@@ -15,11 +15,6 @@ export function QuickNote(p: {
       closing.composing.set(false);
     }
     m.commit();
-  });
-  effect(() => {
-    if (!m.message()) return;
-    const timer = setTimeout(() => m.message.set(""), 2400);
-    return () => clearTimeout(timer);
   });
   return (
     <View class="gap-3 grow">
@@ -60,15 +55,6 @@ export function QuickNote(p: {
           style={{ fontFamily: "Songti SC", lineHeight: 16.5 }}
         >
           {"最近更新 " + editTime(m.latest()?.sparkUpdated ?? 0)}
-        </Text>
-      ) : null}
-      {m.message() ? (
-        <Text
-          role="status"
-          class="absolute text-xs left-0 bottom-0 text-[#4c6a52] dark:text-[#a4c99d]"
-          style={{ pointerEvents: "none" }}
-        >
-          {m.message()}
         </Text>
       ) : null}
     </View>

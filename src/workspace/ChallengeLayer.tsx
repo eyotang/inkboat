@@ -1,3 +1,4 @@
+import { TopCard } from "../ui/TopPrompt";
 import {
   Canvas,
   cleanup,
@@ -255,11 +256,8 @@ function Reminder(p: Props) {
   const ink = () => (reduceMotion() ? colors(p.app).danger.fill : "#201d1a");
   const size = () => Math.min(48 * fontScale(), (windowSize().width - 40) / 11);
   return (
-    <View
-      class="absolute inset-0 items-center justify-center"
-      testID="challengeReminder"
-    >
-      <View class="flex-row items-center">
+    <View class="absolute inset-0 items-center" testID="challengeReminder">
+      <TopCard class="flex-row items-center">
         <Text
           testID="challengeMessage"
           style={{
@@ -282,7 +280,7 @@ function Reminder(p: Props) {
             opacity: blink,
           }}
         />
-      </View>
+      </TopCard>
     </View>
   );
 }

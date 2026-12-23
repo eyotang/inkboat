@@ -1,8 +1,10 @@
+import { TopCard } from "../ui/TopPrompt";
 import { View, Text, Scroll, signal, cleanup, keymap } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
 import {
-  speechProviders, speechEndpoint,
+  speechProviders,
+  speechEndpoint,
   validSecrets,
   type SpeechSecrets,
   type SpeechReviewState,
@@ -12,7 +14,7 @@ export function SpeechReview(p: { review: SpeechReviewState }) {
   const review = p.review,
     profile = review.profile,
     preset = speechProviders[profile.provider];
-  const values = signal<SpeechSecrets>({...review.entered}),
+  const values = signal<SpeechSecrets>({ ...review.entered }),
     remember = signal(review.saved);
   const valid = () =>
     (review.saved && Object.values(values()).every((v) => !v)) ||
@@ -32,8 +34,8 @@ export function SpeechReview(p: { review: SpeechReviewState }) {
   );
   cleanup(() => values.set({}));
   return (
-    <View class="absolute inset-0 bg-[#201b1777] items-center justify-center">
-      <View
+    <View class="absolute inset-0 bg-[#201b1777] items-center">
+      <TopCard
         class="rounded-2xl gap-3 bg-[#fbfaf6] dark:bg-[#282722] p-4 shadow-lg"
         style={{ width: "92%", maxWidth: 720, height: "92%", maxHeight: 790 }}
       >
@@ -105,7 +107,7 @@ export function SpeechReview(p: { review: SpeechReviewState }) {
             run={() => review.send(values(), remember())}
           />
         </View>
-      </View>
+      </TopCard>
     </View>
   );
 }

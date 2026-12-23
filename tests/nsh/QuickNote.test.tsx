@@ -34,6 +34,9 @@ test("空书架首页失焦保存全库便签，不产生作品，按加号在�
   await a.type(field, "雾里传来两声汽笛。");
   await a.keyboard.press("tab");
   await a.waitFor("最近更新 刚刚");
+  const notice = a.layout("id:quickNoteNotice")!;
+  expect(notice.y).toBe(16);
+  expect(Math.abs(notice.x + notice.width / 2 - opts.width / 2) < 1).toBe(true);
   const lib = await saved(a);
   expect(emptyShelf(lib)).toBe(true);
   expect(lib.inspirations.length).toBe(1);

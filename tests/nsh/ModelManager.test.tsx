@@ -135,6 +135,9 @@ test("名称代码和启停筛选可叠加，删除可撤回，确认后仅删�
   await a.waitFor("云舟写作");
   await a.press(button("delete-text-0"));
   await a.waitFor("确定删除「云舟写作」吗？");
+  const title = a.layout(button("delete-title"))!;
+  expect(title.y).toBe(16 + 12 + 1);
+  expect(title.x + title.width / 2).toBe(756);
   await a.press(button("delete-cancel"));
   expect(JSON.parse(a.storage()[textKey]).length).toBe(1);
   await a.press(button("delete-text-0"));

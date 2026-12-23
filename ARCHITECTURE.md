@@ -175,7 +175,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 | timer、ten-minutes | 前者每分钟压缩为 20 ms。后者使用真实分钟，重构前记录见 timer-real.log，重构后仅复测加速轮换 |
 | ranks、model | 公开七猫 GET 与 CSV，模型为回环模拟响应，未调用真实推理 |
 
-本机执行 bash scripts/package-macos.sh 生成独立 ad hoc 签名包和 ZIP。开发宿主做控件及布局回归。scripts/package-cold.py 在临时目录启动签名包的逐文件相同副本，验证修复、重启和冲突保护。旧包位置见 evidence/package-2c33.log，解压版复测见[冷启动记录](evidence/nsh-213-round26/cold.log)。
+本机执行 bash scripts/package-macos.sh 生成独立 ad hoc 签名包和 ZIP。开发宿主做控件及布局回归。scripts/package-cold.py 在临时目录启动签名包的逐文件相同副本，验证修复、重启和冲突保护。旧包位置见 evidence/package-2c33.log，解压版复测见[冷启动记录](evidence/nsh-213-round26/README.md)。
 
 ## 写作工具增量
 
@@ -460,7 +460,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 
 - 参考 Nex 的 `src/state/shell.ts` 将可选项与当前选择放在状态层。[导航](src/state/navigation.ts)把正在查看历史的章与编辑索引分开。[历史状态](src/state/chapterHistory.ts)持有书和章的引用，以版本号和时间排序，确认时复核正文、章名、格式、历史和写入权限。[历史界面](src/workspace/History.tsx)负责布局、拖动和差异行呈现。
 - [文稿命令](src/state/manuscript.ts)在一次编辑内保存恢复前的稿件、应用选中版本并切换章节。即使已有同文手动快照也保留本次回退记录。主副文件的保存结果满足本次修订要求后才提示成功。工具栏、目录入口和受工作流保护章节共用同一操作路径。
-- 保存快捷键与底栏按钮共用文稿保存命令。[关窗决策](src/state/closing.ts)在打断工作流前记录当前章及其写入状态，等待位置保存后复核再留版。窗口事件和退出请求共用[宿主桥](src/platform/closing.ts)里的在途决策。见[原生关窗、写入失败和重试](evidence/nsh-213-round32/closing.log)。
+- 保存快捷键与底栏按钮共用文稿保存命令。[关窗决策](src/state/closing.ts)在打断工作流前记录当前章及其写入状态，等待位置保存后复核再留版。窗口事件和退出请求共用[宿主桥](src/platform/closing.ts)里的在途决策。见[原生关窗、写入失败和重试](evidence/nsh-213-round32/README.md)。
 
 ## 正文快捷键与对话引用
 

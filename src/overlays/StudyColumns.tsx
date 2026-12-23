@@ -1,3 +1,4 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { studyLayout, visibleChapters } from "../core/studyLayout";
 import {
   fontScale,
@@ -12,7 +13,7 @@ import {
   View,
   windowSize,
 } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { Action, feedback } from "../ui/Action";
 import { insightAt, insightStart, readingPassages } from "../core/studyReader";
@@ -218,7 +219,8 @@ function Directory(p: Props & { width: number; height: number }) {
         run={() => m.prepare("next")}
       />
       {menu() ? (
-        <Dialog
+        <TopDialog
+          prompt={!!menu()?.deleting}
           open={!p.app.remote.pending()}
           animation="fade"
           accessibilityLabel={menu()!.deleting ? "删除章节" : "拆书章节操作"}
@@ -279,7 +281,7 @@ function Directory(p: Props & { width: number; height: number }) {
               ) : null}
             </View>
           )}
-        </Dialog>
+        </TopDialog>
       ) : null}
     </View>
   );

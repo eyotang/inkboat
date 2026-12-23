@@ -1,3 +1,4 @@
+import { TopDialog } from "../ui/TopPrompt";
 import { SpeechReview } from "./SpeechReview";
 import {
   effect,
@@ -402,12 +403,11 @@ export function SettingsCenter(p: { app: ApplicationState }) {
           <SpeechReview review={app.reading.cloud.pending()!} />
         ) : null}
         {reset() ? (
-          <Dialog
+          <TopDialog
             open
-            animation="fade"
             accessibilityLabel="恢复默认"
             backdropClass="bg-[#00000080]"
-            class="m-auto rounded-md border p-3 gap-3"
+            class="rounded-md border p-3 gap-3"
             style={{ ...border(), width: Math.min(420, modalWidth() - 16) }}
             onOpenChange={(e) => {
               if (!e.open) reset.set(false);
@@ -449,7 +449,7 @@ export function SettingsCenter(p: { app: ApplicationState }) {
                 true,
               )}
             </View>
-          </Dialog>
+          </TopDialog>
         ) : null}
       </Dialog>
     </CenterTheme.Provider>

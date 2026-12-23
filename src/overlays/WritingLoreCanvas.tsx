@@ -1,3 +1,5 @@
+import { Overlay } from "nsh";
+import { TopCard } from "../ui/TopPrompt";
 import { Text, View, cleanup, windowSize, computed } from "nsh";
 import { Button, Input, Dialog } from "nsh/base";
 import {
@@ -309,23 +311,25 @@ function Stage(p: CanvasProps) {
         {editing() ? <Editor {...p} /> : null}
         {g.menu() ? <Menu {...p} /> : null}
         {g.message() ? (
-          <View
-            class="absolute left-2 right-2 top-2 items-center"
+          <Overlay
+            class="absolute left-2 right-2 top-0 items-center"
             style={{ pointerEvents: "box-none" }}
           >
-            <Button
-              class={"px-3 py-1.5 rounded-md shadow-sm" + stroke + feedback}
-              style={{ backgroundColor: palette(p).surface }}
-              onPress={() => g.message.set("")}
-            >
-              <Text style={text(p, 12)}>{g.message()}</Text>
-            </Button>
-          </View>
+            <TopCard>
+              <Button
+                class={"px-3 py-1.5 rounded-md shadow-sm" + stroke + feedback}
+                style={{ backgroundColor: palette(p).surface }}
+                onPress={() => g.message.set("")}
+              >
+                <Text style={text(p, 12)}>{g.message()}</Text>
+              </Button>
+            </TopCard>
+          </Overlay>
         ) : null}
       </View>
       {g.question() ? (
-        <View class="absolute inset-0 items-center justify-center bg-[#1f18163b]">
-          <View
+        <Overlay class="absolute inset-0 items-center bg-[#1f18163b]">
+          <TopCard
             class={"p-4 gap-3 rounded-xl shadow-lg" + stroke}
             style={{
               width: Math.min(345, Math.max(1, g.size().width - 28)),
@@ -355,8 +359,8 @@ function Stage(p: CanvasProps) {
                 }}
               />
             </View>
-          </View>
-        </View>
+          </TopCard>
+        </Overlay>
       ) : null}
     </View>
   );

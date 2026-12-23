@@ -1,3 +1,4 @@
+import { TopCard } from "../ui/TopPrompt";
 import { View, Text, Scroll, signal, cleanup, keymap } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
@@ -20,8 +21,8 @@ export function RequestReview(p: { review: Review }) {
   );
   cleanup(() => value.set(""));
   return (
-    <View class="absolute inset-0 bg-[#201b1777] items-center justify-center">
-      <View
+    <View class="absolute inset-0 bg-[#201b1777] items-center">
+      <TopCard
         class="gap-3 rounded-2xl shadow-lg bg-[#fbfaf6] dark:bg-[#282722] p-5"
         style={{ width: "92%", maxWidth: 760, height: "92%", maxHeight: 810 }}
       >
@@ -89,7 +90,7 @@ export function RequestReview(p: { review: Review }) {
             run={() => review.send(value(), remember())}
           />
         </View>
-      </View>
+      </TopCard>
     </View>
   );
 }

@@ -61,6 +61,7 @@ test("历史按正文版本及时间排序，逐行对比，缩放与取消后�
   expect(a.shows("id:historyConfirm")).toBe(false);
   expect(a.value("id:draft")).toBe(c.body);
   await a.press("id:historyRestore");
+  expect(a.layout("id:historyPrompt")!.y).toBe(16);
   await a.press("id:historyConfirm");
   expect(a.shows("id:historyModal")).toBe(false);
   expect(a.value("id:draft")).toBe(old);
@@ -134,7 +135,10 @@ test("生成中的章节可核对历史，不可覆盖正文", async () => {
   c.body = "未完成正文";
   c.workflowIncomplete = true;
   c.history = ["草稿"];
-  const app = await open("../../App.tsx", { ...options, storage: fixture(data) });
+  const app = await open("../../App.tsx", {
+    ...options,
+    storage: fixture(data),
+  });
   await app.waitFor("已保存");
   await app.press("继续写作");
   await app.press("id:historyOpen");

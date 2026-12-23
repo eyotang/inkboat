@@ -1,3 +1,4 @@
+import { TopDialog } from "../ui/TopPrompt";
 import {
   Image,
   Scroll,
@@ -40,16 +41,15 @@ function Confirm(
 ) {
   const app = p.app;
   return (
-    <Dialog
+    <TopDialog
       open
-      animation="fade"
       accessibilityLabel={p.question.title}
       closeOnBackdropPress={false}
       onOpenChange={(e) => {
         if (!e.open) p.cancel();
       }}
       backdropClass="bg-[#00000055]"
-      class={"m-auto rounded-xl border p-5 gap-4 shadow-lg " + divider}
+      class={"rounded-xl border p-5 gap-4 shadow-lg " + divider}
       style={{
         width: Math.min(410, windowSize().width - 28),
         backgroundColor: theme(app).surface,
@@ -84,7 +84,7 @@ function Confirm(
           }}
         />
       </View>
-    </Dialog>
+    </TopDialog>
   );
 }
 

@@ -1,4 +1,5 @@
-import { Button, Dialog, Input, Select } from "nsh/base";
+import { TopDialog } from "../ui/TopPrompt";
+import { Button, Input, Select } from "nsh/base";
 import { View, Text, Scroll, signal, windowSize, keymap, cleanup } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { groupName } from "../core/catalog";
@@ -120,7 +121,8 @@ export function BookGroups(p: {
   );
   const groupItems = () => ["", ...catalog.groups()];
   return (
-    <Dialog
+    <TopDialog
+      prompt={mode().startsWith("删除") || !!removal()}
       closeOnEscape={false}
       animation="fade"
       open
@@ -150,7 +152,8 @@ export function BookGroups(p: {
           style={{ backgroundColor: theme().accent }}
         />
         <Text
-          testID="groupHeading" class="flex-1 text-lg font-bold"
+          testID="groupHeading"
+          class="flex-1 text-lg font-bold"
           style={{ ...serif, letterSpacing: 1.8, color: theme().ink }}
         >
           {removal() ? "彻底删除" : mode() === "删除作品" ? "删除确认" : mode()}
@@ -388,6 +391,6 @@ export function BookGroups(p: {
           </Button>
         </View>
       ) : null}
-    </Dialog>
+    </TopDialog>
   );
 }

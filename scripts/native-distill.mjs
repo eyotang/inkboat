@@ -40,9 +40,12 @@ try {
     fs: config.capabilities.fs,
   };
   writeFileSync(resolve(guest, "nsh.json"), JSON.stringify(config));
-  let src = readFileSync(resolve(root, "tests/nsh/DistillAgent.test.tsx"), "utf8").split(
-    "async function start()",
-  )[0].replaceAll("../../src/", "./src/");
+  let src = readFileSync(
+    resolve(root, "tests/nsh/DistillAgent.test.tsx"),
+    "utf8",
+  )
+    .split("async function start(")[0]
+    .replaceAll("../../src/", "./src/");
   src = patch(src, "width: 962, height: 700", "width: 1216, height: 920");
   src = patch(
     src,
@@ -59,14 +62,14 @@ try {
     import {runLocal} from "./src/services/workflow";
     import {book,chapter,initial} from "./src/core/library";
     ${data}
-    const steps = [catalog, request];
+    const steps = [catalog, request, {done:true,message:{role:"assistant",content:epilogue}}];
     async function simulated(url:string, options:{body:string}) {
       const route = "POST " + url;
       if (/作者私人草稿|未选章节禁止发送|附言禁止发送|未授权设定/.test(options.body))
         throw Error("Unexpected chapter");
       if (route === chat && steps.length && !options.body.includes("一阵急雨"))
         return {ok:true,json:async()=>steps.shift()};
-      if (route === generate && !steps.length && answers.length)
+      if (route === generate && steps.length === 1 && answers.length)
         return {ok:true,json:async()=>({done:true,response:answers.shift()})};
       throw Error("Unexpected request");
     }
@@ -76,7 +79,7 @@ try {
     transport +
       patch(
         start,
-        "...networkServices(),",
+        "...networkServices()",
         `...networkServices(),
       toolChat:(model,text,steps,signal)=>toolChat(model,text,steps,signal,simulated),
       runLocal:(model,idea,task)=>runLocal(model,idea,task,simulated),`,
@@ -90,8 +93,11 @@ try {
     test("蒸馏 · 合成书库与本机模拟响应",async()=>{
       const a=await open("./App.tsx",{...opts,storage:fixture(),network:{}});
       await a.waitFor("已保存");
+      await a.press("模型管理");
+      await a.press("id:models-more");
+      await a.type("id:localModel","fixture");
+      await a.press("书架");
       await a.press("Agent 写作");
-      await a.type("id:agentModel","本地示例");
       await a.type("id:studioQuestion","只用《山雨》第二章蒸馏雨夜远景技能。");
       await a.press("预览本书工具对话");
       await a.press("确认请求工具对话");
@@ -101,11 +107,12 @@ try {
       await a.wait(500);
       await a.screenshot("./confirmation.png");
       await a.press("开始蒸馏");
-      await a.waitFor("已完成");
+      await a.waitFor("查看任务");
       await a.press("查看任务");
       await a.waitFor("已添加至本书技能库");
       await a.wait(500);
       await a.screenshot("./completed.png");
+      await a.press("收起任务");
       await a.press("技能");
       await a.press("查看文风样本 · " + skill);
       await a.waitFor("第2章《渡船》第 1–2 段 · s1");

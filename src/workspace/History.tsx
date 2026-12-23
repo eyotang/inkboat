@@ -1,3 +1,4 @@
+import { TopCard } from "../ui/TopPrompt";
 import { View, Text, Scroll, computed, signal, windowSize } from "nsh";
 import { Button, Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -570,9 +571,9 @@ export function History(p: { app: ApplicationState }) {
         </View>
       </View>
       {confirm() ? (
-        <View class="absolute inset-0 items-center justify-center">
+        <View class="absolute inset-0 items-center">
           <View class="absolute inset-0 bg-[#00000080]" onPress={cancel} />
-          <View
+          <TopCard
             testID="historyPrompt"
             class={"p-3 rounded shadow-xl gap-3 border" + line}
             style={{
@@ -632,7 +633,7 @@ export function History(p: { app: ApplicationState }) {
                 <Text class="text-white text-sm font-bold">恢复</Text>
               </Button>
             </View>
-          </View>
+          </TopCard>
         </View>
       ) : null}
     </View>

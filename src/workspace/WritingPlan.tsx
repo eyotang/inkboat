@@ -21,19 +21,20 @@ import type { ApplicationState } from "../state/application";
 import { dark, feedback } from "../ui/Action";
 import { Glyph, type IconName } from "../ui/Glyph";
 import { PlanFooter, PlanInk, PlanPaper } from "./PlanInk";
-import { DeskNotice } from "./DeskNotice";
 import { WritingPlanSettings } from "./WritingPlanSettings";
 import { colors } from "./Skin";
 
-export function WritingPlan(p: { app: ApplicationState }) {
+export function WritingPlan(p: {
+  app: ApplicationState;
+  onNotice: (visible: boolean) => void;
+}) {
   const { app } = p,
     plan = app.writingPlan,
     progress = plan.progress;
   const tone = () => colors(app),
     accent = () => (dark() ? "#ffb39b" : tone().accent);
   const now = signal(Date.now()),
-    settings = signal(false),
-    notice = signal(false);
+    settings = signal(false);
   const tick = setInterval(() => now.set(Date.now()), 1000);
   const reading = computed(() => plan.read(now()));
   const writing = computed(() => reading().status === "静心书写中");
@@ -50,6 +51,7 @@ export function WritingPlan(p: { app: ApplicationState }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => {
     clearInterval(tick);
+    p.onNotice(false);
     clearTimeout(timer);
   });
   const moving = signal<PlanPoint | null>(null);
@@ -65,9 +67,9 @@ export function WritingPlan(p: { app: ApplicationState }) {
     Math.min(windowSize().height - 24, progress().footer[1] ? 613.5 : 609.5);
   function finish() {
     settings.set(false);
-    notice.set(true);
+    p.onNotice(true);
     clearTimeout(timer);
-    timer = setTimeout(() => notice.set(false), 2200);
+    timer = setTimeout(() => p.onNotice(false), 2200);
   }
   const headerButton = (
     icon: "close" | "sliders",
@@ -279,9 +281,6 @@ export function WritingPlan(p: { app: ApplicationState }) {
           close={() => settings.set(false)}
           saved={finish}
         />
-      ) : null}
-      {notice() ? (
-        <DeskNotice app={app} testID="planUpdated" message="已更新写作计划" success />
       ) : null}
     </>
   );
