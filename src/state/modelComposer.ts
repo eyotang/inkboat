@@ -1,3 +1,9 @@
+import {
+  imageTestMessage,
+  imageTestTimeout,
+  textTestSuccess,
+  textTestTimeout,
+} from "./modelFeedback";
 import { cleanup, computed, signal } from "nsh";
 import {
   type ImageProfile,
@@ -174,7 +180,23 @@ export function createModelComposer(p: ComposerProps) {
     key.set("");
     reveal.set(false);
   }
+  // Keep response bodies, keys and endpoint details inside the editor.
+  function report(value: Outcome) {
+    result.set(value);
+    const ok = value.kind === "ok";
+    const text = value.kind === "idle"
+      ? value.title
+      : value.tested && ok && !isImage()
+        ? textTestSuccess
+        : value.message;
+    app.toast.show(
+      "modelNotice",
+      text,
+      ok ? "success" : value.kind === "idle" ? undefined : "warning",
+    );
+  }
   function reset(dropCodes = false) {
+    if (pending) app.toast.dismiss("modelNotice");
     const req = pending;
     pending = undefined;
     req?.abort();
@@ -197,11 +219,16 @@ export function createModelComposer(p: ComposerProps) {
   function cancel() {
     const list = job() === "list";
     reset();
-    result.set({
+    report({
       title: list ? "已取消拉取" : "已取消测试",
       message: "请求已停止",
       kind: "idle",
     });
+  }
+  function resetAfterEdit(dropCodes: boolean) {
+    const testing = job() === "test";
+    reset(dropCodes);
+    if (testing) app.toast.show("modelNotice", "配置已修改，旧测试已取消");
   }
   function change(patch: Partial<Fields>) {
     if (saving()) return;
@@ -212,7 +239,7 @@ export function createModelComposer(p: ComposerProps) {
       prev.preset !== next.preset ||
       prev.base !== next.base;
     if (routeChanged) wipe();
-    reset(routeChanged);
+    resetAfterEdit(routeChanged);
     if ("wait" in patch) userWait = true;
     if (!userWait && routeChanged)
       next.wait = next.base.startsWith(ollama) ? 300 : 120;
@@ -247,7 +274,7 @@ export function createModelComposer(p: ComposerProps) {
     });
   }
   function error(message: string): undefined {
-    result.set({ title: "请核对连接信息", message, kind: "error" });
+    report({ title: "请核对连接信息", message, kind: "error" });
   }
   function routeError() {
     const d = draft(),
@@ -297,7 +324,7 @@ export function createModelComposer(p: ComposerProps) {
     return row;
   }
   function inputKey(value: string) {
-    reset(true);
+    resetAfterEdit(true);
     key.set(value);
   }
   function forget() {
@@ -390,6 +417,10 @@ export function createModelComposer(p: ComposerProps) {
       address = base();
     const current = () => pending === request && live;
     job.set(kind);
+    app.toast.show(
+      "modelNotice",
+      kind === "list" ? "正在拉取模型…" : isImage() ? "正在检查模型列表" : "等待模型回复",
+    );
     elapsed.set(0);
     const ticker = setInterval(() => {
       if (current()) elapsed.set(Math.floor((Date.now() - start) / 1000));
@@ -399,9 +430,9 @@ export function createModelComposer(p: ComposerProps) {
         ? setTimeout(() => {
             if (current()) {
               reset();
-              result.set({
+              report({
                 title: "等待超时",
-                message: "读取模型列表超时，请检查服务状态",
+                message: imageTestTimeout,
                 kind: "warning",
               });
             }
@@ -409,7 +440,7 @@ export function createModelComposer(p: ComposerProps) {
         : undefined;
     const summary = (value: Outcome) => {
       if (current())
-        result.set({
+        report({
           ...value,
           tested: kind === "test" && value.kind !== "idle",
           time: new Date().toTimeString().slice(0, 8),
@@ -425,7 +456,7 @@ export function createModelComposer(p: ComposerProps) {
           key().trim() || undefined,
         );
         if (!current()) return;
-        if (!test) return error(m.result() || "当前测试不可用");
+        if (!test) return error("当前测试不可用，请稍后再试");
         const cancelled =
             test.outcome === "cancelled" || test.outcome === "测试已取消",
           timeout = test.outcome === "timeout" || test.outcome === "测试超时";
@@ -444,7 +475,7 @@ export function createModelComposer(p: ComposerProps) {
             ? test.reply
               ? "服务已响应"
               : "云端服务已响应，未展示返回内容"
-            : test.message,
+            : timeout ? textTestTimeout(row.wait) : test.message,
           kind: test.ok
             ? "ok"
             : cancelled
@@ -471,7 +502,7 @@ export function createModelComposer(p: ComposerProps) {
         if (!row) {
           expanded.set(!!list.length);
           summary({
-            title: list.length ? "拉取完成" : "没有可选模型",
+            title: list.length ? "拉取完成" : "未拉取到模型列表",
             message: list.length
               ? "已拉取 " + list.length + " 个模型"
               : "可手动填写模型代码",
@@ -481,9 +512,7 @@ export function createModelComposer(p: ComposerProps) {
           const found = list.includes(draft().model.trim());
           summary({
             title: found ? "服务检查完成" : "尚未验证通过",
-            message: found
-              ? "接口可达，列表含所选模型。未生成图片。"
-              : "接口可达，但列表中未找到此代码。未生成图片。",
+            message: imageTestMessage(found),
             kind: found ? "ok" : "warning",
           });
         }
@@ -494,7 +523,7 @@ export function createModelComposer(p: ComposerProps) {
       else
         summary({
           title: kind === "list" ? "拉取失败" : "测试未通过",
-          message: "请检查服务地址、模型代码与授权",
+          message: kind === "list" ? "拉取模型列表失败" : "模型测试未完成，请检查服务地址、模型代码与授权",
           kind: "error",
         });
     } finally {

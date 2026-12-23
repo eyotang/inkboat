@@ -49,6 +49,11 @@ test("模型管理空状态、供应商和高级设置", async () => {
   await a.scroll("id:model-scroll", 2000);
   await snap("advanced");
   await save();
+  await a.waitFor("模型已保存。这是第一个可用的该用途模型，相关 AI 功能会自动使用它");
+  await snap("toast-save");
+  await press("models-refresh");
+  await a.waitFor("模型列表已刷新");
+  await snap("toast-refresh");
   saved = a.storage();
   expect(a.requests().length).toBe(0);
 });
@@ -77,4 +82,33 @@ test("重开模型管理，选择默认、添加图像、搜索、编辑和删�
   await snap("disabled");
   await press("models-delete-text-0");
   await snap("delete");
+});
+
+test("模型配置和列表测试使用顶部提示，不访问真实模型服务", async () => {
+  const a = await open("./App.tsx", {
+    width: 1512,
+    height: 875,
+    platform: "macos",
+    network: {},
+  });
+  await a.waitFor("尚未写入");
+  await a.setViewport(1512, 875);
+  await a.press("模型管理");
+  await a.press("id:models-add");
+  await a.press("id:model-provider-local");
+  await a.press("id:model-protocol");
+  await a.press("Ollama 原生");
+  await a.type("id:model-name", "本机示例");
+  await a.type("id:model-code", "local-example");
+  await a.press("id:model-test");
+  await a.waitFor("模型已返回有效回复，测试成功");
+  await a.wait(320);
+  await a.screenshot("./toast-test.png");
+  await a.press("id:model-save");
+  await a.waitFor("模型已保存。这是第一个可用的该用途模型，相关 AI 功能会自动使用它");
+  await a.press("id:models-test-text-0");
+  await a.waitFor("已通过");
+  await a.wait(320);
+  await a.screenshot("./toast-row.png");
+  expect(a.requests().length).toBe(0);
 });

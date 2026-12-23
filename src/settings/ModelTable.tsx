@@ -1,3 +1,4 @@
+import { saveConnection, testConnection } from "../state/modelManager";
 import { signal, Text, View } from "nsh";
 import type { ApplicationState } from "../state/application";
 import {
@@ -27,7 +28,7 @@ export function ModelTable(p: Props) {
     profiles.saving() || !!profiles.testing() || profiles.locked();
   async function remove(row: ModelProfile) {
     if (p.inUse(row.code)) return;
-    if (await profiles.save(null, row)) {
+    if (await saveConnection(p.app, null, row)) {
       if (canonicalModel(current()) === row.code) current.set("");
       profiles.result.set("");
       deletion.set(null);
@@ -35,7 +36,7 @@ export function ModelTable(p: Props) {
   }
   function toggle(row: ModelProfile) {
     deletion.set(null);
-    void profiles.save({ ...row, enabled: !row.enabled }, row);
+    void saveConnection(p.app, { ...row, enabled: !row.enabled }, row);
   }
   return (
     <View class="gap-2">
@@ -107,7 +108,7 @@ export function ModelTable(p: Props) {
                 label="测试"
                 compact
                 disabled={busy() || !row.enabled}
-                run={() => profiles.test(row)}
+                run={() => testConnection(p.app, row)}
               />
               <Action
                 label="编辑"

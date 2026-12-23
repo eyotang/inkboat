@@ -1,2 +1,32 @@
-import { start } from "./src/entry/start";
-start();
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { desktop } from "./src/platform/desktop";
+import { mainWindow } from "./src/platform/panes";
+import { createApplication } from "./src/state/application";
+import { Workspace } from "./src/workspace/Workspace";
+import { modelProbe } from "./src/core/modelProfiles";
+function App() {
+  const app = createApplication(desktop, {
+    qimao: async () => [],
+    sound: { play() {}, async set() {} },
+    async runLocal(model, input, task) {
+      if (model !== "local-example" || input !== modelProbe)
+        throw Error("Unexpected model request");
+      return {
+        model, task, output: "模拟回复", time: Date.now(),
+        inputTokens: 8, outputTokens: 2, applied: false,
+      };
+    },
+    async streamLocal() {
+      throw Error("Unexpected streaming request");
+    },
+  });
+  desktop.onClosing(app.closing.request);
+  void app.session.load();
+  return <Workspace app={app} />;
+}
+mount(() => (
+  <Window id="main" {...mainWindow("portable")}>
+    {App}
+  </Window>
+));

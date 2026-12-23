@@ -1,3 +1,8 @@
+import {
+  refreshConnection,
+  saveConnection,
+  testConnection,
+} from "../state/modelManager";
 import { signal, Text, View, cleanup } from "nsh";
 import { Action } from "../ui/Action";
 import { Field } from "../ui/Field";
@@ -25,7 +30,14 @@ export function TestStatus(p: { app: ApplicationState }) {
           <Text class={"flex-1 " + label}>
             等待模型回复 · {m.testing()} · {m.elapsed()} 秒
           </Text>
-          <Action compact label="取消测试" run={m.cancel} />
+          <Action
+            compact
+            label="取消测试"
+            run={() => {
+              m.cancel();
+              p.app.toast.show("modelNotice", "测试已取消");
+            }}
+          />
         </View>
       ) : m.result() ? (
         <Text class={label}>{m.result()}</Text>
@@ -93,7 +105,7 @@ export function ModelComposer(p: {
   }
   async function save() {
     const model = row();
-    if (await profiles.save(model, before)) {
+    if (await saveConnection(p.app, model, before)) {
       if (!p.app.assistant.model() && model.enabled)
         p.app.assistant.model.set(model.code);
       p.close();
@@ -186,7 +198,7 @@ export function ModelComposer(p: {
                 disabled={m.busy()}
                 run={() => {
                   showList.set(true);
-                  void m.refresh(compatible());
+                  void refreshConnection(p.app, compatible());
                 }}
               />
             </View>
@@ -278,7 +290,7 @@ export function ModelComposer(p: {
         <Action
           label="测试连接"
           disabled={disabled()}
-          run={() => void profiles.test(row())}
+          run={() => void testConnection(p.app, row())}
         />
         <Action
           label={before ? "保存修改" : "保存模型"}

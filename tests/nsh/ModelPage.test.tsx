@@ -46,6 +46,7 @@ test("模型管理宽窄窗保存本机参数，调试仅发送固定短句，�
       .texts()
       .some((t) => t.includes("测试成功 · 写作样例") && t.includes("本地答复")),
   ).toBe(true);
+  expect(app.layout("id:modelNotice")!.y).toBe(16);
   const body = JSON.parse(app.requests()[0].body!);
   expect(body.prompt.includes("正文里的小船")).toBe(false);
   expect(body.prompt.includes(modelProbe)).toBe(true);
@@ -57,6 +58,7 @@ test("模型管理宽窄窗保存本机参数，调试仅发送固定短句，�
   expect(body.options.top_p).toBe(0.6);
   await app.press("保存模型");
   await app.waitFor("模型已保存");
+  expect(app.layout("id:modelNotice")!.y).toBe(16);
   expect(JSON.parse(app.storage()[profiles])[0].wait).toBe(120);
   await app.press("记住此模型");
   await app.waitFor("已在此设备记住模型名");

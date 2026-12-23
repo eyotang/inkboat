@@ -1,3 +1,10 @@
+import {
+  imageTestMessage,
+  imageTestTimeout,
+  savedModelMessage,
+  textTestSuccess,
+  textTestTimeout,
+} from "./modelFeedback";
 import { cleanup, computed, signal } from "nsh";
 import {
   compatiblePrefix,
@@ -31,6 +38,51 @@ export function modelDetails(code: string) {
 type TestResult = { label: string; ms?: number; passed: boolean };
 export type Manager = ReturnType<typeof createModelManager>;
 
+// The additional connection settings use the original profile API. Its
+// result may include model output, so only display a fixed summary here.
+export async function testConnection(app: ApplicationState, row: ModelProfile) {
+  const reply = await app.models.profiles.test(row);
+  if (!reply) return;
+  app.toast.show(
+    "modelNotice",
+    reply.ok
+      ? textTestSuccess
+      : reply.outcome === "测试超时" ? textTestTimeout(row.wait) : reply.message,
+    reply.ok ? "success" : "warning",
+  );
+}
+
+export async function saveConnection(
+  app: ApplicationState,
+  row: ModelProfile | null,
+  previous?: ModelProfile,
+) {
+  const profiles = app.models.profiles;
+  const ok = await profiles.save(row, previous);
+  app.toast.show(
+    "modelNotice",
+    ok && row
+      ? savedModelMessage(app, "text", row.code, !!previous)
+      : profiles.message() || "保存模型失败",
+    ok ? "success" : "warning",
+  );
+  return ok;
+}
+
+export async function refreshConnection(
+  app: ApplicationState,
+  compatible = false,
+) {
+  const m = app.models;
+  await m.refresh(compatible);
+  const count = m.rows().length;
+  app.toast.show(
+    "modelNotice",
+    count ? "已拉取 " + count + " 个模型" : m.message(),
+    count ? "success" : "warning",
+  );
+}
+
 export function createModelManager(app: ApplicationState) {
   const { profiles, slots } = app.models,
     images = app.imageModels;
@@ -42,7 +94,6 @@ export function createModelManager(app: ApplicationState) {
   const status = signal("all"),
     keyword = signal(""),
     working = signal(false),
-    notice = signal(""),
     error = signal("");
   const checking = signal(""),
     elapsed = signal(0);
@@ -75,25 +126,28 @@ export function createModelManager(app: ApplicationState) {
     images.saving();
   const locked = (kind: ModelKind) =>
     kind === "text" ? profiles.locked() : images.locked();
-  let controller: AbortController | undefined, expiry: number | undefined;
-  function message(value: string) {
-    clearTimeout(expiry);
-    notice.set(value);
-    if (value) expiry = setTimeout(() => notice.set(""), 3500);
+  let controller: AbortController | undefined;
+  let disposed = false;
+  function message(value: string, tone: "success" | "warning" = "success") {
+    if (!disposed) app.toast.show("modelNotice", value, tone);
+  }
+  function fail(value: string) {
+    if (deleting()) error.set(value);
+    else message(value, "warning");
   }
   function clear() {
-    message("");
+    app.toast.dismiss("modelNotice");
     error.set("");
   }
   function cancel() {
+    if (controller && !disposed) app.toast.show("modelNotice", "已取消测试");
     controller?.abort();
     controller = undefined;
     checking.set("");
   }
-  let disposed = false;
   cleanup(() => {
     disposed = true;
-    clearTimeout(expiry);
+    if (controller) clear();
     cancel();
   });
   function add(scene: ModelKind, original?: ModelProfile | ImageProfile) {
@@ -109,7 +163,7 @@ export function createModelManager(app: ApplicationState) {
     try {
       await action();
     } catch {
-      error.set("操作未完成，请重新核对本机模型设置");
+      fail("操作未完成，请重新核对本机模型设置");
     } finally {
       working.set(false);
     }
@@ -121,7 +175,7 @@ export function createModelManager(app: ApplicationState) {
       if (result.every(Boolean)) {
         tests.set(new Map());
         message("模型列表已刷新");
-      } else error.set("部分模型读取失败，已保留原配置");
+      } else fail("部分模型读取失败，已保留原配置");
     });
   }
   function invalidate(scene: ModelKind, code: string) {
@@ -138,7 +192,7 @@ export function createModelManager(app: ApplicationState) {
     editor.set(null);
     invalidate(scene, previous || code);
     if (test) tests.set(new Map(tests()).set(scene + "\n" + code, test));
-    message("模型已保存");
+    message(savedModelMessage(app, scene, code, !!previous));
   }
   function update(row: ModelRow, remove: boolean) {
     const value = row.profile;
@@ -161,7 +215,7 @@ export function createModelManager(app: ApplicationState) {
       const code = row.profile.code;
       // Each store saves its list and affected defaults in the same operation.
       if (!(await update(row, remove))) {
-        error.set(
+        fail(
           (row.scene === "text" ? profiles.message() : images.message()) ||
             "模型保存失败",
         );
@@ -183,7 +237,7 @@ export function createModelManager(app: ApplicationState) {
     clear();
     const { code, enabled } = row.profile;
     if (!enabled) {
-      error.set("请先启用模型");
+      fail("请先启用模型");
       return;
     }
     if (remoteTarget(code) && !app.remote.remembered().includes(code)) {
@@ -193,13 +247,14 @@ export function createModelManager(app: ApplicationState) {
           passed: false,
         }),
       );
-      error.set("请编辑模型并填写 API Key 后重试");
+      fail("请编辑模型并填写 API Key 后重试");
       return;
     }
     const request = new AbortController(),
       start = Date.now();
     controller = request;
     checking.set(identity(row));
+    app.toast.show("modelNotice", row.scene === "image" ? "正在检查模型列表" : "等待模型回复");
     elapsed.set(0);
     const timer = setInterval(() => {
       if (request === controller)
@@ -210,7 +265,7 @@ export function createModelManager(app: ApplicationState) {
         ? setTimeout(() => {
             if (request === controller) {
               cancel();
-              error.set("读取模型列表超时");
+              fail(imageTestTimeout);
             }
           }, 120000)
         : undefined;
@@ -221,17 +276,20 @@ export function createModelManager(app: ApplicationState) {
     try {
       if (row.scene === "text") {
         const reply = await profiles.probe(row.profile, request.signal);
-        if (!reply || controller !== request || reply.outcome === "测试已取消")
-          return;
+        if (controller !== request) return;
+        if (!reply) return fail("当前测试不可用，请稍后再试");
+        if (reply.outcome === "测试已取消") return cancel();
         finish(
           reply.ok ? "已通过" : reply.outcome || "未通过",
           reply.latency,
           reply.ok,
         );
-        if (!reply.ok) error.set(reply.message);
+        if (reply.ok) message(textTestSuccess);
+        else if (reply.outcome === "测试超时") fail(textTestTimeout(row.profile.wait));
+        else fail(reply.message);
       } else {
         if (!images.retrieve || code === sdCode) {
-          error.set("该服务不提供兼容模型列表，请在画师中确认图像生成");
+          fail("该服务不提供兼容模型列表，请在画师中确认图像生成");
           return;
         }
         const names = await profiles.discover(
@@ -243,16 +301,13 @@ export function createModelManager(app: ApplicationState) {
         if (controller !== request) return;
         const found = names.includes(modelDetails(code).model);
         finish(found ? "列表可用" : "未验证", Date.now() - start, found);
-        message(
-          found
-            ? "接口可达，模型列表中包含该模型。未生成图片。"
-            : "服务已响应，列表中未找到此图片模型。",
-        );
+        message(imageTestMessage(found), found ? "success" : "warning");
       }
     } catch (e) {
-      if (controller !== request || e instanceof DeclinedRequest) return;
+      if (controller !== request) return;
+      if (e instanceof DeclinedRequest) return cancel();
       finish("未通过", Date.now() - start, false);
-      error.set("测试未通过，请检查接口、模型代码和访问权限");
+      fail("测试未通过，请检查接口、模型代码和访问权限");
     } finally {
       clearInterval(timer);
       clearTimeout(timeout);
@@ -270,7 +325,8 @@ export function createModelManager(app: ApplicationState) {
     filtered,
     keyword,
     status,
-    notice,
+    message,
+    clear,
     error,
     busy,
     locked,

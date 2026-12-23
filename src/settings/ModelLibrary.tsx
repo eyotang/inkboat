@@ -349,7 +349,7 @@ function ModelLine(p: ModelProps & { row: ModelRow; wide: boolean }) {
             "delete",
             "删除",
             () => {
-              m.error.set("");
+              m.clear();
               m.deleting.set(row());
             },
             locked() || !!m.checking(),

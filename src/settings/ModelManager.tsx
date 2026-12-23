@@ -117,8 +117,7 @@ export function ModelManager(p: { app: ApplicationState }) {
       disabled={m.busy() || !!m.checking()}
       onPress={() => {
         extra.set(!extra());
-        m.notice.set("");
-        m.error.set("");
+        m.clear();
       }}
     >
       <Text class="text-xs underline" style={{ ...serif, color: c().muted }}>

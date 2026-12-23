@@ -77,6 +77,7 @@ test("模型管理空列表与原版相同顺序，窄窗折行，图像入口�
   await a.press("id:model-close");
   await a.press(button("refresh"));
   await a.waitFor("模型列表已刷新");
+  expect(a.layout("id:modelNotice")!.y).toBe(16);
   expect(a.requests().length).toBe(0);
   expect(!!a.storage()[textKey]).toBe(false);
 });
@@ -151,14 +152,19 @@ test("测试文字只发送固定短句，图像仅检查清单，刷新不调�
   const a = await start(storage);
   await a.press(button("test-text-0"));
   await a.waitFor("已通过");
+  expect(a.layout("id:modelNotice")!.y).toBe(16);
+  await a.waitFor("模型已返回有效回复，测试成功");
   expect(JSON.parse(a.requests()[0].body as string).prompt).toBe(
     "依照用户输入的写作指令完成任务。\n" + modelProbe,
   );
   await a.press(button("test-image-0"));
   await a.waitFor("列表可用");
+  await a.waitFor("模型列表可访问，已找到此模型。尚未验证生图，本次未生成图片");
+  expect(a.layout("id:modelNotice")!.y).toBe(16);
   expect(a.requests()[1].method).toBe("GET");
   await a.press(button("refresh"));
   await a.waitFor("模型列表已刷新");
+  expect(a.layout("id:modelNotice")!.y).toBe(16);
   expect(a.shows("已通过")).toBe(false);
   expect(a.requests().length).toBe(2);
   expect(a.storage()[textKey]).toBe(storage[textKey]);

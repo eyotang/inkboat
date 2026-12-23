@@ -189,9 +189,8 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
           )}
           onChange={async (e) => {
             if (e.value === null) return;
-            m.error.set("");
-            if (!(await slots.set(id, e.value)))
-              m.error.set(slots.message() || "默认模型设置失败");
+            if (await slots.set(id, e.value)) m.message("默认模型已更新");
+            else m.message(slots.message() || "默认模型设置失败", "warning");
           }}
         />
       ) : (
@@ -269,13 +268,9 @@ export function ModelDefaults(p: ModelProps) {
           >
             没选时自动用列表里第一个启用的模型，建书消耗大，需要你明确选一个。
           </Text>
-          {m.error() || m.notice() || m.locked("text") || m.locked("image") ? (
+          {m.locked("text") || m.locked("image") ? (
             <Text class="text-xs" style={{ ...serif, color: c().accent }}>
-              {m.error() ||
-                m.notice() ||
-                (m.locked("text") || m.locked("image")
-                  ? "部分模型读取失败，请刷新重试"
-                  : "")}
+              部分模型读取失败，请刷新重试
             </Text>
           ) : null}
         </View>

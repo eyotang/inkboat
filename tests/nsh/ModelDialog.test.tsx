@@ -75,13 +75,21 @@ async function start(storage = seed()) {
 type App = Awaited<ReturnType<typeof start>>;
 const profiles = (a: App) => readProfiles(a.storage()[textKey] ?? null);
 const images = (a: App) => readImageSettings(a.storage()[imageKey]);
+function assertToast(a: App) {
+  const box = a.layout("id:modelNotice")!;
+  expect(box.y).toBe(16);
+  expect(Math.abs(box.x + box.width / 2 - options.width / 2) < 1).toBe(true);
+  expect(box.clipped).toBe(false);
+}
 async function add(a: App, button = "models-add") {
   await a.press("id:" + button);
   await a.waitFor("id:model-editor");
 }
-async function save(a: App) {
+async function save(a: App, expected = "模型已保存。这是第一个可用的该用途模型，相关 AI 功能会自动使用它") {
   await a.press("id:model-save");
   await a.waitUntil(() => !a.shows("id:model-editor"));
+  await a.waitFor(expected);
+  assertToast(a);
 }
 async function fill(a: App, id: string, value: string) {
   const input = "id:model-" + id;
@@ -112,6 +120,7 @@ test("模型页内配置六列供应商、选择预设、未授权地址和窄�
   expect(a.value("id:model-url")).toBe(openai);
   await a.press("id:model-save");
   await a.waitFor("请填写模型名称");
+  assertToast(a);
   await fill(a, "name", "合成文字");
   await fill(a, "key", synthetic);
   await a.press("id:model-provider-deepseek");
@@ -160,6 +169,8 @@ test("原生 Ollama 拉取、选择、附加参数与用量，保存和编辑保
   await a.press("10 分钟");
   await a.press("id:model-test");
   await a.waitFor("测试成功");
+  assertToast(a);
+  await a.waitFor("模型已返回有效回复，测试成功");
   await a.waitFor("模型回复：本机已收到");
   expect(a.requests().length).toBe(2);
   const payload = JSON.parse(a.requests()[1].body!);
@@ -178,7 +189,7 @@ test("原生 Ollama 拉取、选择、附加参数与用量，保存和编辑保
   expect(a.value("id:model-extra")).toBe('{"top_k":40}');
   await a.press("id:model-enabled");
   await fill(a, "name", "保存过的本机");
-  await save(a);
+  await save(a, "模型已更新");
   await a.waitFor("未测试");
   const b = await start(a.storage());
   await add(b, "models-edit-text-0");
@@ -196,6 +207,7 @@ test("云端拉取和测试留在页内，密钥、模型回显和正文不进�
   await a.press("id:model-retrieve");
   privateProbe(a);
   await a.waitFor("fixture-text");
+  assertToast(a);
   await a.press("fixture-text");
   expect(a.value("id:model-code")).toBe("fixture-text");
   expect(a.requests()[0].method).toBe("GET");
@@ -203,6 +215,8 @@ test("云端拉取和测试留在页内，密钥、模型回显和正文不进�
   await a.press("id:model-test");
   privateProbe(a);
   await a.waitFor("测试成功");
+  assertToast(a);
+  await a.waitFor("模型已返回有效回复，测试成功");
   expect(a.requests()[1].headers.authorization).toBe("Bearer " + synthetic);
   expect(a.requests()[1].body!.includes(privateText)).toBe(false);
   expect(a.requests()[1].body!.includes(synthetic)).toBe(false);
@@ -223,6 +237,7 @@ test("云端拉取和测试留在页内，密钥、模型回显和正文不进�
   const b = await start(a.storage());
   await b.press("id:models-test-text-0");
   await b.waitFor("缺少密钥");
+  assertToast(b);
   privateProbe(b);
   await b.press("id:models-refresh");
   await b.waitFor("模型列表已刷新");
@@ -249,6 +264,7 @@ test("图像模型拉取与测试仅查列表，保存后编辑可禁用", async
   await a.press("id:model-test");
   privateProbe(a);
   await a.waitFor("服务检查完成");
+  assertToast(a);
   expect(a.requests().length).toBe(2);
   for (const req of a.requests()) {
     expect(req.method).toBe("GET");
@@ -263,7 +279,7 @@ test("图像模型拉取与测试仅查列表，保存后编辑可禁用", async
   expect(JSON.stringify(a.storage()).includes(synthetic)).toBe(false);
   await add(a, "models-edit-image-0");
   await a.press("id:model-enabled");
-  await save(a);
+  await save(a, "模型已更新");
   expect(
     images(a).profiles.find((p) => p.code === "[远程:openai] fixture-alt")
       ?.enabled,
@@ -281,12 +297,15 @@ test("兼容接口编辑时中止上次测试，迟到答复不更新状态，�
   await a.waitFor("正在测试");
   await a.press("id:model-cancel");
   await a.waitFor("已取消测试");
+  assertToast(a);
   await a.press("id:model-test");
   await a.waitFor("正在测试");
   await a.press("id:model-provider-claude");
   await a.wait(760);
   expect(a.shows("测试成功")).toBe(false);
   expect(a.shows("等待测试")).toBe(true);
+  await a.waitFor("配置已修改，旧测试已取消");
+  assertToast(a);
   await fill(a, "extra", '{"headers":{"Authorization":"blocked"}}');
   await a.press("id:model-save");
   await a.waitFor("请核对连接信息");
@@ -308,7 +327,7 @@ test("选用图像场景后可添加并改名 SD WebUI，无须密钥和图片�
   await add(a, "models-edit-image-0");
   expect(a.value("id:model-name")).toBe("合成 SD");
   await fill(a, "name", "合成 SD 更新");
-  await save(a);
+  await save(a, "模型已更新");
   expect(images(a).profiles.find((p) => p.code === "sd-webui")?.name).toBe(
     "合成 SD 更新",
   );
@@ -339,6 +358,9 @@ test("模型名和额外参数可连续键入，编辑文字不能跨用途覆�
   await a.waitFor("该接口已有同名模型代码，请编辑已有记录");
   expect(profiles(a).length).toBe(1);
   expect(profiles(a)[0].name).toBe("名称输入完整");
+  await fill(a, "code", "compatible-456");
+  await save(a, "模型已保存，已加入列表。要让某个功能用它，在上方「默认模型」里选");
+  expect(profiles(a).length).toBe(2);
   expect(a.requests().length).toBe(0);
 });
 

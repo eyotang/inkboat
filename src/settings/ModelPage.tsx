@@ -1,3 +1,4 @@
+import { refreshConnection } from "../state/modelManager";
 import { Providers } from "./Providers";
 import { isRemote, destination } from "../core/providers";
 import { signal, computed, Text, View, cleanup } from "nsh";
@@ -170,7 +171,7 @@ export function ModelPage(p: Props) {
                 label="刷新"
                 compact
                 disabled={m.busy()}
-                run={() => m.refresh(v1())}
+                run={() => refreshConnection(p.app, v1())}
               />
             </View>
             <Text class={hint}>
@@ -295,13 +296,13 @@ export function ModelPage(p: Props) {
                 compact
                 label="读取本机模型"
                 disabled={m.busy()}
-                run={() => m.refresh()}
+                run={() => refreshConnection(p.app)}
               />
               <Action
                 compact
                 label="读取本机兼容模型"
                 disabled={m.busy()}
-                run={() => m.refresh(true)}
+                run={() => refreshConnection(p.app, true)}
               />
             </View>
             {m.message() ? <Text class={label}>{m.message()}</Text> : null}
