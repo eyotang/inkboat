@@ -3,7 +3,7 @@
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 sudo dpkg -i release-assets/*.deb
-desktop-file-validate /usr/share/applications/local.easywriting.nsh.desktop
+desktop-file-validate /usr/share/applications/local.inkboat.nsh.desktop
 dir=$(mktemp -d)
 export HOME="$dir/home" XDG_DATA_HOME="$dir/desktop data" GSK_RENDERER=cairo
 mkdir -p "$HOME"
@@ -23,7 +23,7 @@ smoke /usr/bin/inkboat
 tar xzf release-assets/*omarchy*.tar.gz -C "$dir"
 installer=$(find "$dir" -name install.sh -type f)
 sh "$installer"
-desktop-file-validate "$XDG_DATA_HOME/applications/local.easywriting.nsh.desktop"
+desktop-file-validate "$XDG_DATA_HOME/applications/local.inkboat.nsh.desktop"
 smoke "$XDG_DATA_HOME/inkboat/inkboat"
 sh "$installer"
 sh "$installer" --uninstall

@@ -276,7 +276,7 @@ test("下载及可见历史导出仅落在应用目录，文件名清理，JSON 
   );
 });
 
-test("新建书库按导出书号建立砚舟图库和二进制附件，ZIP 及 SQLite 回读，单书不包含图库", async () => {
+test("新建书库按导出书号建立旧版图库和二进制附件，ZIP 及 SQLite 回读，单书不包含图库", async () => {
   const data = example([
     item(-7),
     item(-8, { scene: "world", style: "rpg", imageUrl: webp }),

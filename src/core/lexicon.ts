@@ -1,4 +1,4 @@
-// Word list and categories from inkboat 819f83e, src/storage/local-sensitive-words.ts.
+// Word list and categories from the reference implementation 819f83e, src/storage/local-sensitive-words.ts.
 import type { Library } from "./library.ts";
 
 export const SENSITIVE_TYPE_LABELS: Record<number, string> = {

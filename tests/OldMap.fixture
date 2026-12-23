@@ -14,5 +14,5 @@ const text=a.texts().find(t=>t.includes("导出已阻止"))??"";
 console.log(mode,text);expect(text.includes("核对旧卡来源")).toBe(true);
 expect(text.includes("时间线连线目标映射不完整")).toBe(mode!=="missing");
 expect(text.includes("对照原 ZIP")).toBe(mode!=="missing");
-expect(a.requests().length).toBe(0);expect(Object.keys(a.storage()).some(k=>k.startsWith("qa/inkboat-"))).toBe(false);
+expect(a.requests().length).toBe(0);expect(Object.keys(a.storage()).some(k=>k.startsWith("qa/InkBoat-"))).toBe(false);
 });

@@ -1,4 +1,4 @@
-// Native-canvas interpretation of Easy Writing 2.1.3 useTypingFeedback.ts
+// Native-canvas interpretation of the reference implementation 2.1.3 useTypingFeedback.ts
 // and Writing/index.scss. The input owns the caret, never the animation.
 import {
   Canvas,

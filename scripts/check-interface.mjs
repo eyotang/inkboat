@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -12,7 +13,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const load = (name) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src/" + name + ".ts"],
+    ["-C", referenceRoot, "show", rev + ":src/" + name + ".ts"],
     { encoding: "utf8" },
   );
 const part = (name, start, end) => {
@@ -95,5 +96,5 @@ console.log("PASS", rev, "navigation groups", JSON.stringify(ctx.ids));
 console.log(
   "PASS",
   checked,
-  "round trips through Easy Writing readUiPreferences (4096 menu subsets x 9 font sizes), 8 bounds and rounding cases",
+  "round trips through the reference readUiPreferences (4096 menu subsets x 9 font sizes), 8 bounds and rounding cases",
 );

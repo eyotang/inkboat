@@ -90,7 +90,7 @@ const settings = {
     { title: "重逢", desc: "团聚", keyEvent: "找到家人" },
   ],
 };
-test("砚舟结构化设定按原版写入角色、世界和故事线，编辑后仅使用最终值", () => {
+test("旧版结构化设定按原版写入角色、世界和故事线，编辑后仅使用最终值", () => {
   const row = draft();
   assert.match(revisionInput(row), /"worldCards"/);
   fillSettings(row, JSON.stringify({ setting: settings }));

@@ -17,7 +17,7 @@ export function createAgentCovers(
       inspect,
       crop: async (url) => {
         const art = await inspect(url);
-        // Easy Writing centres the original image in a 225:400 frame. Keep
+        // The reference implementation centres the original image in a 225:400 frame. Keep
         // the source width, reducing it only for excessive decoded surfaces.
         let width = Math.min(art.width, 1536);
         for (;;) {

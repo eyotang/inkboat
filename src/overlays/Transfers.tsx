@@ -46,7 +46,7 @@ export function Transfers(p: { app: ApplicationState }) {
       ) : null}
       <Text class="text-sm text-[#6a5241] dark:text-[#e1c7b9]">
         请在源应用关闭后复制数据库文件
-        ew-writing.db。有附件时，请选择同时包含数据库和 assets
+        InkBoat.db。有附件时，请选择同时包含数据库和 assets
         的副本文件夹，最多 100
         个文件。导出只新建当前批次的副本，范围与砚舟备份一致。
       </Text>

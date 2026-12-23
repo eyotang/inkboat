@@ -1,4 +1,4 @@
-import { lstat, rename } from "fs/promises";
+import { lstat, rename, readdir } from "fs/promises";
 
 async function inspect(path: string) {
   try {
@@ -15,7 +15,10 @@ export async function migratePromptFolder(base: string) {
   if (!base) return;
   const current = base + "/砚舟提示词";
   if (await inspect(current)) return;
-  const previous = base + "/砚舟提示词";
+  if (!(await inspect(base))?.isDirectory()) return;
+  const matches = (await readdir(base)).filter((name) => /^[一-龥]{2}提示词$/.test(name));
+  if (matches.length !== 1) return;
+  const previous = base + "/" + matches[0];
   const old = await inspect(previous);
   if (!old) return;
   if (!old.isDirectory()) throw Error("旧提示词目录异常");

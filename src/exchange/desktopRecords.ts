@@ -1,6 +1,6 @@
 import { digest, type unpack } from "./archive.ts";
 
-// Logical stores enumerated by Easy Writing 2.1.3's full-backup-idb.ts.
+// Logical stores enumerated by the reference implementation 2.1.3's full-backup-idb.ts.
 // Runtime queues, Weixin logs, sessions and unrecognized namespaces stay in
 // the original database. Never turn an arbitrary backup key into a service.
 export const stores = {

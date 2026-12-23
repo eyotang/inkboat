@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -11,7 +12,7 @@ import {
 const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const vue = execFileSync(
   "git",
-  ["-C", "../inkboat", "show", rev + ":src/views/NovelRank/index.vue"],
+  ["-C", referenceRoot, "show", rev + ":src/views/NovelRank/index.vue"],
   { encoding: "utf8" },
 );
 const code = [

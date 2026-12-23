@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -13,7 +14,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 function source(file) {
   return execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src/" + file],
+    ["-C", referenceRoot, "show", rev + ":src/" + file],
     { encoding: "utf8" },
   );
 }

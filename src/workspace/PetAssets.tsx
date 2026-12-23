@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3 public/desktop-pets, original PNGs and animation sheets.
+// the reference implementation 2.1.3 public/desktop-pets, original PNGs and animation sheets.
 import type { ApplicationState } from "../state/application";
 import { observePet } from "../state/petFeedback";
 import { Companion } from "../overlays/Pet";

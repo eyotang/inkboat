@@ -1,4 +1,4 @@
-// Wire contract of agent-pi/extensions/yichuang.ts ask_author. The model
+// Wire contract of agent-pi/extensions/inkboat.ts ask_author. The model
 // can request choices, never issue a platform confirmation or grant itself
 // permission to adopt text, run a script, or change the current work.
 const option = {

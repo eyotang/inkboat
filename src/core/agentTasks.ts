@@ -1,4 +1,4 @@
-// Shared task-card contract for Easy Writing's four conversation task providers.
+// Shared task-card contract for the reference implementation's four conversation task providers.
 // IDs are local to the library. A control always has an owning book and thread.
 export type AgentTaskKind = "breakdown" | "distillation" | "batch" | "cover";
 export type AgentTaskStatus =

@@ -33,7 +33,7 @@ function chinese(n: number): string {
     : prefix;
 }
 
-// Follow Easy Writing's generateNextChapterTitle. A tie keeps the first
+// Follow the reference implementation's generateNextChapterTitle. A tie keeps the first
 // highest chapter's numeral style. The descriptive suffix stays with its owner.
 export function nextChapterTitle(titles: string[]) {
   return nextNumberedTitle(titles, "章");

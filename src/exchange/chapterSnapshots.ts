@@ -60,7 +60,7 @@ export function chapterBatch(book: Book, at: number) {
       for (const rows of Object.values(reference))
         if (Array.isArray(rows))
           for (const row of rows) if (row.bookId != null) row.bookId = bookId;
-      // Easy Writing's scanner requires at least one of its original tables.
+      // The reference implementation's scanner requires at least one of its original tables.
       reference.characters ??= [];
       if (!Object.values(reference).some((v) => Array.isArray(v) && v.length))
         reference = undefined;

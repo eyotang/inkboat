@@ -1,4 +1,4 @@
-// Prompt compatibility with inkboat's buildFactExtractionMessages.
+// Prompt compatibility with the reference implementation's buildFactExtractionMessages.
 // Book context stays outside the single-chapter review boundary.
 import type { PromptEdits } from "./prompts/catalog.ts";
 import { resolvePrompt } from "./prompts/resolve.ts";

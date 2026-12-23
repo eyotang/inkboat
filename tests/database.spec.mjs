@@ -206,7 +206,7 @@ test("数据行分页重试后不重读、不跳过，超过一页的记录仍�
   db.close();
 });
 
-test("砚舟 SQLite 书架往返保留空组，忽略已删除的组", async () => {
+test("旧版 SQLite 书架往返保留空组，忽略已删除的组", async () => {
   const data = initial();
   data.groupNames = ["参考", "待写", "撤销"];
   data.books[0].groupOverride = "参考";

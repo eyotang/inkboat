@@ -53,7 +53,7 @@ export type RankingArgs = Partial<RankQuery> & {
 };
 const keys = Object.keys(fields) as (keyof RankQuery)[];
 // 74 independent sources + 10 overall charts, plus the selectable categories
-// in each overall chart from Easy Writing 2.1.3 ranking-scope.ts.
+// in each overall chart from the reference implementation 2.1.3 ranking-scope.ts.
 const maxQueries = 84 + 15 * 3 + 9 * 3;
 const queries = {
   type: "array",

@@ -1,4 +1,4 @@
-// Derived from inkboat 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
+// Derived from the reference implementation 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
 import type { PromptFileDef } from './types'
 
 /**

@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3, src/config/rank-sources.ts. The first digit is 1 for male and 0 for female.
+// The reference implementation 2.1.3, src/config/rank-sources.ts. The first digit is 1 for male and 0 for female.
 const male = [
   ["1014", "都市高武"],
   ["257", "玄幻脑洞"],

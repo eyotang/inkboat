@@ -13,7 +13,7 @@ import { exportArchive, unpack } from "../src/exchange/archive.ts";
 const id = "af".repeat(16),
   folder = "@" + id;
 const fingerprint = (text) => createHash("sha256").update(text).digest("hex");
-test("本机目录标识与目录名分离，不向砚舟全量备份写入授权标识", () => {
+test("本机目录标识与目录名分离，不向旧版全量备份写入授权标识", () => {
   const lib = initial();
   lib.preferences.archiveDir = folder;
   const raw = JSON.stringify(lib);

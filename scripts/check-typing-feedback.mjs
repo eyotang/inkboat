@@ -1,3 +1,4 @@
+import { referenceRoot, referenceUrl } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -6,7 +7,7 @@ import { runInNewContext } from "node:vm";
 function reviewed(file, start, end, hash) {
   const source =
     readFileSync(
-      new URL("../../inkboat/src/" + file, import.meta.url),
+      new URL("src/" + file, referenceUrl),
       "utf8",
     )
       .split("\n")
@@ -43,7 +44,7 @@ const numbers = (key) =>
     .map(Number);
 const samples = numbers("samples"),
   times = numbers("times");
-const styles = readFileSync("../inkboat/src/styles/themes.scss", "utf8");
+const styles = readFileSync(referenceRoot + "/src/styles/themes.scss", "utf8");
 const palette = (index) =>
   Object.fromEntries(
     ["ink-main", "state-warning", "state-danger", "ink-accent", "chart-ai"].map(
@@ -190,7 +191,7 @@ ${original}
 const typingEffect={},editor={value:{state:{selection:{from:1}},view:{coordsAtPos:()=>({left:80,bottom:129})}}},particlesContainerRef={};
 const samples=${JSON.stringify(samples)}, times=${JSON.stringify(times)};
 function label(x,y,s){const el=document.createElement("label");el.style.left=x+"px";el.style.top=y+"px";el.innerText=s;document.body.appendChild(el)}
-label(28,24,"砚舟原始样式");
+label(28,24,"参考版原始样式");
 times.forEach((ms,i)=>label(214+i*164,24,ms+" ms"));
 ${JSON.stringify(names)}.forEach((value,j)=>{
 label(28,141+159*j,["挥毫泼墨","墨纹涟漪","云烟缭绕","真实烈焰","文字鼓励"][j]);

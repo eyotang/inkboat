@@ -73,7 +73,7 @@ test("卷序、卷内章序、改名、移卷和重读以持久章节编号合�
     })),
   );
   const restored = recoveredBook(
-    previewFolder({ warnings: [], directory: "砚舟备份", files }).books[0],
+    previewFolder({ warnings: [], directory: "旧版备份", files }).books[0],
   );
   assert.deepEqual(
     restored.chapters.map((c) => c.body),

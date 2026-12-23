@@ -1,4 +1,4 @@
-// Source IDs and available channels from Easy Writing 2.1.3 rank-sources.ts.
+// Source IDs and available channels from the reference implementation 2.1.3 rank-sources.ts.
 export const qidianKinds = {
   hotsales: "畅销榜",
   yuepiao: "月票榜",

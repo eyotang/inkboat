@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 // Compare traces against the pinned Rust grouping, priority and truncation
 // logic. Feed eligible chapter events in SQL id order, without opening a DB.
 import { execFileSync } from "node:child_process";
@@ -11,7 +12,7 @@ const source = (file) =>
     "git",
     [
       "-C",
-      "../inkboat",
+      referenceRoot,
       "show",
       revision + ":src-tauri/src/" + file + ".rs",
     ],

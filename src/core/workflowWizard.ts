@@ -1,4 +1,4 @@
-// inkboat's local-workflow-engine builds JSON jobs for the wizard. Keep
+// The reference implementation's local-workflow-engine builds JSON jobs for the wizard. Keep
 // the original NSH plain-text adapters for books without relevant overrides.
 import { readJSON } from "./analysis.ts";
 import {

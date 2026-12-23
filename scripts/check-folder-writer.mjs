@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 // Run the pinned writer with synthetic data and an explicit temporary root.
 // Only pure Rust file helpers are compiled, with no Tauri host or default path.
 import { mkdirSync, writeFileSync, readFileSync, mkdtempSync } from "node:fs";
@@ -9,7 +10,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const load = (name) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src-tauri/src/" + name + ".rs"],
+    ["-C", referenceRoot, "show", rev + ":src-tauri/src/" + name + ".rs"],
     { encoding: "utf8" },
   );
 const writer = load("lib"),
@@ -70,7 +71,7 @@ let a=original::scan(root);
 let b:Value=serde_json::from_str(&restore::scan(root).unwrap()).unwrap();
 assert_eq!(a["warnings"].as_array().unwrap().len(),b["warnings"].as_array().unwrap().len());
 let pairs=|v:&Value|{let mut all:Vec<_>=v["files"].as_array().unwrap().iter().map(|f|{
-let key=f["path"].as_str().unwrap().split("砚舟备份/").last().unwrap();
+let key=f["path"].as_str().unwrap().split("备份/").last().unwrap();
 (key.to_owned(),f["content"].as_str().unwrap().to_owned())
 }).collect();all.sort();all};
 assert_eq!(pairs(&a),pairs(&b));b
@@ -83,7 +84,7 @@ if let Some(path)=std::env::args().nth(1) {
  std::fs::write("reverse.json",result.to_string()).unwrap();
  return
 }
-let root=std::env::current_dir().unwrap().join("砚舟备份");
+let root=std::env::current_dir().unwrap().join("参考版备份");
 ${body}
 std::fs::write("scan.json",compare(&root).to_string()).unwrap();
 for mask in 0..128{
@@ -128,7 +129,7 @@ if (process.argv.includes("--desktop")) {
   const folder = resolve(
     ".tools/backup-folder-preview",
     generated,
-    "书稿 归档/砚舟备份/砚舟备份",
+    "书稿 归档/砚舟备份",
   );
   execFileSync("cargo", ["run", "--offline", "--quiet", "--", folder], {
     cwd: dir,
@@ -140,7 +141,7 @@ if (process.argv.includes("--desktop")) {
   assert.equal(book.chapters[0].body, "秋风起，渡口的芦苇白了。");
   assert.equal(book.cards[0].title, "沈映");
   console.log(
-    "PASS NSH macOS generated directory -> original Easy Writing Rust scanner, same two snapshots without warnings",
+    "PASS NSH macOS generated directory -> the reference Rust scanner, same two snapshots without warnings",
   );
 }
 const scan = JSON.parse(readFileSync(join(dir, "scan.json"), "utf8"));

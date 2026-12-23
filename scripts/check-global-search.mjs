@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -8,7 +9,7 @@ const src = execFileSync(
   "git",
   [
     "-C",
-    "../inkboat",
+    referenceRoot,
     "show",
     revision + ":src/components/GlobalSearchPalette.vue",
   ],

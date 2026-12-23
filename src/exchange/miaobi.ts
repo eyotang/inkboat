@@ -54,7 +54,7 @@ function message({
   };
 }
 
-// Both session and message deletion in Easy Writing use global IDs. A copied
+// Both session and message deletion in the reference implementation use global IDs. A copied
 // local book can contain the exact same IDs as its source. Remap on export only.
 function allocator() {
   const used = new Set<number>();

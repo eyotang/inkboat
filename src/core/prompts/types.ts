@@ -1,4 +1,4 @@
-// Derived from inkboat 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
+// Derived from the reference implementation 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
 // 提示词用 Markdown 文件分组。砚舟沿用场景和字段标识，将改动保存在本地书库。
 // 场景请求按调用点解析变量与温度，已填入草稿的模板不重复套用。
 

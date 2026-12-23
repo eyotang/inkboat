@@ -59,7 +59,7 @@ function restore(bytes, target = initial()) {
     ),
   };
 }
-test("砚舟第二章第二段回写原编号，保留未识别字段、开关与滚动值", () => {
+test("旧版第二章第二段回写原编号，保留未识别字段、开关与滚动值", () => {
   const bytes = edit(sample(), (r, pkg) => {
     assert.deepEqual(r, {
       pos: 11,
@@ -158,7 +158,7 @@ test("引文内换行、空段、中文和表情的有效插入点往返", () =>
     assert.equal(Object.values(out.rows)[0].pos, pos);
   }
 });
-test("砚舟 SQLite 经完整建表、校验、读回仍恢复第二章位置和开关", async () => {
+test("旧版 SQLite 经完整建表、校验、读回仍恢复第二章位置和开关", async () => {
   const { DatabaseSync } = await import("node:sqlite");
   const { prepareDatabase, readDatabase, verifyDatabase, databaseStatements } =
     await import("../src/exchange/database.ts");

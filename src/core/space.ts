@@ -70,11 +70,11 @@ export function category(relative: string): Category {
     return "导入源文件";
   if (/^(?:cover-history\.json|font-[^/]+\.bin)$/.test(relative))
     return "封面与字体";
-  if (relative.startsWith("砚舟提示词/") || relative.startsWith("砚舟提示词/")) return "提示词";
-  if (/^(?:单书导出|砚舟|inkboat)-\d+-[a-z0-9]+\//.test(relative))
+  if (/^[一-龥]{2}提示词\//.test(relative)) return "提示词";
+  if (/^(?:单书导出|砚舟|InkBoat)-\d+-[a-z0-9]+\//.test(relative))
     return "导出文件";
   if (
-    /^(?:(?:book|cover|qimao|qidian|fanqie|study|journal|砚舟|inkboat|breakdown)-[^/]+\.(?:json|png|csv|txt|zip|md))$/.test(
+    /^(?:(?:book|cover|qimao|qidian|fanqie|study|journal|砚舟|InkBoat|breakdown)-[^/]+\.(?:json|png|csv|txt|zip|md))$/.test(
       relative,
     )
   )

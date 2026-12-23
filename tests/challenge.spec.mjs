@@ -49,7 +49,7 @@ test("爆炸声持续 3 秒，高频和响度先后衰减，不截断尾音", ()
   assert.ok(rises(middle) > rises(tail));
   assert.ok(Math.abs(blast.at(-1)) < 0.001);
 });
-test("新旧书库默认关闭，只接受砚舟五档停笔偏好", () => {
+test("新旧书库默认关闭，只接受旧版五档停笔偏好", () => {
   const lib = initial();
   assert.equal(lib.preferences.challenge, 0);
   delete lib.preferences.challenge;

@@ -1,0 +1,25 @@
+import { open, test, expect } from "nsh/test";
+test("窄窗三级标题、撤销重做、完成排版和重开", async () => {
+  const opts = { width: 500, height: 475, platform: "macos" as const };
+  const a = await open("../../App.tsx", opts);
+  await a.waitFor("尚未写入");
+  await a.press("继续写作");
+  await a.type("id:draft", "标题甲\n正文乙");
+  await a.press("工具");
+  await a.press("富文本排版");
+  await a.press("一级标题");
+  await a.press("三级标题");
+  await a.press("撤销");
+  await a.press("重做");
+  await a.press("完成排版");
+  await a.waitFor("已保存");
+  const b = await open("../../App.tsx", { ...opts, storage: a.storage() });
+  await b.waitFor("已保存");
+  await b.press("继续写作");
+  await b.press("工具");
+  await b.press("导出 JSON");
+  const c = JSON.parse(b.value("id:transfer")!).books[0].chapters[0];
+  expect(c.body).toBe("标题甲\n正文乙");
+  expect(c.formatted.doc.content[0].attrs.level).toBe(3);
+  expect(c.formatted.doc.content[1].type).toBe("paragraph");
+});

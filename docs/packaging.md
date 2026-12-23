@@ -15,6 +15,10 @@
 node scripts/package-native.mjs --target all --verify --output release-assets
 ```
 
+### 旧版书库迁移
+
+从 1.0.3 起，应用标识使用 `local.inkboat.nsh`。升级前请先从旧版导出完整备份。macOS 上，在替换旧应用前退出砚舟，在源码根目录运行 `bash scripts/migrate-macos.sh`。脚本从旧版 InkBoat.app 读取数据目录标识，复制并核对书库，保留原目录。应用仍在运行、目录含符号链接或目标已经存在时会停止。旧应用已移走时，可把旧应用包的路径作为参数传入。其他系统需在新版本中导入备份。
+
 ### macOS 首次安装
 
 确认安装包来自砚舟发布页，并核对同名 `.sha256` 文件。打开 DMG 或解压 ZIP，将「InkBoat.app」（中文显示为「砚舟」）拖入「应用程序」。本版未经 Apple 公证。若首次打开时系统因隔离标记阻止启动，确认信任该版本后，在「终端」运行以下命令，再打开砚舟。

@@ -167,7 +167,7 @@ export function recordTime(start: number) {
     [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join(":")
   );
 }
-// Easy Writing displays ISO timestamps directly and uses their date prefix
+// The reference implementation displays ISO timestamps directly and uses their date prefix
 // for both endpoints. Existing InkBoat-only rows use the local calendar.
 export function invocationTime(row: Invocation) {
   return row.ledger?.archiveTime

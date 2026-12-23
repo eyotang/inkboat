@@ -9,7 +9,7 @@ for folder in ("assets","vendor","src"):
     shutil.copytree(root/folder,run/folder)
 fixture=run/"fixture"
 fixture.mkdir()
-source=fixture/"ew-writing.db"
+source=fixture/"archive.db"
 def upstream(mode,path):
     subprocess.run(["node","scripts/database-source.mjs",mode,path],cwd=root,check=True)
 upstream("fixture",source)
@@ -44,7 +44,7 @@ harness=harness.replace('/* PROBE */','''
     const ensure=(ok:boolean,note:string)=>{if(!ok)throw Error(note)};
     if(b().name!=="渡船"){
       const select=disk.pickDatabaseFolder;
-      disk.pickDatabaseFolder=async()=>[...(await select()),{relativePath:"fixture/ew-writing.db-wal",size:32,file:null}];
+      disk.pickDatabaseFolder=async()=>[...(await select()),{relativePath:"fixture/archive.db-wal",size:32,file:null}];
       await stageZip("folder");
       ensure(!app.exchange.staged()&&zipMessage().includes("日志"),"WAL");
       disk.pickDatabaseFolder=async()=>(await select()).filter(f=>f.relativePath.endsWith(".db"));
@@ -124,9 +124,9 @@ assert hashlib.sha256(source.read_bytes()).digest()==original
 assert old.read_bytes()==old_original
 copies=[p.read_bytes() for p in run.glob("Library/**/legacy-*.sqlite")]
 assert source.read_bytes() in copies and old_original in copies
-destinations=list(run.glob("Library/**/inkboat-*/ew-writing.db"))
+destinations=list(run.glob("Library/**/砚舟-*/InkBoat.db"))
 assert len(destinations)==1
-assert not list(run.glob("Library/**/inkboat-*/pending.db"))
+assert not list(run.glob("Library/**/砚舟-*/pending.db"))
 destination=destinations[0]
 assert destination!=source
 upstream("verify",destination)

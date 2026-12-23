@@ -8,7 +8,7 @@ import {
   previewCover,
   groupName,
 } from "../src/core/catalog.ts";
-import { exportArchive, importArchive } from "../archive.ts";
+import { exportArchive, importArchive } from "../src/exchange/archive.ts";
 test("回收站还原索引、附件批次、混排版本，拒绝不完整同批导出", () => {
   const data = initial(),
     first = data.books[0];
@@ -94,7 +94,7 @@ test("外链封面不触网，坏图和异常回收站拒收", () => {
 });
 
 import { appendLibrary } from "../src/core/identity.ts";
-test("清空书架后不把临时文稿当成砚舟作品导出", () => {
+test("清空书架后不把临时文稿当成旧版作品导出", () => {
   const lib = initial();
   recycle(lib, lib.books[0]);
   assert.throws(() => exportArchive(decode(JSON.stringify(lib))), /书架为空/);

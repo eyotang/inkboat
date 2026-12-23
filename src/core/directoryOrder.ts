@@ -101,7 +101,7 @@ export function volumeEnd(owner: Book, volume: string) {
   return at < 0 ? owner.chapters.length : at;
 }
 
-// The sidebar uses Easy Writing's drop semantics. Dropping a chapter onto
+// The sidebar uses the reference implementation's drop semantics. Dropping a chapter onto
 // a folder puts it first; dropping onto a row takes that row's in-volume index.
 export function moveInDirectory(
   owner: Book,

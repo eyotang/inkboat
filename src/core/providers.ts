@@ -1,4 +1,4 @@
-// Cloud model presets in inkboat 819f83e, AiModelSettingsPane.vue.
+// Cloud model presets in the reference implementation 819f83e, AiModelSettingsPane.vue.
 // A book may carry a model ID but cannot supply a hostname, credential or consent.
 export const claudePreset = {
   id: "claude",

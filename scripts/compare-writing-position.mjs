@@ -1,3 +1,4 @@
+import { referenceUrl } from "./reference-root.mjs";
 import { createRequire, stripTypeScriptTypes } from "node:module";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
@@ -13,8 +14,8 @@ const { StarterKit } = require("@tiptap/starter-kit");
 const schema = getSchema([StarterKit]);
 const source = readFileSync(
   new URL(
-    "../../inkboat/src/storage/local-writing-position.ts",
-    import.meta.url,
+    "src/storage/local-writing-position.ts",
+    referenceUrl,
   ),
   "utf8",
 );
@@ -75,6 +76,6 @@ for (const old of docs)
 console.log(
   "PASS ProseMirror content.size",
   docs.length,
-  "documents, Easy Writing drift decisions",
+  "documents, reference drift decisions",
   comparisons,
 );

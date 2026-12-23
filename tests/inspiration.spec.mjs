@@ -118,7 +118,7 @@ test("仅有便签的空书架可追加和增量恢复，修改便签不重写�
   );
 });
 
-test("砚舟灵感原包保留未编辑文本和未知字段，仅将更改写回所属批次，删除可撤销", () => {
+test("旧版灵感原包保留未编辑文本和未知字段，仅将更改写回所属批次，删除可撤销", () => {
   const bytes = source([original, { id: -2, content: "风" }]);
   const data = saved(importArchive(bytes, "春").data);
   const card = data.inspirations.find((c) => c.sparkOrigin.id === -1);
@@ -188,7 +188,7 @@ test("损坏、重号或来源错配阻止灵感读写", () => {
   assert.throws(() => exportArchive(data, bytes), /原包缺少/);
 });
 
-test("砚舟 SQLite 副本实读 app-settings 的全库灵感，修改后再写入另一个数据库", async () => {
+test("旧版 SQLite 副本实读 app-settings 的全库灵感，修改后再写入另一个数据库", async () => {
   const { DatabaseSync } = await import("node:sqlite");
   const { databaseStatements, prepareDatabase, readDatabase, verifyDatabase } =
     await import("../src/exchange/database.ts");

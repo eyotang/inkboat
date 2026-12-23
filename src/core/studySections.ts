@@ -56,7 +56,7 @@ export function reportPackets(
     return parts;
   };
   // Preserve whole chapter boundaries and every source chapter number.
-  // Reduce oversized inputs to the same brief fields used in inkboat.
+  // Reduce oversized inputs to the same brief fields used in the reference implementation.
   let parts = group(false);
   const brief =
     parts.length > 1 || parts[0][0].raw.length + instruction.length + 2 > limit;

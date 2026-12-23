@@ -43,7 +43,7 @@ for phase in range(3):
     print(log,flush=True)
     assert f'CHECK {phase} {"true" if phase==1 else "false"} 海风 旧稿' in log
     assert log.count("包含角色废稿或双向关系")==2 and "FINAL 已导出" in log and ".zip true" in log
-    outputs=sorted(d.glob("Library/**/inkboat-*.zip"))
+    outputs=sorted(d.glob("Library/**/砚舟-*.zip"))
     assert len(outputs)==phase+1
     with zipfile.ZipFile(outputs[-1]) as z:
         doc=json.loads(z.read(key))["records"][0]["value"]

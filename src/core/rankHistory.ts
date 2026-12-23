@@ -116,7 +116,7 @@ export function combine(pages: RankingRow[][]) {
 export function record(history: Sample[], today: Sample) {
   if (!calendarDate(today.day)) throw Error("采样日期无效");
   validateRows(today.rows);
-  // Easy Writing prunes only after a successful crawl. Keep the cutoff
+  // The reference implementation prunes only after a successful crawl. Keep the cutoff
   // day itself, including when local UTC offsets changed over the interval.
   const captured =
     today.fetchedAt ?? new Date(today.day + "T12:00:00").getTime();

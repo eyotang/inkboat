@@ -73,7 +73,7 @@ test("ZIP 和 SQLite 共用一份界面设置，改侧栏和字号保留原包�
     db.close();
   }
 });
-test("无界面设置不改本机，显式默认值只复位砚舟侧栏并保留砚舟其他入口", () => {
+test("无界面设置不改本机，显式默认值只复位旧版侧栏并保留砚舟其他入口", () => {
   const p = initial().preferences;
   Object.assign(p, {
     hiddenHome: ["首页", "备份与恢复"],

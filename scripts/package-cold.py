@@ -19,7 +19,7 @@ def verify():
 verify()
 print("SIGNED AND BYTE-IDENTICAL",source,flush=True)
 home=base/"home"
-lib=home/"Library/Application Support/local.easywriting.nsh"
+lib=home/"Library/Application Support/local.inkboat.nsh"
 lib.mkdir(parents=True)
 (home/"tmp").mkdir()
 main=lib/"inkboat-library.json"

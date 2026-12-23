@@ -1,4 +1,4 @@
-// Compatible with Easy Writing 2.1.3 src/config/breakdown-prompts.ts.
+// Compatible with the reference implementation 2.1.3 src/config/breakdown-prompts.ts.
 import { resolvePrompt } from "./resolve.ts";
 import type { PromptEdits } from "./catalog.ts";
 

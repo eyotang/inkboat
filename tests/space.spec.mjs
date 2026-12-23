@@ -15,7 +15,7 @@ test("目录统计仅使用模拟元数据，跳过链接、无法读取的条�
       "rank-4-1-0.json",
       "rank-1-0-6.json",
       "inkboat-archives-归档",
-      "砚舟提示词",
+      "旧版提示词",
       "failed",
       "gone",
       "linked",
@@ -23,8 +23,8 @@ test("目录统计仅使用模拟元数据，跳过链接、无法读取的条�
       "..",
     ],
     "/mock/inkboat-archives-归档": ["inkboat-auto-1.json", "rank-1-0-1.json"],
-    "/mock/砚舟提示词": ["test"],
-    "/mock/砚舟提示词/test": ["标题.md"],
+    "/mock/旧版提示词": ["test"],
+    "/mock/旧版提示词/test": ["标题.md"],
     "/mock/failed": [],
   };
   const paths = [];
@@ -96,9 +96,9 @@ test("目录类别与榜单删除名单相互独立", () => {
 
 test("单书和数据库导出目录计入导出文件，数据库导入副本独立统计", () => {
   assert.equal(category("单书导出-202612-xyz/山河.txt"), "导出文件");
-  assert.equal(category("inkboat-202612-xyz/ew-writing.db"), "导出文件");
+  assert.equal(category("InkBoat-202612-xyz/InkBoat.db"), "导出文件");
   assert.equal(
-    category("inkboat-202612-xyz/assets/images/cover.png"),
+    category("InkBoat-202612-xyz/assets/images/cover.png"),
     "导出文件",
   );
   assert.equal(category("legacy-" + "b".repeat(64) + ".sqlite"), "导入源文件");

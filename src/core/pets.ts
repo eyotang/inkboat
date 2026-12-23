@@ -1,4 +1,4 @@
-// Character names, timing and proportions from Easy Writing 2.1.3
+// Character names, timing and proportions from the reference implementation 2.1.3
 // src/desktop-pet/{catalog,renderer,state}.ts, AGPL-3.0.
 import { petFrames } from "./petFrames.ts";
 

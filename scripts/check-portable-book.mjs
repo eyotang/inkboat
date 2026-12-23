@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { stripTypeScriptTypes } from "node:module";
@@ -8,7 +9,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const load = (name) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src/" + name + ".ts"],
+    ["-C", referenceRoot, "show", rev + ":src/" + name + ".ts"],
     { encoding: "utf8" },
   );
 const u = load("storage/local-library-utils"),
@@ -191,7 +192,7 @@ await verify(saved);
 b.chapters.reverse();
 await verify(exportBookJson(b));
 console.log(
-  "PASS Easy Writing",
+  "PASS the reference implementation",
   rev,
   "preview, import, reference rebase and JSON export via memory store",
 );

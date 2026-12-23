@@ -107,7 +107,7 @@ async function run({ text, tools, system, resume }) {
         throw Error();
       if (e.type === "custom") {
         if (
-          !["yichuang-book", "inkboat-tools", "inkboat-paused"].includes(
+          !["inkboat-book", "inkboat-tools", "inkboat-paused"].includes(
             e.customType,
           )
         )

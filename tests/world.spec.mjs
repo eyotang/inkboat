@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initial, decode } from "../library.ts";
+import { initial, decode } from "../src/core/library.ts";
 import {
   exportArchive,
   importArchive,

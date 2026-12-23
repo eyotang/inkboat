@@ -8,7 +8,7 @@ export type TransferFormat = "TXT" | "JSON";
 export type TransferChapter = { index: number; title: string; words: number };
 export type TransferVolume = { title: string; chapters: TransferChapter[] };
 
-// Easy Writing 2.1.3 numbers chapters either continuously or starting over per volume.
+// The reference implementation 2.1.3 numbers chapters either continuously or starting over per volume.
 function heading(line: string, volumeNo: number, chapterNo: number) {
   if (line.length > 60) return;
   const match =

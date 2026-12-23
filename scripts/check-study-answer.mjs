@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -6,7 +7,7 @@ import { workbenchChapterJob, readStudyAnswer } from "../src/core/breakdown.ts";
 
 const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const source = (path) =>
-  execFileSync("git", ["-C", "../inkboat", "show", rev + ":src/" + path], {
+  execFileSync("git", ["-C", referenceRoot, "show", rev + ":src/" + path], {
     encoding: "utf8",
   });
 import { studyReply } from "../src/core/studyAnswer.ts";

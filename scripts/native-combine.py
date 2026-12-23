@@ -55,7 +55,7 @@ for phase in ("first","second","restore","restart","conflict"):
     print(log,flush=True)
     titles={"first":"海风","conflict":"海风,山雨,云霞"}.get(phase,"海风,山雨")
     assert "END "+phase+" 已保存 "+titles+" true" in log
-    outputs=list(d.glob("Library/**/inkboat-*.zip"))
+    outputs=list(d.glob("Library/**/砚舟-*.zip"))
     if phase=="first":
         assert not outputs
         continue

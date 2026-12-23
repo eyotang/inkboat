@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import { zipSync } from "../vendor/codec.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -14,7 +15,7 @@ const source = (path) =>
     "git",
     [
       "-C",
-      "../inkboat",
+      referenceRoot,
       "show",
       rev + ":src/writing-service/" + path + ".ts",
     ],
@@ -201,7 +202,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 const native = execFileSync(
   "git",
-  ["-C", "../inkboat", "show", rev + ":src-tauri/src/reference_import.rs"],
+  ["-C", referenceRoot, "show", rev + ":src-tauri/src/reference_import.rs"],
   { encoding: "utf8" },
 );
 const projectionRust = native.match(

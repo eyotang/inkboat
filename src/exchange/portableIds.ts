@@ -22,7 +22,7 @@ const kinds: Partial<Record<string, Entity>> = {
   时间线: "timelineEvents",
 };
 
-// Easy Writing builds one shared old-ID map for nine reference tables.
+// The reference implementation builds one shared old-ID map for nine reference tables.
 // Older editors may have numbered each table separately. Give only the
 // overlapping rows fresh IDs and leave unknown payloads untouched.
 export function portableIds(output: ReturnType<typeof singleBook>, snapshotIds?:number[]) {

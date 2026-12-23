@@ -6,7 +6,7 @@ out=${1:-".nsh/砚舟-$(date +%Y%m%d-%H%M%S)"}
 mkdir -p "$(dirname "$out")"
 mkdir "$out"
 out=$(cd "$out" && pwd)
-runtime=${INKBOAT_PI_ROOT:-"/Applications/砚舟.app/Contents/Resources/resources/agent-pi"}
+runtime=${INKBOAT_PI_ROOT:-"/Applications/InkBoat.app/Contents/Resources/agent-pi"}
 test "$(plutil -extract piVersion raw "$runtime/runtime.json")" = "1.3.0"
 test "$(plutil -extract nodeVersion raw "$runtime/runtime.json")" = "22.21.1"
 test "$(plutil -extract commit raw "$runtime/runtime.json")" = "48c8f322844087ff6cd80885f093ad44557647d1"
@@ -49,7 +49,7 @@ else
   lipo -thin arm64 "$runtime/bin/node" -output "$agent/bin/node"
 fi
 chmod 755 "$agent/bin/node"
-codesign --force --sign - --identifier local.easywriting.nsh.pi "$agent/bin/node"
+codesign --force --sign - --identifier local.inkboat.nsh.pi "$agent/bin/node"
 codesign --verify --strict "$agent/bin/node"
 INKBOAT_PI_ROOT="$agent" node --test tests/pi.spec.mjs
 codesign --force --sign - "$app"

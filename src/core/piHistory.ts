@@ -225,7 +225,7 @@ export function piFile(rows: Run[], bookId: number) {
     timestamp,
     cwd: ".",
   };
-  const book = custom(metaId, null, timestamp, "yichuang-book", {
+  const book = custom(metaId, null, timestamp, "inkboat-book", {
     id: String(bookId),
   });
   return {

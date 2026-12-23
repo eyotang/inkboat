@@ -67,7 +67,7 @@ export async function buildDatabase(
       statements,
     );
     await verify();
-    await rename(path + "/pending.db", path + "/ew-writing.db");
+    await rename(path + "/pending.db", path + "/InkBoat.db");
   } catch (error) {
     // Only files named by this freshly created export may be discarded.
     for (const entry of [

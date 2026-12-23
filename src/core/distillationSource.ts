@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3 distillation-tasks.ts and style-cards.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3 distillation-tasks.ts and style-cards.ts (AGPL-3.0).
 import { paragraphs } from "./analysis.ts";
 import type { PromptEdits } from "./prompts/catalog.ts";
 

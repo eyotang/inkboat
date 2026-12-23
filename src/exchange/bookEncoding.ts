@@ -16,7 +16,7 @@ function decodePointer(pointer: number) {
   return String.fromCharCode(unicode + pointer - base);
 }
 
-// NSH QuickJS provides UTF-8, UTF-16 and Windows-1252. Match Easy Writing's
+// NSH QuickJS provides UTF-8, UTF-16 and Windows-1252. Match the reference implementation's
 // GB18030 fallback without a file conversion subprocess or additional rights.
 export function decodeGb18030(data: Uint8Array) {
   const chunks: string[] = [];

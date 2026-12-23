@@ -1,7 +1,7 @@
 import { validateProfile, type BookProfile } from "./bookProfile.ts";
 import { identify } from "./bookIds.ts";
 
-// Easy Writing 2.1.3 pi-entities.json, in the same order as the review form.
+// The reference implementation 2.1.3 pi-entities.json, in the same order as the review form.
 const labels = {
   title: "书名",
   intro: "简介",

@@ -6,7 +6,7 @@ import { profileDefaults, introRequest } from "../src/core/bookProfile.ts";
 import { legacy, singleBook, readTransfer } from "../src/exchange/legacy.ts";
 import { exportArchive, importArchive } from "../src/exchange/archive.ts";
 
-test("作品简介与设定独立，单书 JSON 与砚舟 ZIP 保存分类、标签和改后的简介", () => {
+test("作品简介与设定独立，单书 JSON 与旧版 ZIP 保存分类、标签和改后的简介", () => {
   const data = initial(),
     b = data.books[0];
   b.notes = "内部设定";

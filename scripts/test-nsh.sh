@@ -10,9 +10,10 @@ mkdir -p .tools
 export suite_logs
 suite_logs=$(mktemp -d .tools/nsh-tests-XXXXXXXX)
 printf 'Logs %s\n' "$suite_logs"
-printf '%s\0' *.test.tsx | xargs -0 -n1 -P "${NSH_JOBS:-5}" sh -c '
+printf '%s\0' tests/nsh/*.test.tsx | xargs -0 -n1 -P "${NSH_JOBS:-5}" sh -c '
  file=$1
- out=$suite_logs/${file%.test.tsx}.log
+ name=${file##*/}
+ out=$suite_logs/${name%.test.tsx}.log
  if ! "$NSH_BIN" test "$file" >"$out" 2>&1; then
    echo "FAIL $file"
    grep -A1 "^✗" "$out" | cut -c1-180
@@ -22,7 +23,7 @@ printf '%s\0' *.test.tsx | xargs -0 -n1 -P "${NSH_JOBS:-5}" sh -c '
 node --input-type=module - "$suite_logs" <<'JS'
 import {readFileSync, readdirSync} from "node:fs";
 import {join} from "node:path";
-const files=readdirSync(".").filter(f=>f.endsWith(".test.tsx"));
+const files=readdirSync("tests/nsh").filter(f=>f.endsWith(".test.tsx"));
 let count=0;
 for(const file of files){
   const output=readFileSync(join(process.argv[2],file.replace(".test.tsx",".log")),"utf8");

@@ -106,7 +106,7 @@ test("同题同文分卷 ZIP 往返、重启、原文空行、评分及全书报
   assert.equal(plan(out).review, undefined);
   assert.equal(plan(out).done, 1);
 });
-test("砚舟原字段段号映射、未评分章节、报告评分补位", () => {
+test("旧版原字段段号映射、未评分章节、报告评分补位", () => {
   const bytes = change((p, c) => {
     c.analysis.outline = [
       { id: 1, title: "码头", range: "2-2段", text: "转场", tags: [] },

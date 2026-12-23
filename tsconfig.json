@@ -1,5 +1,5 @@
 {
   "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true },
   "extends": "./.nsh/tsconfig.json",
-  "include": ["*.tsx", "*.ts", "src/**/*.ts", "src/**/*.tsx"]
+  "include": ["App.tsx", "tests/nsh/*.tsx", "src/**/*.ts", "src/**/*.tsx"]
 }

@@ -26,15 +26,15 @@ for (const entry of [
   "src",
   "assets",
   "vendor",
-  "WorkflowProbe.tsx",
-  "WorkflowRuntime.test.tsx",
+  "tests/nsh/WorkflowProbe.tsx",
+  "tests/nsh/WorkflowRuntime.test.tsx",
 ])
   cpSync(resolve(root, entry), resolve(dir, entry), { recursive: true });
-writeFileSync(resolve(dir, "App.tsx"), 'import "./WorkflowProbe";\n');
+writeFileSync(resolve(dir, "App.tsx"), 'import "./tests/nsh/WorkflowProbe";\n');
 console.log("Isolated native workflow tests", dir);
 const result = spawnSync(
   resolve(root, ".tools/nsh/bin/nsh"),
-  ["test", "--target", "macos", "-j", "1", "WorkflowRuntime.test.tsx"],
+  ["test", "--target", "macos", "-j", "1", "tests/nsh/WorkflowRuntime.test.tsx"],
   {
     cwd: dir,
     stdio: "inherit",

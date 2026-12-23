@@ -1,4 +1,5 @@
-// Compare the reviewed Easy Writing functions with the NSH calculations over the same local snapshots.
+import { referenceUrl } from "./reference-root.mjs";
+// Compare the reviewed reference functions with the NSH calculations over the same local snapshots.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -8,8 +9,8 @@ import { analyzeSources, rankDates } from "../src/core/rankAnalysis.ts";
 function reviewed(file, start, end, hash) {
   const raw = readFileSync(
     new URL(
-      "../../inkboat/src/storage/local-rank-" + file + ".ts",
-      import.meta.url,
+      "src/storage/local-rank-" + file + ".ts",
+      referenceUrl,
     ),
     "utf8",
   );

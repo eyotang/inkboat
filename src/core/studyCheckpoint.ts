@@ -15,7 +15,7 @@ export function validateStudyWork(work: StudyWork | undefined) {
     throw Error("拆书进度记录异常");
 }
 
-// External IDs identify Easy Writing's independent project and chapter keys.
+// External IDs identify the reference implementation's independent project and chapter keys.
 // They are never interchangeable with a local book ID or a study card ID.
 export type StudyFingerprint = {
   revision: string;

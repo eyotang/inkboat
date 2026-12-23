@@ -39,7 +39,7 @@ function save(skin = "自定义背景", tone = "yellow", first = true, original)
     skin === "自定义背景" ? image : null,
   );
 }
-test("砚舟四种主题与八张内置图能按原名导入导出", () => {
+test("旧版四种主题与八张内置图能按原名导入导出", () => {
   for (const tone of ["new", "green", "yellow", "dark"])
     for (const name of skins) {
       const bytes = save(name, tone),

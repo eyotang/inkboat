@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -12,7 +13,7 @@ import {
 const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const source = execFileSync(
   "git",
-  ["-C", "../inkboat", "show", rev + ":src/storage/full-backup.ts"],
+  ["-C", referenceRoot, "show", rev + ":src/storage/full-backup.ts"],
   { encoding: "utf8" },
 );
 const slice = (start, end) => {
@@ -66,7 +67,7 @@ for (let month = 0; month < 12; month++)
       safetyName(date),
       original
         .buildFullBackupFileName(date)
-        .replace("砚舟全量备份", "砚舟安全备份"),
+        .replace(/^..全量备份/, "砚舟安全备份"),
     );
   }
 console.log("PASS", rev, "12000 timestamps");

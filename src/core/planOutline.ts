@@ -3,7 +3,7 @@ import {
   volumeTargetCount,
   type WorkflowVolume,
 } from "./workflowVolume.ts";
-// Easy Writing 2.1.3 stores both the editor form (chapters keyed by volumeId)
+// The reference implementation 2.1.3 stores both the editor form (chapters keyed by volumeId)
 // and the generated payload (chapters nested in volumes). Keep the original
 // stage, range and placeholder metadata when a user edits individual fields.
 export type OutlineChapter = {

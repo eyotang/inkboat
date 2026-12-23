@@ -1,4 +1,4 @@
-// Material fields, defaults and enumeration order from Easy Writing 2.1.3 pi-entities.json.
+// Material fields, defaults and enumeration order from the reference implementation 2.1.3 pi-entities.json.
 export const definitions = {
   volume: {
     label: "分卷",

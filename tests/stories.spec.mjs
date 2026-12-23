@@ -139,7 +139,7 @@ function check(r, owner, chapter) {
   assert.equal(r.storylineNodes[0].payload.unknown, "保留");
   assert.equal(r.plotBindings[0].unknown, true);
 }
-test("砚舟单书参考数据和旧入口往返，修改同名节点保留未知属性", () => {
+test("旧版单书参考数据和旧入口往返，修改同名节点保留未知属性", () => {
   const data = sample(),
     b = parse(data);
   assert.equal(b.stories.storylineNodes.length, 2);

@@ -360,7 +360,7 @@ impl BackupFolder {
     pub async fn choose(current: String) -> Result<String, String> {
         run(move || choose(current, false)).await
     }
-    /// Read Easy Writing snapshots once, without creating a persistent grant.
+    /// Read the reference implementation snapshots once, without creating a persistent grant.
     pub async fn scan() -> Result<String, String> {
         run(|| {
             let root = choose(String::new(), true)?;
@@ -371,7 +371,7 @@ impl BackupFolder {
         })
         .await
     }
-    /// Save Easy Writing chapter pairs and independent reference snapshots.
+    /// Save the reference implementation chapter pairs and independent reference snapshots.
     pub async fn snapshots(folder: String, batch: String, copies: u32) -> Result<String, String> {
         let base = nsh_core::data_dir();
         run(move || snapshots::publish(base, folder, batch, copies)).await

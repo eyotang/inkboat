@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3, src/config/fanqie-font-dict.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3, src/config/fanqie-font-dict.ts (AGPL-3.0).
 // Static display glyph table used by the original ranking reader.
 export const glyphs: Record<string, string> = {
   "58670": "0",

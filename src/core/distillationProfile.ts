@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3 compileProfile and normalizeBook (AGPL-3.0).
+// The reference implementation 2.1.3 compileProfile and normalizeBook (AGPL-3.0).
 import {
   label,
   list,

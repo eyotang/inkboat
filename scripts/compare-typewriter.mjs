@@ -1,14 +1,15 @@
+import { referenceUrl } from "./reference-root.mjs";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { bottomGap, followCaret } from "../src/core/typewriter.ts";
 const file = new URL(
-  "../../inkboat/src/views/Writing/composables/useTypewriterScroll.ts",
-  import.meta.url,
+  "src/views/Writing/composables/useTypewriterScroll.ts",
+  referenceUrl,
 );
 const source = readFileSync(file, "utf8");
 const start = source.indexOf("export interface TypewriterGeometry"),
   end = source.indexOf("interface CaretEditorLike");
-if (start < 0 || end <= start) throw Error("砚舟基准线函数边界已变化");
+if (start < 0 || end <= start) throw Error("参考版基准线函数边界已变化");
 const ref = await import(
   "data:text/javascript," +
     encodeURIComponent(stripTypeScriptTypes(source.slice(start, end)))

@@ -40,9 +40,9 @@ try {
     fs: config.capabilities.fs,
   };
   writeFileSync(resolve(guest, "nsh.json"), JSON.stringify(config));
-  let src = readFileSync(resolve(root, "DistillAgent.test.tsx"), "utf8").split(
+  let src = readFileSync(resolve(root, "tests/nsh/DistillAgent.test.tsx"), "utf8").split(
     "async function start()",
-  )[0];
+  )[0].replaceAll("../../src/", "./src/");
   src = patch(src, "width: 962, height: 700", "width: 1216, height: 920");
   src = patch(
     src,

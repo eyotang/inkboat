@@ -1,4 +1,4 @@
-// Adapted from inkboat 819f83e, writing-service/{document-text,reference-book}.ts.
+// Adapted from the reference implementation 819f83e, writing-service/{document-text,reference-book}.ts.
 // AGPL-3.0-only, see LICENSE. Keep this projection separate from the editable source.
 export const tidy = (text: string) =>
   text

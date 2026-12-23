@@ -322,7 +322,7 @@ export async function analyzeReport(
   return output;
 }
 
-// Match Easy Writing pi_breakdown_tasks.rs and pi_distillation.rs. These
+// Match the reference implementation pi_breakdown_tasks.rs and pi_distillation.rs. These
 // are planning estimates only and never stand in for actual model usage.
 export function estimateResearch(t: ResearchTask, fresh: boolean) {
   const reserve = t.calibration ?? 0;

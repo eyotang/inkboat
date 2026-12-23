@@ -57,7 +57,9 @@ fn runtime() -> Option<PathBuf> {
     // The NSH development host isn't an application bundle.
     #[cfg(debug_assertions)]
     let root = if !root.is_dir() {
-        PathBuf::from("/Applications/砚舟.app/Contents/Resources/resources/agent-pi")
+        std::env::var_os("INKBOAT_PI_ROOT")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/Applications/InkBoat.app/Contents/Resources/agent-pi"))
     } else {
         root
     };

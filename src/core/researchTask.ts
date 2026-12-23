@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3 agent-pi research-tools.ts and pi_breakdown_tasks.rs.
+// The reference implementation 2.1.3 agent-pi research-tools.ts and pi_breakdown_tasks.rs.
 // Only immutable source fingerprints and generated results belong to a job.
 import { parseChapter, parseReport, readJSON } from "./analysis.ts";
 import {

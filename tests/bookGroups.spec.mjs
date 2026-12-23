@@ -42,7 +42,7 @@ test("空组按 sortNo 显示，原包改名保留编号与扩展字段，删除
   assert.equal(removed.books[0].groupId, null);
   assert.ok(removed.groups[1].deletedAt);
 });
-test("砚舟已删分组不出现在书架，原书引用按未分组显示，不改变未编辑的原包", () => {
+test("旧版已删分组不出现在书架，原书引用按未分组显示，不改变未编辑的原包", () => {
   const pkg = unpack(fixture());
   pkg.lib.groups[1].deletedAt = "2026-10-01T00:00:00Z";
   const source = pack(pkg);

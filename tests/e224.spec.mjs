@@ -8,7 +8,7 @@ import {
   digest,
 } from "../src/exchange/archive.ts";
 import { combineArchives } from "../src/exchange/combine.ts";
-import { initial, decode } from "../library.ts";
+import { initial, decode } from "../src/core/library.ts";
 import { compareEvents } from "../src/core/dates.ts";
 const key = "idb/reference.json",
   read = (raw) =>

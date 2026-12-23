@@ -137,7 +137,7 @@ export function updateIdea(p: Plan, text: string) {
   p.idea = text;
 }
 
-// inkboat 2.1.3, src/config/workflow-resources.ts. These defaults are
+// The reference implementation 2.1.3, src/config/workflow-resources.ts. These defaults are
 // only used on creation. Empty strings in imported drafts stay empty.
 export const planChoices = {
   platform: [

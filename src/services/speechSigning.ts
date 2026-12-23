@@ -1,4 +1,4 @@
-// Adapted from Easy Writing's src/listening/providers/signing.ts. Keep each
+// Adapted from the reference implementation's src/listening/providers/signing.ts. Keep each
 // signature on the network side of the boundary and discard it after use.
 const bytes = (value: string) => new TextEncoder().encode(value);
 const hex = (value: ArrayBuffer) =>

@@ -40,7 +40,7 @@ test("v3 文件保留分支拓扑，送给 Pi 的窗口只含所选分支最近�
     .split("\n")
     .map((line) => JSON.parse(line));
   assert.equal(entries[0].version, 3);
-  assert.equal(entries[1].customType, "yichuang-book");
+  assert.equal(entries[1].customType, "inkboat-book");
   assert.equal(entries[1].data.id, "1");
   assert.equal(entries.at(-3).parentId, rows[3].pi.id);
   assert.equal(branch(rows).length, 9);

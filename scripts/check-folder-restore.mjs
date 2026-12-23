@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -9,7 +10,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const load = (name) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src/" + name + ".ts"],
+    ["-C", referenceRoot, "show", rev + ":src/" + name + ".ts"],
     { encoding: "utf8" },
   );
 const part = (name, start, end) => {
@@ -110,7 +111,7 @@ for (let mask = 0; mask < 512; mask++) {
   assert.equal(b.warnings.length, a.warnings.length);
 }
 console.log(
-  "PASS Easy Writing " +
+  "PASS the reference implementation " +
     rev +
     " · 512 preview combinations, chapters, dates, layout, references, warning counts",
 );

@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
@@ -8,7 +9,7 @@ const source = execFileSync(
   "git",
   [
     "-C",
-    "../inkboat",
+    referenceRoot,
     "show",
     rev + ":src/views/AgentPi/composer-menu.ts",
   ],

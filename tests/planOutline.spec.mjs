@@ -6,7 +6,7 @@ import { brief, enqueue } from "../src/core/queue.ts";
 import { initial, decode } from "../src/core/library.ts";
 import { newPlan } from "../src/core/plans.ts";
 
-test("砚舟平铺和嵌套大纲均按所属卷归档，保留阶段和占位章", () => {
+test("旧版平铺和嵌套大纲均按所属卷归档，保留阶段和占位章", () => {
   const raw = {
     titleOptions: [
       { id: "a", name: "旧名" },

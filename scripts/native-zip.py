@@ -56,7 +56,7 @@ for phase in range(3):
     print(log,flush=True)
     assert f'LIBRARY {phase} {2 if phase==0 else 1} 空卷,主卷 海风 旧稿' in log
     if phase==1:assert 'BEFORE CONFIRM 2' in log
-    outputs=sorted(d.glob("Library/**/inkboat-*.zip"))
+    outputs=sorted(d.glob("Library/**/砚舟-*.zip"))
     assert len(outputs)==phase+1
     with zipfile.ZipFile(outputs[-1]) as z:
         assert z.testzip()==None and set(z.namelist())==set(files)

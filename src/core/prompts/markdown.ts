@@ -1,4 +1,4 @@
-// Compatible with inkboat 819f83e src/storage/local-prompts.ts (AGPL-3.0).
+// Compatible with the reference implementation 819f83e src/storage/local-prompts.ts (AGPL-3.0).
 import {
   checkEdit,
   scenes,

@@ -258,7 +258,7 @@ export function readStudyTable(
     });
     restoreFingerprint(b, p, studyHash);
     const plan = studyPlan(b, studyHash);
-    // Deleting a chapter in inkboat can leave gaps in sortNo, while
+    // Deleting a chapter in the reference implementation can leave gaps in sortNo, while
     // citations in the previous book report still use the earlier numbers.
     if (
       p.report &&

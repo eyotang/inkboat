@@ -6,7 +6,7 @@ type Row = Record<string, any>;
 type Query = (sql: string) => Promise<Row[]>;
 
 // These ten tables are checked by storage_migration::check_schema before
-// Easy Writing can open a database. It builds its own derived search index.
+// The reference implementation can open a database. It builds its own derived search index.
 const schema = {
   local_books:
     "id INTEGER PRIMARY KEY,payload TEXT NOT NULL,title TEXT NOT NULL,groupId TEXT,mergeStatus TEXT NOT NULL,deletedAt TEXT,updateTime TEXT NOT NULL",

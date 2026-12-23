@@ -1,4 +1,4 @@
-// Adapted from inkboat 819f83e src/utils/ai-json.ts, AGPL-3.0-only. See LICENSE.
+// Adapted from the reference implementation 819f83e src/utils/ai-json.ts, AGPL-3.0-only. See LICENSE.
 const stripJsonFence = (value: unknown) => {
   const holder = (value ?? {}) as { output?: unknown; text?: unknown };
   const raw =

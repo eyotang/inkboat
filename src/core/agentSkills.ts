@@ -5,7 +5,7 @@ import {
   type Skill,
 } from "./skills.ts";
 
-// Adapt the three Easy Writing 2.1.3 agent-pi/skills instruction sets to
+// Adapt the three the reference implementation 2.1.3 agent-pi/skills instruction sets to
 // the local tool catalog. Built-ins never execute filesystem scripts.
 const methods = [
   {

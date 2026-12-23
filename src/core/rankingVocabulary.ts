@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3 src/config/rank-sources.ts. Preserve snapshot IDs for
+// The reference implementation 2.1.3 src/config/rank-sources.ts. Preserve snapshot IDs for
 // cross-version citations. Source IDs are never accepted as query arguments.
 export const fanqieRankingIds: Record<string, number> = {
   "1_2_1014": 1,

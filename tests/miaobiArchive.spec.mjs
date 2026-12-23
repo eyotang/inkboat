@@ -111,7 +111,7 @@ async function database(bytes, inspect = () => {}) {
   }
 }
 
-test("新建库按实际书号写入砚舟 ZIP 和 SQLite，单书不携带会话，内存不改号", async () => {
+test("新建库按实际书号写入旧版 ZIP 和 SQLite，单书不携带会话，内存不改号", async () => {
   const data = initial(),
     b = data.books[0];
   assert.equal(unpack(exportArchive(data)).files[key], undefined);

@@ -22,7 +22,7 @@ test("编辑作品后留在表单，重新打开仅含已保存的修改", async
   });
   async function shot(name: string) {
     await a.wait(400);
-    expect(a.texts().some((text) => /砚舟|yichuang|75082807/i.test(text))).toBe(false);
+    expect(a.texts().join("").includes("砚舟")).toBe(true);
     await a.screenshot("./" + name + ".png");
   }
   await a.waitFor("已保存");

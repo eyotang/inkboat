@@ -31,7 +31,7 @@ const record = (creation) => ({
   turn: { thread: "本机", question: "策划一本书", creation },
 });
 
-test("建书与资料共用入口，缺省项保持空白，审阅按照砚舟顺序显示", () => {
+test("建书与资料共用入口，缺省项保持空白，审阅按照旧版顺序显示", () => {
   const schema = bookTools.find((t) => t.function.name === name).function
     .parameters;
   assert.deepEqual(creationFields.fields.required, ["title"]);

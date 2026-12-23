@@ -78,7 +78,7 @@ test("旧字符串标签在单书原样保留，已有本地存档只迁移一�
   assert.equal(JSON.parse(item.legacy.book.payload).tags, original);
 });
 
-test("新旧 SQLite 和 ZIP 不重排原标签字符串，编辑后改为砚舟支持的数组", async () => {
+test("新旧 SQLite 和 ZIP 不重排原标签字符串，编辑后改为旧版支持的数组", async () => {
   const raw = unpack(exportArchive(initial()));
   raw.lib.books[0].tags = original;
   const bytes = pack(raw);

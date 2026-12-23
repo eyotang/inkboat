@@ -1,5 +1,6 @@
+import { referenceRoot } from "./reference-root.mjs";
 // Build and independently read a disposable local database with the pinned
-// Easy Writing code. Only pure upstream serialization functions run here.
+// The reference implementation code. Only pure upstream serialization functions run here.
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
 import { DatabaseSync } from "node:sqlite";
@@ -9,7 +10,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 const ref = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const source = (file) =>
-  execFileSync("git", ["-C", "../inkboat", "show", ref + ":" + file], {
+  execFileSync("git", ["-C", referenceRoot, "show", ref + ":" + file], {
     encoding: "utf8",
   });
 const ts = (name) => source("src/storage/" + name + ".ts");
@@ -254,12 +255,20 @@ if (mode === "fixture") {
       .map((r) => JSON.parse(r.key))
       .sort(),
     [
+      "ew-listening-settings",
+      "ew-local-ai-models",
       "ew-local-write-stats",
+      "ew-skin",
       "ew-theme",
       "ew-ui-preferences",
       "ew-writing-editor",
     ],
   );
+  const settings = Object.fromEntries(rows.filter(r => r.namespace === "app-settings")
+    .map(r => [JSON.parse(r.key), JSON.parse(r.value)]));
+  assert.deepEqual(JSON.parse(settings["ew-local-ai-models"]).models, []);
+  assert.equal(JSON.parse(settings["ew-listening-settings"]).engine, "system");
+  assert.equal(settings["ew-skin"], "水墨云烟");
   assert.ok(!rows.some((r) => r.namespace.includes("weixin")));
   assert.equal(
     JSON.parse(

@@ -1,5 +1,5 @@
 import { readDetails } from "./studyResults.ts";
-// Adapted from Easy Writing 2.1.3 agent-pi/research-tools.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3 agent-pi/research-tools.ts (AGPL-3.0).
 import { paragraphs } from "./analysis.ts";
 import type { book } from "./library.ts";
 import { studyPlan } from "./report.ts";

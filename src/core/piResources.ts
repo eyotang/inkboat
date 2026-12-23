@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3, types/writing-resource and agent-pi/writing-resources (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3, types/writing-resource and agent-pi/writing-resources (AGPL-3.0).
 import type { Card } from "./cards.ts";
 /** 写作资源与验证记录；公共推荐状态只能由管理界面的人工操作改变。 */
 export type WritingResourceKind = "technique" | "case" | "style" | "market";
@@ -151,7 +151,7 @@ export function canRecommendResource(current: WritingResource) {
     !evaluation.hasFactIssues
   );
 }
-export const resourceFormat = "yichuang-writing-resources-v1";
+export const resourceFormat = "inkboat-writing-resources-v1";
 export const kindLabels = {
   technique: "写作技巧",
   case: "叙事案例",
@@ -421,7 +421,8 @@ export function readResourceStore(raw: string | null): WritingResourceRecord[] {
 export function parseResourcePacket(raw: unknown, bookId: string) {
   const packet = raw as { format?: string; resources?: WritingResource[] };
   if (
-    packet?.format !== resourceFormat ||
+    (packet?.format !== resourceFormat &&
+      !(typeof packet?.format === "string" && /^[a-z]+-writing-resources-v1$/.test(packet.format))) ||
     !Array.isArray(packet.resources) ||
     packet.resources.length > 200
   )

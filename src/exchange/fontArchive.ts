@@ -1,4 +1,4 @@
-// Only canonical Easy Writing face IDs are eligible for local registration.
+// Only canonical font face IDs are eligible for local registration.
 // Historical records with other IDs still round-trip in their source batch.
 type Row = Record<string, any>;
 type Files = Record<string, Uint8Array>;

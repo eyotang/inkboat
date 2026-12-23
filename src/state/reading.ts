@@ -399,7 +399,7 @@ export function createReading(
         const { chapters } = b();
         const index = history.index();
         let next = index + 1;
-        // As in Easy Writing, only automatic playback skips up to three empty chapters.
+        // As in the reference implementation, only automatic playback skips up to three empty chapters.
         while (
           next < chapters.length - 1 &&
           next <= index + 3 &&

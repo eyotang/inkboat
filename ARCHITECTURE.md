@@ -1,6 +1,6 @@
 # 砚舟桌面架构
 
-从本地 69b61aa 到本次重构，App.tsx 由 1735 行缩减至 30 行以内。过去窗口闭包同时持有书库、定时器、主副写入队列、ZIP 恢复、网络请求和控件，原生故障脚本靠替换入口里的具体语句工作。现在入口只选择适配器、创建当前窗口的应用实例、启动载入并挂载 Workspace。根目录原有数据模块保留转发导出，兼容已有脚本。便携入口和 macOS 入口复用 src/entry/start.tsx。macOS 通过本地 nshm 扩展注入 Pi 运行时。
+从本地 69b61aa 到本次重构，App.tsx 由 1735 行缩减至 30 行以内。过去窗口闭包同时持有书库、定时器、主副写入队列、ZIP 恢复、网络请求和控件，原生故障脚本靠替换入口里的具体语句工作。现在入口只选择适配器、创建当前窗口的应用实例、启动载入并挂载 Workspace。数据模块的转发入口集中在 scripts/compat/，测试直接引用 src/ 下的模块。便携入口和 macOS 入口复用 src/entry/start.tsx。macOS 通过本地 nshm 扩展注入 Pi 运行时。
 
 ## 参考对应关系
 
@@ -122,18 +122,18 @@
 
 - [界面设置](evidence/nsh-213-round64/README.md)的侧栏分组和原版 ID 在 core/home.ts 维护，设置面板与首页共用 ui/navigation.ts 的图标和简称。exchange/interfacePreferences.ts 只处理原版界面字号和可识别的侧栏入口。先由统计及编辑位置写入各自字段，再读取更新后的 ew-ui-preferences 合并字号和菜单。state/exchange.ts 把变更纳入同一份书库提交，成功后 appearance 更新窗口字号。
 
-- [旧库迁移](evidence/nsh-213-round63/README.md)由桌面端分页查询或 migrate.mjs 只读事务取行，交给 exchange/legacy.ts 的 legacyLibrary 按作品、卷和章节建立索引。exchange/databaseRows.ts 统一旧库与十表副本的列校验和零字空稿规则。旧库的空分组原始编号随首部有效作品保存，十表副本沿用原归档的分组关联。
+- [旧库迁移](evidence/nsh-213-round63/README.md)由桌面端分页查询或 scripts/migrate.mjs 只读事务取行，交给 exchange/legacy.ts 的 legacyLibrary 按作品、卷和章节建立索引。exchange/databaseRows.ts 统一旧库与十表副本的列校验和零字空稿规则。旧库的空分组原始编号随首部有效作品保存，十表副本沿用原归档的分组关联。
 
 [编辑器偏好适配器](src/exchange/editorPreferences.ts)将原版编辑器和本地写作设置映射为受校验的偏好字段。全量导出包含默认档位，按批次回写只改变化字段。设备目录不进入偏好映射。state/exchange 在提交前对书库副本应用偏好，同一次提交保存作品与设置，视图仍通过原有状态读取。跨批次合并拒绝同键不同值的扩展。见[写作偏好往返](evidence/nsh-213-round58/README.md)。
 
 - state/database.ts 接收用户明确选取的数据库副本或文件夹。exchange/database.ts 使用固定表和列把目录、正文、历史与设置映射到原版全量备份，exchange/desktopRecords.ts 处理 13 类资料、图片与字体。输入不执行原库定义的脚本，资料在通过现有 archive、provenance 和 repository 检查后才发布到本地书库。
-- platform/streamFile.ts 启动系统 sqlite3，使用新建的专属目录和固定 DDL。值通过十六进制文本传递，事务提交后逐行核对并校验附件，再发布 ew-writing.db。失败时只清理本次新目录中的暂存数据。超过 8 MiB 的文件由 macOS base64 从标准输入解码到专属临时文件，逐字节复核后重命名。读写上限为 64 MiB。
+- platform/streamFile.ts 启动系统 sqlite3，使用新建的专属目录和固定 DDL。值通过十六进制文本传递，事务提交后逐行核对并校验附件，再发布 InkBoat.db。失败时只清理本次新目录中的暂存数据。超过 8 MiB 的文件由 macOS base64 从标准输入解码到专属临时文件，逐字节复核后重命名。读写上限为 64 MiB。
 - [原版单书编号](src/exchange/portableIds.ts)在单书导出时处理原版共享的参考资料编号表和独立的章节编号表。先保留原有编号，再按对象类别投影冲突端点和砚舟卡片的行号。人物关系里的本机节点号、内嵌 payload、源书与归档编号都保持不变。书架和工具区统一使用 [exportBookJson](src/exchange/bookTransfer.ts)。
 - [导入章节](src/core/importChapters.ts)只处理已选章节和当前作品。保留原章对象及卷序，分组追加后定位第一篇选中稿，排除源编号和统计。[导入状态](src/state/bookTransfer.ts)保留解析时的分卷边界，提交前复核书、修订号和生成锁，一次 session.edit 提交整个目录。
 - state/bookTransfer.ts 管理单书预览和选择。core/bookTransfer.ts 做分卷、计数、文件命名与 TXT 拼装，exchange/bookTransfer.ts 负责字符集与参考数据。persistence/bookExport.ts 写入新建的单书目录并回读。
 - 会话选择和工具参数校验位于 core/agentTurns.ts、core/bookTools.ts。云端模型在 services 层转换为供应商格式，由请求确认界面展示实际发出的载荷。会话中保留已确认的作者回答，未采用的技能候选与暂停记录不会被普通回复按钮误用。
 
-## `inkboat` 2.1.3 的模块映射
+## 参考版本 2.1.3 的模块映射
 
 - 首页由 Shelf、HomeRail、HomeHeader、Home 和 Skin 组成。state/navigation.ts 分开保存首页子页面和编辑面板状态。两种页面共享同一份 session，返回书架无需重新读库。
 - 模型调用从应用状态进入 modelProfiles，加载本机参数和场景选择。records 另存最近 1,000 条调用摘要。请求中的授权信息只在内存保留。外部文字服务发出前必须由用户逐次核对目标、参数和输入，传输层禁止重定向。离线宿主不注入网络能力。
@@ -163,7 +163,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 
 ## 复测
 
-历次原生窗口验收记录见[项目首页](README.md)。全量控件回归使用 `bash scripts/test-nsh.sh`。以下是较早阶段的验证方式。项目根目录将 .tools/nsh/bin 放在 PATH 前。先运行 node scripts/check-architecture.mjs、node --test *.spec.mjs tests/*.spec.mjs、nsh check、nsh build，再分别运行 nsh test App.test.tsx 和 nsh test Resize.test.tsx。结果见 evidence/refactor-node.log、refactor-build.log、refactor-App.log、refactor-Resize.log。
+历次原生窗口验收记录见[开发文档](docs/DEVELOPMENT.md)。全量控件回归使用 `bash scripts/test-nsh.sh`。以下是较早阶段的验证方式。项目根目录将 .tools/nsh/bin 放在 PATH 前。先运行 node scripts/check-architecture.mjs、node --test tests/*.spec.mjs、nsh check、nsh build，再分别运行 nsh test tests/nsh/App.test.tsx 和 nsh test tests/nsh/Resize.test.tsx。结果见 evidence/refactor-node.log、refactor-build.log、refactor-App.log、refactor-Resize.log。
 
 原生脚本以临时 HOME 和独立应用 ID 使用合成数据。tests/NativeHarness.tsx 载入同一应用工厂，测试通过传入的磁盘接口控制故障和选择文件。仅混排命令需要在临时副本的 Typeset 中接入编辑器实例。以下为 python3 scripts/native-名称.py 和对应 evidence/refactor-名称.log。
 
@@ -302,7 +302,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 
 [设置中心](src/overlays/SettingsCenter.tsx)由 Workspace 挂载。commands 打开窗口时先提交输入法以外的待写正文，保留底层页面、当前章节和选区。设置导航负责分区切换、滚动复位和弹窗关闭。听书核对复用 SpeechReview，避免隐藏父弹窗时中止待确认的试听。各设置卡片从 [CenterParts](src/settings/CenterParts.tsx) 取得配色、控件和布局约定。
 
-[settingsDraft](src/state/settingsDraft.ts)在打开时复制可暂存字段。保存前检查当前书库、变化的字段和目录，持久化字体及写作位置，随后只合入改动过的书库字段。词库、桌宠、播放偏好、缓存管理及模型调用独立处理。主库失败会尝试回滚。副本失败时保留主库，提示用户重试。不同存储之间没有跨文件事务，进程被强制终止时仍可能出现部分写入。[故障注入](SettingsCenter.test.tsx)覆盖主库故障、设备偏好恢复失败和副本重试。
+[settingsDraft](src/state/settingsDraft.ts)在打开时复制可暂存字段。保存前检查当前书库、变化的字段和目录，持久化字体及写作位置，随后只合入改动过的书库字段。词库、桌宠、播放偏好、缓存管理及模型调用独立处理。主库失败会尝试回滚。副本失败时保留主库，提示用户重试。不同存储之间没有跨文件事务，进程被强制终止时仍可能出现部分写入。[故障注入](tests/nsh/SettingsCenter.test.tsx)覆盖主库故障、设备偏好恢复失败和副本重试。
 
 [wordCount](src/core/wordCount.ts)定义两种 UTF-16 计数。可变章节以对象和正文内容共同校验缓存。编辑增量、日账和来源统计同时维护两个数值。切换偏好只决定显示结果。旧日账缺失的字段保持未知。ZIP 与 SQLite 转换使用相同的正文计数，原包中无法安全合并的统计拒绝覆盖。见[计数和交换测试](tests/wordCount.spec.mjs)。
 
@@ -420,7 +420,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 - [challenge.ts](src/state/challenge.ts) 从书库读取秒数。有效作品、章节或时限切换时重计，输入、点击和[快捷命令](src/state/commands.ts)共用活动入口。自动生文、退出保存、确认窗口等状态由 [Workspace](src/workspace/Workspace.tsx) 判断。计时器只更新窗口状态，只有主动选档会修改书库偏好。
 - [WritingPreferences](src/workspace/WritingPreferences.tsx) 与设置总览使用同一选择方法。选中项边框由两点改为一点，补足内边距以免五个按钮切换时横向移动。[ChallengeLayer](src/workspace/ChallengeLayer.tsx) 在原有编辑器上方显示倒数与粒子。着色器处理下方工作区，动态提醒单独绘制，避免合成层缓存第一帧。停用动效时保留静态倒数和提醒，缺少着色器时使用平台滤镜。
 - [wave.ts](src/core/wave.ts) 将单声道采样写成 PCM。打字音效和[挑战声音](src/core/challengeSound.ts)分别生成波形。[sound.ts](src/platform/sound.ts) 只在挑战生效时准备三段音频，退出后作废迟到的解码结果。恢复写作时停止爆炸声。
-- [挑战测试](Challenge.test.tsx) 使用可控时钟。另在原生窗口按实际时间运行两轮倒数，并核对 [17 组截图和主副本](evidence/nsh-213-round27/README.md)。模型表单的启用错误也已与 [候选请求进度](src/state/copilot.ts) 分开，避免编辑器失焦清掉表单提示或切换模型后保留旧错误。
+- [挑战测试](tests/nsh/Challenge.test.tsx) 使用可控时钟。另在原生窗口按实际时间运行两轮倒数，并核对 [17 组截图和主副本](evidence/nsh-213-round27/README.md)。模型表单的启用错误也已与 [候选请求进度](src/state/copilot.ts) 分开，避免编辑器失焦清掉表单提示或切换模型后保留旧错误。
 
 ## 全屏写作与窗口还原
 
@@ -429,7 +429,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 - [工具栏](src/workspace/Toolbar.tsx)和[偏好](src/workspace/WritingPreferences.tsx)共用切换操作。按钮跟随实际窗口模式，切换期间忽略重复请求。系统拒绝或四秒没有响应时提示重试。全屏专注会额外收起侧栏，段落专注单独控制。
 - 控制器记住进入前的普通或最大化模式，以及哪次操作请求了全屏。离开作品时只撤销由本次写作请求的全屏。若还在等待进入动画，收到进入事件后再还原。退出专注也会保留此前已经开启的整窗全屏。
 - 切换前检查输入法组词。查找框未打开时，[manuscript.ts](src/state/manuscript.ts) 通过[编辑器](src/workspace/Editor.tsx)恢复插入点。普通输入和富文本编辑共用正文状态。窗口变高无需重建章节或新增一次编辑历史。
-- [交互测试](WritingScreen.test.tsx)和[窗口模拟](WritingScreenProbe.tsx)覆盖窄窗、跨章、输入法、请求异常与延迟事件。[桌面记录](evidence/nsh-213-round28/README.md)包含 macOS 两次全屏和两次还原的窗口尺寸、键盘输入及主副本回读。
+- [交互测试](tests/nsh/WritingScreen.test.tsx)和[窗口模拟](tests/nsh/WritingScreenProbe.tsx)覆盖窄窗、跨章、输入法、请求异常与延迟事件。[桌面记录](evidence/nsh-213-round28/README.md)包含 macOS 两次全屏和两次还原的窗口尺寸、键盘输入及主副本回读。
 
 ## 手机预览与双向滚动
 
@@ -438,7 +438,7 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 - [WritingPanel](src/overlays/WritingPanel.tsx) 挂载 [Phone](src/overlays/Phone.tsx)。屏形和用户选定的宽度随书库保存，拖动中的尺寸和进度只在视图中存在。[PhoneFrame](src/overlays/PhoneFrame.tsx) 管理三种屏形的开孔、状态栏和分钟时钟，卸载时回收定时器。
 - 预览按自然段去掉首尾空白，跳过空行，重复的段落各自保留。阅读字号和行高抵消界面缩放。每段按原始行高与实测高度之差修正下一段的起点，避免原生文本取整产生累积误差。主题色和书架封面共用 [skin.ts](src/core/skin.ts) 的混色计算。
 - [RichDraft](src/workspace/RichDraft.ts) 在打开预览时保留多段编辑器和原有撤销栈。[Editor](src/workspace/Editor.tsx) 在侧栏关闭期间仍向 [readingScroll](src/state/readingScroll.ts) 报告位置。单段由外层滚动容器定位，多段由 [Typeset](src/workspace/Typeset.tsx) 调用 `setScrollOffset`。两边按各自可滚动高度换算位置，忽略程序发起的滚动回报。独立窗口只共享文稿和设置。
-- [专项测试](Phone.test.tsx)覆盖单段、多段、切章、面板开合、重排、滑块和重启。[写作位置](WritingPosition.test.tsx)还检查同章滚动与持久化偏移。[验收记录](evidence/nsh-213-round29/README.md)含原版元素矩形和 NSH 控件读数。
+- [专项测试](tests/nsh/Phone.test.tsx)覆盖单段、多段、切章、面板开合、重排、滑块和重启。[写作位置](tests/nsh/WritingPosition.test.tsx)还检查同章滚动与持久化偏移。[验收记录](evidence/nsh-213-round29/README.md)含原版元素矩形和 NSH 控件读数。
 
 ## 敏感词与正文标记
 
@@ -471,5 +471,5 @@ ui/Glyph 和 ui/backgrounds 管理静态图标与皮肤。书架和作品列表�
 ## 妙笔会话与历史浮层
 
 - 采用 Nex 窗口状态和视图分工的做法。[会话状态](src/state/miaobi.ts)按书保存对话，分别记录打开侧栏时的显示顺序、当前会话和未发送问题。新建先进入空白状态，首次发送时才分配记录。改名更新时间，下一次载入再重排。删除确认以具体会话与消息为准，提交前重新核对所属关系。
-- 每次请求绑定作品、会话和中断控制器。中断前只将已收到的部分写入发起会话，迟到结果必须通过同一组归属检查。取消远端授权会回退临时提问、会话和引用。[会话测试](Miaobi.test.tsx)覆盖切换、取消、重新生成、草稿和恢复。
+- 每次请求绑定作品、会话和中断控制器。中断前只将已收到的部分写入发起会话，迟到结果必须通过同一组归属检查。取消远端授权会回退临时提问、会话和引用。[会话测试](tests/nsh/Miaobi.test.tsx)覆盖切换、取消、重新生成、草稿和恢复。
 - [历史浮层](src/overlays/MiaobiHistory.tsx)使用 NSH Overlay 跟随工具栏按钮定位，删除确认在写作台窗口居中。[写作台](src/workspace/Workspace.tsx)把侧栏是否挂载与实际宽度分开计算，调整窗口时保留当前面板和浮层。见[实测](evidence/nsh-213-round34/README.md)。

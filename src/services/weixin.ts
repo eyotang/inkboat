@@ -1,4 +1,4 @@
-// Protocol fields mirror inkboat 819f83e src-tauri/src/weixin_bot.rs.
+// Protocol fields mirror the reference implementation 819f83e src-tauri/src/weixin_bot.rs.
 import {
   directMessages,
   ExpiredLogin,

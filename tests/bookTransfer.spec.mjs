@@ -18,7 +18,7 @@ import {
 } from "../src/exchange/bookTransfer.ts";
 import { readTransfer } from "../src/exchange/legacy.ts";
 
-test("砚舟 TXT 识别按卷重排的章、节、回和序号回指，保留开篇及空章节", () => {
+test("旧版 TXT 识别按卷重排的章、节、回和序号回指，保留开篇及空章节", () => {
   const original =
     "\uFEFF\r\n第一卷 独岛\r\n\r\n第一章：风\r\n他向山走去。\r\n第二章正文中，过去的事重演。\r\n第一百零五节 追忆\r\n第三章 再提及\r\n第一百零六节正文，回首记忆\r\n第一百零六章\r\n第二卷\r\n第一回 归来\r\n尾声";
   const { book: b } = parseBookText("海面.TXT", original);
@@ -191,7 +191,7 @@ test("原版单书 JSON 参考数据可编辑，再导出保留旧字段、关�
   assert.equal(readTransfer(saved).books[0].cards.length, 5);
   assert.equal(parseBookJson(saved).book.cards.length, 5);
 });
-test("本机新书 JSON 附带砚舟参考数据并可再次读写，不重复插入资料", () => {
+test("本机新书 JSON 附带旧版参考数据并可再次读写，不重复插入资料", () => {
   const b = book(1);
   b.cards = [
     { kind: "大纲", title: "开头", content: "晴", removed: false },

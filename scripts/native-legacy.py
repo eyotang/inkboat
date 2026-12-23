@@ -2,15 +2,13 @@
 import socket, pathlib, tempfile, shutil, os, subprocess, json, time, sqlite3, hashlib
 root=pathlib.Path(__file__).resolve().parent.parent
 d=pathlib.Path(tempfile.mkdtemp(prefix="legacy-",dir=root/".tools"))
-for f in ("library.ts","tools.ts","calendar.ts","legacy.ts","online.ts","workflow.ts","archive.ts"):
-    shutil.copy(root/f,d)
 shutil.copytree(root/"assets",d/"assets");shutil.copytree(root/"vendor",d/"vendor")
 config=json.loads((root/"nsh.json").read_text())
 config["id"]="local.inkboat.fixture"+str(time.time_ns())
 config["capabilities"].update(application=True,network={"hosts":[]})
 (d/"nsh.json").write_text(json.dumps(config))
 db=sqlite3.connect(d/"source.db")
-db.executescript((root/"migration.spec.mjs").read_text().split("db.exec(`")[1].split("`")[0])
+db.executescript((root/"tests/migration.spec.mjs").read_text().split("db.exec(`")[1].split("`")[0])
 db.executescript("""
 INSERT INTO local_volumes VALUES(6,'1','{"title":"空卷"}',2,NULL);
 UPDATE local_books SET payload='{"summary":"摘要","author":"作者甲","cover":"封面甲","groupId":9}';

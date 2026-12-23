@@ -16,7 +16,7 @@ export type ListeningVisit = {
 type Chapter = { body: string; title: string; listen: number };
 type Row = Record<string, unknown>;
 
-// Easy Writing v2 uses cleaned UTF-16 offsets. The editor always retains the
+// The reference implementation v2 uses cleaned UTF-16 offsets. The editor always retains the
 // original manuscript, including indentation, CRLFs and zero-width marks.
 function script(c: Chapter, readTitle: boolean) {
   const text = c.body

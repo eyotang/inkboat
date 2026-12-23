@@ -97,7 +97,7 @@ export function recentBooks(data: Library) {
   if (emptyShelf(data)) return [];
   return data.books
     .map((book, index) => ({ book, index, time: updatedAt(book) }))
-    // Easy Writing keeps the storage order when the two timestamps tie.
+    // The reference implementation keeps the storage order when the two timestamps tie.
     .sort((left, right) => right.time - left.time)
     .slice(0, 2);
 }

@@ -1,3 +1,4 @@
+import { referenceUrl } from "./reference-root.mjs";
 // Execute only reference transforms from the neighbouring source tree. No
 // desktop bridge, IDB, network, real profile, or files supplied by a user.
 import { readFileSync } from "node:fs";
@@ -5,12 +6,12 @@ import { stripTypeScriptTypes } from "node:module";
 import { createHash } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
-import { initial } from "../library.ts";
+import { initial } from "../src/core/library.ts";
 import { exportArchive, unpack, digest } from "../src/exchange/archive.ts";
 import { readReferences } from "../src/exchange/references.ts";
 function source(file) {
   const raw = readFileSync(
-    new URL("../../inkboat/src/" + file + ".ts", import.meta.url),
+    new URL("src/" + file + ".ts", referenceUrl),
     "utf8",
   );
   console.log(file, createHash("sha256").update(raw).digest("hex"));

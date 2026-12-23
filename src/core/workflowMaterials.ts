@@ -1,4 +1,4 @@
-// Mirrors inkboat 2.1.3, config/workflow-prompts.ts and
+// Mirrors the reference implementation 2.1.3, config/workflow-prompts.ts and
 // utils/local-workflow-writer.ts. Prompts read only the supplied book.
 import type { Library } from "./library.ts";
 import type { WorkflowVolume } from "./workflowVolume.ts";

@@ -1,4 +1,4 @@
-// Adapted from inkboat 819f83e, writing-service/document-text.ts (AGPL-3.0-only).
+// Adapted from the reference implementation 819f83e, writing-service/document-text.ts (AGPL-3.0-only).
 import { tidy } from "../core/referenceText.ts";
 const ENTITIES: Record<string, string> = {
   amp: "&",

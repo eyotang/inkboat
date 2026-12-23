@@ -50,7 +50,7 @@ for (const mode of [
       await a.press("导出同批 ZIP");
       expect(
         Object.keys(a.storage()).some(
-          (k) => k.startsWith("qa/inkboat-") || k.startsWith("qa/book-"),
+          (k) => k.startsWith("qa/InkBoat-") || k.startsWith("qa/book-"),
         ),
       ).toBe(false);
       await a.type("id:localModel", "mock");

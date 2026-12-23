@@ -1,4 +1,4 @@
-// Fixed destinations mirror Easy Writing's four speech presets. Only the
+// Fixed destinations mirror the reference implementation's four speech presets. Only the
 // non-secret profile and selected engine survive a relaunch.
 export const speechProviders = {
   tencent: {

@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3 agent-pi/style-tools.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3 agent-pi/style-tools.ts (AGPL-3.0).
 // This reader never enumerates other books or resolves a path from a tool call.
 import type { Library } from "./library.ts";
 import {

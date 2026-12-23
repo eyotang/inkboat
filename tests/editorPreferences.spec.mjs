@@ -42,7 +42,7 @@ test("36 组打字音效和动效双向逐项验证，关闭和静音可覆盖�
       assert.equal(p.typingEffect, effect.value);
     }
 });
-test("砚舟双存储优先编辑器，按原包写回保留额外字段、原目录及禁用的基准线", () => {
+test("旧版双存储优先编辑器，按原包写回保留额外字段、原目录及禁用的基准线", () => {
   const bytes = source(
     {
       typingEffect: "cheer",

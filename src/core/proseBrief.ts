@@ -1,4 +1,4 @@
-// Easy Writing 2.1.3 agent-pi/extensions/prose-brief.ts. The local host
+// The reference implementation 2.1.3 agent-pi/extensions/prose-brief.ts. The local host
 // supports the previous string plan and version-bound requests as well.
 import { validChapterTitle } from "./agentTurns.ts";
 type Args = Record<string, unknown>;

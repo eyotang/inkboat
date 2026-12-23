@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3 agent-pi/writing-resources.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3 agent-pi/writing-resources.ts (AGPL-3.0).
 import {
   accessibleResource,
   type WritingResource,

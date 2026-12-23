@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -12,7 +13,7 @@ const source = execFileSync(
   "git",
   [
     "-C",
-    "../inkboat",
+    referenceRoot,
     "show",
     revision + ":src/storage/local-breakdown.ts",
   ],

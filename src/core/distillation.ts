@@ -1,4 +1,4 @@
-// Adapted from Easy Writing 2.1.3 distillation-tasks.ts (AGPL-3.0).
+// Adapted from the reference implementation 2.1.3 distillation-tasks.ts (AGPL-3.0).
 import { readJSON } from "./analysis.ts";
 import { renderPrompt } from "./prompts/catalog.ts";
 import { MISC_PROMPT_FILES } from "./prompts/defaults-misc.ts";

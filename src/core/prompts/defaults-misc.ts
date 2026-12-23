@@ -1,4 +1,4 @@
-// Derived from inkboat 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
+// Derived from the reference implementation 819f83e, src/config/prompts. AGPL-3.0, see LICENSE.
 import type { PromptFileDef } from './types'
 
 /** 其余域的提示词默认值（竞品拆书 / 榜单解读 / 封面） */

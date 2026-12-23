@@ -11,7 +11,7 @@ import { bookTools } from "../src/core/bookTools.ts";
 
 const root = resolve(
   process.env.INKBOAT_PI_ROOT ??
-    "/Applications/砚舟.app/Contents/Resources/resources/agent-pi",
+    "/Applications/InkBoat.app/Contents/Resources/agent-pi",
 );
 const script = readFileSync(
   new URL("../ext/inkboat-native/src/agent.mjs", import.meta.url),

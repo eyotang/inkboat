@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -7,7 +8,7 @@ const ref = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const source = (file) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", ref + ":src/" + file + ".ts"],
+    ["-C", referenceRoot, "show", ref + ":src/" + file + ".ts"],
     { encoding: "utf8" },
   );
 const utils = source("storage/local-library-utils"),

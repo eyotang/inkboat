@@ -178,7 +178,7 @@ test("单书、全库和独立 SQLite 往返保留章纲、创建时间、拍子
   const round = exportArchive(importArchive(unknown, "x").data, unknown);
   assert.deepEqual(unpack(round).lib.chapters[0].planMeta, opaque);
 });
-test("分组操作还原砚舟参数，保留模型原始工具名与参数并拒绝混用字段", () => {
+test("分组操作还原旧版参数，保留模型原始工具名与参数并拒绝混用字段", () => {
   const pairs = [
     [
       "save_draft",

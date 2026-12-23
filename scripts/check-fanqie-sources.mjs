@@ -1,9 +1,10 @@
+import { referenceUrl } from "./reference-root.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { fanqieOptions } from "../src/core/fanqie.ts";
 
 const lines = readFileSync(
-  new URL("../../inkboat/src/config/rank-sources.ts", import.meta.url),
+  new URL("src/config/rank-sources.ts", referenceUrl),
   "utf8",
 ).split("\n");
 const records = lines
@@ -42,4 +43,4 @@ for (const girl of [false, true])
     );
   }
 assert.equal(count, 74);
-console.log("PASS", count, "Fanqie sources in Easy Writing order");
+console.log("PASS", count, "Fanqie sources in reference order");

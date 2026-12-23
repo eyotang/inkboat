@@ -1,4 +1,4 @@
-// Easy Writing stores UTF-16 lengths, including both units of a surrogate pair.
+// The reference implementation stores UTF-16 lengths, including both units of a surrogate pair.
 // Neither preference may alter the other measure or an existing baseline.
 export type WordCountMode = "all" | "text";
 type Preferences = { wordCountMode: WordCountMode; spaces?: boolean };

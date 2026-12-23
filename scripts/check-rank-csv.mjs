@@ -1,3 +1,4 @@
+import { referenceUrl } from "./reference-root.mjs";
 // Compare bytes against the exact reviewed 2.1.3 exporter. No network or live library.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -7,8 +8,8 @@ import { runInNewContext } from "node:vm";
 import { positions, rankCsv } from "../src/core/charts.ts";
 const source = readFileSync(
   new URL(
-    "../../inkboat/src/storage/local-rank-analysis.ts",
-    import.meta.url,
+    "src/storage/local-rank-analysis.ts",
+    referenceUrl,
   ),
   "utf8",
 );

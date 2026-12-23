@@ -1,4 +1,4 @@
-// Adapted from inkboat 819f83e, storage/local-breakdown.ts and
+// Adapted from the reference implementation 819f83e, storage/local-breakdown.ts and
 // views/BookBreakdown/Workbench.vue (AGPL-3.0-only).
 import type { book as createBook } from "./library.ts";
 import type { studyPlan } from "./report.ts";

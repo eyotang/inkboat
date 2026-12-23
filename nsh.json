@@ -51,7 +51,7 @@
       "write": ["${dataDir}"]
     }
   },
-  "id": "local.easywriting.nsh",
+  "id": "local.inkboat.nsh",
   "icon": {
     "macos": "assets/brand/inkboat-mark.svg"
   }

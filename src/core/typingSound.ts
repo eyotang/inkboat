@@ -1,6 +1,6 @@
 import { sampleRate, wave } from "./wave.ts";
 // Numeric preferences remain stable across the earlier four-tone libraries.
-// Presentation order follows Easy Writing 2.1.3's typing-sounds.ts.
+// Presentation order follows the reference implementation 2.1.3's typing-sounds.ts.
 export const typingSounds = [
   { tone: 3, label: "青轴机械键", value: "crisp" },
   { tone: 2, label: "茶轴机械键", value: "drop" },

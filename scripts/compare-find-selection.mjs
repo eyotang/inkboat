@@ -1,4 +1,4 @@
-// Run against the same local dependencies used to build Easy Writing.
+// Run against the same local dependencies used to build the reference implementation.
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";

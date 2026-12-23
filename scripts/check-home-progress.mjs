@@ -1,3 +1,4 @@
+import { referenceUrl } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -6,7 +7,7 @@ import { runInNewContext } from "node:vm";
 function reviewed(file, start, end, hash) {
   const source =
     readFileSync(
-      new URL("../../inkboat/src/" + file, import.meta.url),
+      new URL("src/" + file, referenceUrl),
       "utf8",
     )
       .split("\n")

@@ -70,11 +70,11 @@ test(
     copyFileSync("packaging/install.sh", join(cwd, "install.sh"));
     mkdirSync(join(cwd, "nsh"));
     mkdirSync(join(cwd, "Licenses"));
-    writeFileSync(join(cwd, "local.easywriting.nsh.png"), "icon");
+    writeFileSync(join(cwd, "local.inkboat.nsh.png"), "icon");
     writeFileSync(join(cwd, "nsh/bundle.nshc"), "bundle");
     writeFileSync(join(cwd, "inkboat"), "first", { mode: 0o755 });
     run();
-    const entry = join(data, "applications/local.easywriting.nsh.desktop");
+    const entry = join(data, "applications/local.inkboat.nsh.desktop");
     assert.ok(readFileSync(entry, "utf8").includes('Exec="' + file + '"'));
     const keep = join(dir, "keep");
     writeFileSync(keep, "private");

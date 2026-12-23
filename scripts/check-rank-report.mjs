@@ -1,3 +1,4 @@
+import { referenceUrl } from "./reference-root.mjs";
 // Read only the three reviewed 2.1.3 fragments. Both implementations see
 // identical published rank fields and the same user prompt override.
 import assert from "node:assert/strict";
@@ -11,7 +12,7 @@ import { positions } from "../src/core/charts.ts";
 function reviewed(file, start, end, hash) {
   const source =
     readFileSync(
-      new URL("../../inkboat/src/" + file, import.meta.url),
+      new URL("src/" + file, referenceUrl),
       "utf8",
     )
       .split("\n")

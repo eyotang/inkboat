@@ -31,7 +31,9 @@ for (const name of [
   // Refresh generated copies so removed UI assets cannot ship in later builds.
   if (["assets", "vendor", "src"].includes(name))
     rmSync(dest, { recursive: true, force: true });
-  cpSync(join(root, name.endsWith(".tsx") ? "macos" : "", name), dest, {
+  const source = name === "PiNative.test.tsx" ? "tests/PiNative.fixture"
+    : name === "App.tsx" ? "macos/App.tsx" : name;
+  cpSync(join(root, source), dest, {
     recursive: true,
     filter: (path, output) => {
       if (path.endsWith("/target")) return false;

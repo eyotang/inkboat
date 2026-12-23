@@ -1,4 +1,5 @@
-// Run from the workspace with the read-only Easy Writing checkout and its
+import { referenceRoot } from "./reference-root.mjs";
+// Run from the workspace with the read-only reference checkout and its
 // staged frontend dependencies. Execute the original storage module in memory.
 import { readFileSync } from "node:fs";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -17,7 +18,7 @@ import {
 } from "../src/exchange/archivePositions.ts";
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const original = readFileSync(
-  "../inkboat/src/storage/local-writing-position.ts",
+  referenceRoot + "/src/storage/local-writing-position.ts",
   "utf8",
 );
 assert.equal(
@@ -125,4 +126,4 @@ console.log(
   total,
   "caret round trips across 12 ProseMirror documents via original save/read",
 );
-console.log("PASS", boundaries, "drift checks against Easy Writing 2.1.3");
+console.log("PASS", boundaries, "drift checks against the reference implementation 2.1.3");

@@ -17,9 +17,9 @@ export async function pickDatabase(disk: Desktop, folder: boolean) {
     if (!selection?.length) return;
     for (const item of selection) {
       const relative = item.relativePath.split("/").slice(1).join("/");
-      if (/^ew-writing\.db-(wal|journal)$/.test(relative) && item.size)
+      if (/^[^/]+\.db-(wal|journal)$/i.test(relative) && item.size)
         throw Error("检测到未合并的日志，请关闭源应用后重新复制完整数据库");
-      if (relative === "ew-writing.db") {
+      if (/^[^/]+\.db$/i.test(relative) && relative !== "pending.db") {
         if (file) throw Error("请选择仅含一个砚舟数据库的文件夹");
         file = item.file;
       } else if (assetPath(relative)) {
@@ -28,7 +28,7 @@ export async function pickDatabase(disk: Desktop, folder: boolean) {
       }
     }
     if (!file)
-      throw Error("文件夹根目录需包含 ew-writing.db，单个文件不超过 64 MiB");
+      throw Error("文件夹根目录需包含 InkBoat.db，单个文件不超过 64 MiB");
   } else {
     const selected = await disk.pick();
     if (!selected) return;
@@ -72,5 +72,5 @@ export async function saveDatabase(disk: Desktop, bytes: Uint8Array) {
       await verifyDatabase((sql) => disk.query(target, sql), tables);
     },
   );
-  return directory + "/ew-writing.db";
+  return directory + "/InkBoat.db";
 }

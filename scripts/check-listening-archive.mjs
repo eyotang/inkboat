@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -10,7 +11,7 @@ import { sentenceStarts, includesHeading } from "../src/core/reading.ts";
 import { readListening } from "../src/exchange/listeningArchive.ts";
 const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const src = (file) =>
-  execFileSync("git", ["-C", "../inkboat", "show", rev + ":src/" + file], {
+  execFileSync("git", ["-C", referenceRoot, "show", rev + ":src/" + file], {
     encoding: "utf8",
   })
     .replace(/^import [\s\S]*? from [^\n]+$/gm, "")

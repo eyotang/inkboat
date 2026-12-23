@@ -19,7 +19,7 @@ type Frame = { tag: string; classes: string[]; root: boolean; capture?: Field };
 const bookPath =
   /^(?:(?:https?:)?\/\/www\.(?:qidian|qdmm)\.com)?\/book\/(\d{1,32})(?:[/?#]|$)/;
 
-// Match the public book list (Easy Writing src/utils/local-rank-qidian.ts).
+// Match the public book list (the reference implementation src/utils/local-rank-qidian.ts).
 // A challenge or a partial page is not a snapshot. Unknown glyphs never
 // turn into made-up ticket counts, and the parser never loads fonts.
 export function parseQidian(html: string, code: string) {

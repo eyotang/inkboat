@@ -97,8 +97,8 @@ export function readAttachments(
 export function attachmentHint(view: AttachmentView) {
   const { id, filename, title } = view;
   return (
-    "\n\n<yichuang-attachment>" +
+    "\n\n<inkboat-attachment>" +
     JSON.stringify({ id, filename, title }).replace(/</g, "\\u003c") +
-    "</yichuang-attachment>"
+    "</inkboat-attachment>"
   );
 }

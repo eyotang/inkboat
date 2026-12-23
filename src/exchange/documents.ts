@@ -181,7 +181,7 @@ export function readDocument(
 }
 
 // Desktop reference imports store paragraph text, independently of editor attachments.
-// Title rules from inkboat 819f83e, writing-service/reference-book.ts (AGPL-3.0-only).
+// Title rules from the reference implementation 819f83e, writing-service/reference-book.ts (AGPL-3.0-only).
 const bookTitle = (filename: string) =>
   filename
     .replace(/\.[^.]+$/, "")

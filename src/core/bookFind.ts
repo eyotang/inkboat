@@ -25,7 +25,7 @@ export function matchOffsets(body: string, query: string) {
   return found;
 }
 
-// Easy Writing applies the edits right-to-left. A caret at the left edge
+// The reference implementation applies the edits right-to-left. A caret at the left edge
 // stays there. A selected match collapses after the newly inserted text.
 export function replacementRange(
   range: { start: number; end: number },

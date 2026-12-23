@@ -1,3 +1,4 @@
+import { referenceRoot } from "./reference-root.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { stripTypeScriptTypes } from "node:module";
@@ -10,7 +11,7 @@ const rev = "819f83e21c7fd2d5cdef34c0926703910da2a4a9";
 const load = (name) =>
   execFileSync(
     "git",
-    ["-C", "../inkboat", "show", rev + ":src/" + name + ".ts"],
+    ["-C", referenceRoot, "show", rev + ":src/" + name + ".ts"],
     { encoding: "utf8" },
   );
 const utils = load("storage/local-library-utils"),
@@ -218,7 +219,7 @@ for (const bytes of [
   Buffer.from([181, 218, 210, 187, 213, 194, 10, 214, 208, 206, 196]),
 ])
   await compare(bytes);
-console.log("Easy Writing", rev);
+console.log("the reference implementation", rev);
 console.log(
   "PASS",
   files,

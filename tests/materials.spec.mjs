@@ -217,7 +217,7 @@ test("11 种创作资料的新增与局部修改、同名人物、章节关联�
   verify(reloaded);
   verify(parseBookJson(exportBookJson(reloaded)).book);
 });
-test("空分卷及完整创作资料跨 ZIP、砚舟 SQLite、单书重导不串编号", async () => {
+test("空分卷及完整创作资料跨 ZIP、旧版 SQLite、单书重导不串编号", async () => {
   const first = sample(),
     bytes = exportArchive(first);
   const { data } = importArchive(bytes, "first");

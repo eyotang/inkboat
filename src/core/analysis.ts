@@ -1,4 +1,4 @@
-// These fields mirror inkboat's chapter analysis and book report.
+// These fields mirror the reference implementation's chapter analysis and book report.
 // Model output and backup files go through the same parser before display.
 type ObjectRow = Record<string, unknown>;
 function check(value: unknown, field: string): asserts value {
