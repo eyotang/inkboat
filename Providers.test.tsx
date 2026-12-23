@@ -12,7 +12,7 @@ const network = {
   },
 };
 
-test("云端连接逐次确认，不持久化会话密钥，撤回后无网络请求", async () => {
+test("云端连接页内测试，不持久化会话密钥，撤回后无网络请求", async () => {
   const a = await open("./App.tsx", { ...options, network });
   await a.waitFor("尚未写入");
   await a.press("模型管理");
@@ -20,16 +20,11 @@ test("云端连接逐次确认，不持久化会话密钥，撤回后无网络�
   await a.press("云端供应商");
   await a.type("id:remoteModel", "fixture");
   await a.press("测试云端连接");
-  await a.waitFor("核对云端请求 · DeepSeek");
+  await a.waitFor("请填写 API Key 后重试");
   expect(a.requests().length).toBe(0);
-  await a.press("取消请求");
-  await a.waitFor("已取消云端请求");
-  expect(a.requests().length).toBe(0);
+  await a.type("id:provider-test-key", "simulated-test-value");
   await a.press("测试云端连接");
-  await a.waitFor("核对云端请求 · DeepSeek");
-  await a.type("id:remoteKey", "simulated-test-value");
-  await a.press("本次运行记住密钥 · 关");
-  await a.press("确认发送这一次");
+  expect(a.shows("核对云端请求 · DeepSeek")).toBe(false);
   await a.waitFor("已连接 · [远程:deepseek] fixture");
   expect(a.requests().length).toBe(1);
   expect(JSON.parse(a.requests()[0].body!).model).toBe("fixture");

@@ -77,11 +77,11 @@ const profiles = (a: App) => readProfiles(a.storage()[textKey] ?? null);
 const images = (a: App) => readImageSettings(a.storage()[imageKey]);
 async function add(a: App, button = "models-add") {
   await a.press("id:" + button);
-  await a.waitFor("id:model-dialog");
+  await a.waitFor("id:model-editor");
 }
 async function save(a: App) {
   await a.press("id:model-save");
-  await a.waitUntil(() => !a.shows("id:model-dialog"));
+  await a.waitUntil(() => !a.shows("id:model-editor"));
 }
 async function fill(a: App, id: string, value: string) {
   const input = "id:model-" + id;
@@ -89,19 +89,19 @@ async function fill(a: App, id: string, value: string) {
   await a.type(input, value);
   expect(a.value(input)).toBe(value);
 }
-async function review(a: App) {
-  await a.waitFor("核对云端请求 · OpenAI");
+function privateProbe(a: App) {
+  expect(a.shows("核对云端请求 · OpenAI")).toBe(false);
   expect(a.texts().join("").includes(synthetic)).toBe(false);
   expect(a.texts().join("").includes(privateText)).toBe(false);
   expect(JSON.stringify(a.storage()).includes(synthetic)).toBe(false);
 }
 
-test("模型弹窗六列供应商、选择预设、未授权地址和窄屏切换，取消不写配置", async () => {
+test("模型页内配置六列供应商、选择预设、未授权地址和窄屏切换，取消不写配置", async () => {
   const a = await start();
   await add(a);
   const grid = a.layout("id:model-providers")!;
-  expect(grid.x).toBe(251);
-  expect(grid.y).toBe(125);
+  expect(grid.x).toBe(a.layout("id:model-editor")!.x + 15);
+  expect(a.shows("id:models-page")).toBe(true);
   expect(grid.width).toBe(1010);
   expect(grid.height).toBe(241);
   expect(a.layout("id:model-provider-custom")!.x).toBe(grid.x);
@@ -188,34 +188,20 @@ test("原生 Ollama 拉取、选择、附加参数与用量，保存和编辑保
   expect(profiles(b)[0].parameters.temperature).toBe(0.6);
   expect(b.requests().length).toBe(0);
 });
-test("云端拉取与 POST 各自授权，取消后表单保留；密钥、模型回显和正文不进入数据交换", async () => {
+test("云端拉取和测试留在页内，密钥、模型回显和正文不进入数据交换", async () => {
   const a = await start();
   await add(a);
   await fill(a, "name", "云端模拟");
   await fill(a, "key", synthetic);
   await a.press("id:model-retrieve");
-  await review(a);
-  await a.press("取消请求");
-  await a.waitFor("已取消拉取");
-  expect(a.requests().length).toBe(0);
-  expect(a.value("id:model-name")).toBe("云端模拟");
-  await a.press("id:model-retrieve");
-  await review(a);
-  await a.press("确认发送这一次");
+  privateProbe(a);
   await a.waitFor("fixture-text");
   await a.press("fixture-text");
   expect(a.value("id:model-code")).toBe("fixture-text");
   expect(a.requests()[0].method).toBe("GET");
   expect(a.requests()[0].headers.authorization).toBe("Bearer " + synthetic);
   await a.press("id:model-test");
-  await review(a);
-  await a.press("取消请求");
-  await a.waitFor("已取消测试");
-  expect(a.requests().length).toBe(1);
-  expect(a.value("id:model-code")).toBe("fixture-text");
-  await a.press("id:model-test");
-  await review(a);
-  await a.press("确认发送这一次");
+  privateProbe(a);
   await a.waitFor("测试成功");
   expect(a.requests()[1].headers.authorization).toBe("Bearer " + synthetic);
   expect(a.requests()[1].body!.includes(privateText)).toBe(false);
@@ -224,21 +210,30 @@ test("云端拉取与 POST 各自授权，取消后表单保留；密钥、模�
   await save(a);
   expect(JSON.stringify(a.storage()).includes(synthetic)).toBe(false);
   expect(profiles(a)[0].code).toBe("[远程:openai] fixture-text");
+  await a.press("id:models-test-text-0");
+  await a.waitFor("已通过");
+  privateProbe(a);
   await add(a, "models-edit-text-0");
   await a.waitFor("忘记密钥");
   await a.press("忘记密钥");
   await a.press("id:model-test");
-  await review(a);
-  expect(a.enabled("确认发送这一次")).toBe(false);
-  await a.press("取消请求");
-  await a.waitFor("已取消测试");
+  await a.waitFor("请填写 API Key 后重试");
+  privateProbe(a);
+  expect(a.requests().length).toBe(3);
   const b = await start(a.storage());
+  await b.press("id:models-test-text-0");
+  await b.waitFor("缺少密钥");
+  privateProbe(b);
+  await b.press("id:models-refresh");
+  await b.waitFor("模型列表已刷新");
+  expect(b.shows("缺少密钥")).toBe(false);
+  privateProbe(b);
   await add(b, "models-edit-text-0");
   expect(b.shows("忘记密钥")).toBe(false);
   expect(b.value("id:model-key")).toBe("");
   await b.press("id:model-test");
-  await review(b);
-  expect(b.enabled("确认发送这一次")).toBe(false);
+  await b.waitFor("请填写 API Key 后重试");
+  privateProbe(b);
   expect(b.requests().length).toBe(0);
 });
 test("图像模型拉取与测试仅查列表，保存后编辑可禁用", async () => {
@@ -248,13 +243,11 @@ test("图像模型拉取与测试仅查列表，保存后编辑可禁用", async
   await fill(a, "name", "合成图像");
   await fill(a, "key", synthetic);
   await a.press("id:model-retrieve");
-  await review(a);
-  await a.press("确认发送这一次");
+  privateProbe(a);
   await a.waitFor("fixture-alt");
   await a.press("fixture-alt");
   await a.press("id:model-test");
-  await review(a);
-  await a.press("确认发送这一次");
+  privateProbe(a);
   await a.waitFor("服务检查完成");
   expect(a.requests().length).toBe(2);
   for (const req of a.requests()) {
@@ -349,24 +342,18 @@ test("模型名和额外参数可连续键入，编辑文字不能跨用途覆�
   expect(a.requests().length).toBe(0);
 });
 
-test("云端核对时 Escape 仅取消本次请求，回到输入框后再关闭整个窗口", async () => {
+test("Escape 先收起选项，再返回模型列表", async () => {
   const a = await start();
   await add(a);
   await fill(a, "name", "测试关闭");
-  await fill(a, "code", "one-run-only");
   await fill(a, "key", synthetic);
-  await a.press("id:model-test");
-  await review(a);
-  await a.keyboard.press("escape");
-  await a.waitFor("已取消测试");
-  await fill(a, "name", "取消后再关闭");
   await a.press("id:model-scene");
   await a.waitFor("图像生成（封面）");
   await a.keyboard.press("escape");
-  expect(a.shows("id:model-dialog")).toBe(true);
+  expect(a.shows("id:model-editor")).toBe(true);
   await fill(a, "name", "模型名");
   await a.keyboard.press("escape");
-  await a.waitUntil(() => !a.shows("id:model-dialog"));
+  await a.waitUntil(() => !a.shows("id:model-editor"));
   await add(a);
   expect(a.value("id:model-name")).toBe("");
   expect(a.value("id:model-key")).toBe("");

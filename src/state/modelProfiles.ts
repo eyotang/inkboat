@@ -27,6 +27,7 @@ export function createModelProfiles(
   disk: Desktop,
   ports: Services,
   authorize?: Authorization,
+  diagnostic?: Authorization,
 ) {
   const key = "model.local.profiles.v1";
   let before: string | null = null;
@@ -99,7 +100,8 @@ export function createModelProfiles(
         return false;
       }
     }
-    if (row && original?.ewId) row = { ...row, ewId: original.ewId, ewCreated: original.ewCreated };
+    if (row && original?.ewId)
+      row = { ...row, ewId: original.ewId, ewCreated: original.ewCreated };
     const updated = list().slice();
     if (original)
       updated.splice(updated.indexOf(original), 1, ...(row ? [row] : []));
@@ -146,6 +148,25 @@ export function createModelProfiles(
     if (!authorize) throw new DeclinedRequest();
     return (code, body, signal, kind) =>
       authorize(code, body, signal, kind, token);
+  }
+  function probeGate(code: string, key?: string): Authorization {
+    return (id, body, signal, endpoint) => {
+      if (!diagnostic || id !== code) throw new DeclinedRequest();
+      return diagnostic(id, body, signal, endpoint, key);
+    };
+  }
+  async function discover(
+    code: string,
+    signal: AbortSignal,
+    key?: string,
+    image = false,
+  ) {
+    const load = image ? ports.imageList : ports.textList;
+    if (!load) throw Error("当前环境不支持读取模型列表");
+    signal.throwIfAborted();
+    const items = await load(code, signal, probeGate(code, key));
+    signal.throwIfAborted();
+    return items;
   }
   async function retrieve(code: string, signal: AbortSignal, key?: string) {
     signal.throwIfAborted();
@@ -239,6 +260,7 @@ export function createModelProfiles(
     row: ModelProfile,
     signal?: AbortSignal,
     key?: string,
+    direct = false,
   ): Promise<ModelTestResult | undefined> {
     if (control || signal?.aborted) return;
     const reason = profileError(row);
@@ -266,7 +288,11 @@ export function createModelProfiles(
       const remote = isRemote(row.code);
       const response = await ports.runLocal(row.code, modelProbe, "自定义", {
         ...row.parameters,
-        authorize: remote ? approval(key) : undefined,
+        authorize: remote
+          ? direct
+            ? probeGate(row.code, key)
+            : approval(key)
+          : undefined,
         signal: request.signal,
       });
       if (request !== control) return;
@@ -344,6 +370,9 @@ export function createModelProfiles(
     ready,
     reload,
     retrieve,
+    discover,
+    probe: (row: ModelProfile, signal?: AbortSignal, key?: string) =>
+      test(row, signal, key, true),
     list,
     message,
     locked,

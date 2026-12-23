@@ -19,7 +19,7 @@ function preview(app: Awaited<ReturnType<typeof open>>) {
   return JSON.stringify(JSON.parse(text!));
 }
 
-test("Claude 连接预览与发送内容一致，撤回不发，重启只保留模型名", async () => {
+test("Claude 页内测试使用临时密钥，重启只保留模型名", async () => {
   const network = { [route]: { body: answer } };
   const a = await open("./App.tsx", { ...options, network });
   await a.waitFor("尚未写入");
@@ -30,23 +30,16 @@ test("Claude 连接预览与发送内容一致，撤回不发，重启只保留�
   await a.waitFor("text:" + endpoint);
   await a.type("id:remoteModel", model);
   await a.press("测试云端连接");
-  await a.waitFor("核对云端请求 · Claude");
+  await a.waitFor("请填写 API Key 后重试");
   expect(a.requests().length).toBe(0);
-  await a.press("取消请求");
-  await a.waitFor("已取消云端请求");
-  expect(a.requests().length).toBe(0);
+  await a.type("id:provider-test-key", key);
   await a.press("测试云端连接");
-  await a.waitFor("核对云端请求 · Claude");
-  const approved = preview(a);
-  expect(JSON.parse(approved).max_tokens).toBe(16384);
-  await a.type("id:remoteKey", key);
-  await a.press("本次运行记住密钥 · 关");
-  await a.press("确认发送这一次");
+  expect(a.shows("核对云端请求 · Claude")).toBe(false);
   await a.waitFor("已连接 · " + code);
   expect(a.requests().length).toBe(1);
   const req = a.requests()[0];
   expect(req.url).toBe(endpoint);
-  expect(req.body).toBe(approved);
+  expect(JSON.parse(req.body!).max_tokens).toBe(16384);
   expect(req.headers["x-api-key"]).toBe(key);
   expect(req.headers["anthropic-version"]).toBe("2023-06-01");
   await a.press("选为当前模型");

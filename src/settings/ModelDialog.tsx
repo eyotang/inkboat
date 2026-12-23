@@ -7,7 +7,7 @@ import {
   keymap,
   cleanup,
 } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import {
   createModelComposer,
   presets,
@@ -20,12 +20,9 @@ import { ProviderIcon } from "../ui/ProviderIcon";
 import { CenterTheme, centerColors, centerSerif as serif } from "./CenterParts";
 import { ModelDialogFields } from "./ModelDialogFields";
 
-const dialogWidth = () => Math.min(1040, windowSize().width - 32);
-const narrow = () => dialogWidth() < 560;
-const tiny = () => dialogWidth() < 380;
-const panelWidth = () => dialogWidth() - 30;
 const compact = () => windowSize().height < 610;
-function Providers(p: { m: Composer }) {
+function Providers(p: { m: Composer; width: number }) {
+  const panelWidth = () => p.width - 30;
   const m = p.m,
     c = CenterTheme();
   const count = () =>
@@ -105,7 +102,8 @@ function Providers(p: { m: Composer }) {
     </View>
   );
 }
-function Status(p: { m: Composer }) {
+function Status(p: { m: Composer; width: number }) {
+  const tiny = () => p.width < 380;
   const m = p.m,
     c = CenterTheme(),
     r = m.result;
@@ -191,7 +189,7 @@ function Status(p: { m: Composer }) {
             模型回复：{r()!.reply}
           </Text>
         ) : null}
-        {r()?.time && dialogWidth() < 880 && !compact() ? (
+        {r()?.time && p.width < 880 && !compact() ? (
           <Text class="text-[11px] line-clamp-2" style={{ color: c().muted }}>
             {meta()
               .map((entry) => entry.join(" "))
@@ -199,10 +197,10 @@ function Status(p: { m: Composer }) {
           </Text>
         ) : null}
       </View>
-      {r()?.time && dialogWidth() >= 880 ? (
+      {r()?.time && p.width >= 880 ? (
         <View
           class="flex-row gap-3.5 items-center"
-          style={{ maxWidth: dialogWidth() * 0.65 }}
+          style={{ maxWidth: p.width * 0.65 }}
         >
           {meta().map(([label, value]) => (
             <View class="flex-row items-center gap-1">
@@ -225,7 +223,9 @@ function Status(p: { m: Composer }) {
     </View>
   );
 }
-function Footer(p: { m: Composer }) {
+function Footer(p: { m: Composer; width: number }) {
+  const tiny = () => p.width < 380,
+    narrow = () => p.width < 560;
   const m = p.m,
     c = CenterTheme(),
     d = m.draft;
@@ -278,7 +278,7 @@ function Footer(p: { m: Composer }) {
       }
       style={{ borderColor: c().border }}
     >
-      <Status m={m} />
+      <Status m={m} width={p.width} />
       <View class="flex-row flex-wrap items-center gap-2 justify-between">
         <Button
           testID="model-enabled"
@@ -313,7 +313,7 @@ function Footer(p: { m: Composer }) {
           </Text>
         </Button>
         <View class="flex-row flex-wrap items-center justify-end gap-2">
-          {button("close", "关闭", m.close, m.saving())}
+          {button("close", "返回", m.close, m.saving())}
           {m.job()
             ? button(
                 "cancel",
@@ -342,7 +342,7 @@ function Footer(p: { m: Composer }) {
   );
 }
 
-export function ModelDialog(p: ComposerProps) {
+export function ModelEditor(p: ComposerProps & { width: number }) {
   const m = createModelComposer(p);
   cleanup(
     keymap.bind(
@@ -375,86 +375,68 @@ export function ModelDialog(p: ComposerProps) {
   );
   return (
     <CenterTheme.Provider value={c}>
-      <Dialog
-        open={!p.app.remote.pending()}
-        closeOnBackdropPress={false}
-        closeOnEscape={false}
-        animation="fade"
-        accessibilityLabel={title}
-        onOpenChange={(e) => {
-          if (!e.open && !p.app.remote.pending()) m.close();
-        }}
-        backdropClass="bg-[#00000066]"
-        backdropStyle={{
-          backdropFilter: "blur(3px)",
-          maskImage: "linear-gradient(#fff,#fff)",
-        }}
-        class="m-auto border rounded-lg shadow-lg"
+      <View
+        testID="model-editor"
+        class="border rounded-lg self-center"
         style={{
-          width: dialogWidth(),
-          height: Math.round(windowSize().height * 0.92),
+          width: p.width,
+          height: Math.max(300, windowSize().height - 136),
           borderColor: c().border,
-          backgroundColor: dark()
-            ? "#292621"
-            : p.app.desk.prefs().paperTone === "new"
-              ? "#e8e6e1"
-              : c().bg,
+          backgroundColor: c().surface,
         }}
       >
-        <View class="flex-1" testID="model-dialog">
+        <View
+          class="h-[46px] flex-row items-center px-3.5 gap-3 border-b"
+          style={{ borderColor: c().border }}
+        >
           <View
-            class="h-[46px] flex-row items-center px-3.5 gap-3 border-b"
-            style={{ borderColor: c().border }}
+            class="w-1 h-4 rounded-full"
+            style={{ backgroundColor: c().fill }}
+          />
+          <Text
+            class="flex-1 text-lg"
+            style={{
+              ...serif,
+              color: c().ink,
+              fontWeight: "600",
+              letterSpacing: 1.25,
+            }}
           >
-            <View
-              class="w-1 h-4 rounded-full"
-              style={{ backgroundColor: c().fill }}
-            />
-            <Text
-              class="flex-1 text-lg"
-              style={{
-                ...serif,
-                color: c().ink,
-                fontWeight: "600",
-                letterSpacing: 1.25,
-              }}
-            >
-              {title}
-            </Text>
-            <Button
-              testID="model-x"
-              accessibilityLabel="关闭模型窗口"
-              onPress={m.close}
-              disabled={m.saving()}
-              class={
-                "w-6 h-6 rounded items-center justify-center hover:bg-[#92846e20]" +
-                feedback
-              }
-            >
-              <Glyph name="close" size={11} color={c().muted} />
-            </Button>
-          </View>
-          <Scroll testID="model-scroll" class="flex-1">
-            <View class="px-3.5 pt-[15.5px] pb-3.5 gap-[15px]">
-              <View class="gap-2.5">
-                {section(
-                  "供应商",
-                  "选一家预设会自动填好接口地址与推荐参数，也可以选「自定义」",
-                )}
-                <Providers m={m} />
-              </View>
-              <View class="gap-2.5">
-                {section(
-                  "连接信息",
-                  "支持预设地址与本机接口，API Key 仅本次运行使用",
-                )}
-                <ModelDialogFields m={m} width={panelWidth()} />
-              </View>
-            </View>
-          </Scroll>
-          <Footer m={m} />
+            {title}
+          </Text>
+          <Button
+            testID="model-x"
+            accessibilityLabel="返回模型列表"
+            onPress={m.close}
+            disabled={m.saving()}
+            class={
+              "w-6 h-6 rounded items-center justify-center hover:bg-[#92846e20]" +
+              feedback
+            }
+          >
+            <Glyph name="close" size={11} color={c().muted} />
+          </Button>
         </View>
-      </Dialog>
+        <Scroll testID="model-scroll" class="flex-1">
+          <View class="px-3.5 pt-[15.5px] pb-3.5 gap-[15px]">
+            <View class="gap-2.5">
+              {section(
+                "供应商",
+                "选一家预设会自动填好接口地址与推荐参数，也可以选「自定义」",
+              )}
+              <Providers m={m} width={p.width} />
+            </View>
+            <View class="gap-2.5">
+              {section(
+                "连接信息",
+                "支持预设地址与本机接口，API Key 仅本次运行使用",
+              )}
+              <ModelDialogFields m={m} width={p.width - 30} />
+            </View>
+          </View>
+        </Scroll>
+        <Footer m={m} width={p.width} />
+      </View>
     </CenterTheme.Provider>
   );
 }

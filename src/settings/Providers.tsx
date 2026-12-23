@@ -6,6 +6,7 @@ import {
   providerUrl,
   remoteCode,
   remoteTarget,
+  validApiKey,
   type Provider,
 } from "../core/providers";
 import { Action } from "../ui/Action";
@@ -17,6 +18,37 @@ export function Providers(p: {
 }) {
   const app = p.app,
     remote = app.remote;
+  const key = signal(""),
+    status = signal(""),
+    profiles = app.models.profiles;
+  let pending: AbortController | undefined;
+  function resetProbe() {
+    pending?.abort();
+    pending = undefined;
+    status.set("");
+  }
+  async function probe() {
+    const id = code();
+    if (!key().trim() && !remote.remembered().includes(id)) {
+      status.set("请填写 API Key 后重试");
+      return;
+    }
+    if (key().trim() && !validApiKey(key().trim())) {
+      status.set("请检查 API Key 格式");
+      return;
+    }
+    const request = (pending = new AbortController());
+    status.set("正在测试");
+    const reply = await profiles.probe(
+      { code: id, name: name(), enabled: true, parameters: {}, wait: 120 },
+      request.signal,
+      key().trim(),
+    );
+    if (pending !== request) return;
+    pending = undefined;
+    if (id === code() && open())
+      status.set(reply?.ok ? "已连接 · " + id : reply?.message || "测试未通过");
+  }
   const current = () => remoteTarget(app.assistant.model());
   const open = signal(false);
   const provider = signal<Provider>(providers[0]);
@@ -28,8 +60,9 @@ export function Providers(p: {
     if (!open()) {
       provider.set(current()?.provider ?? providers[0]);
       name.set(current()?.model ?? "");
-      remote.status.set("");
     }
+    resetProbe();
+    key.set("");
     open.set(!open());
   }
   return (
@@ -47,14 +80,22 @@ export function Providers(p: {
           </Text>
         ) : null}
         {remote.remembered().length ? (
-          <Action compact label="忘记本次所有密钥" run={remote.clear} />
+          <Action
+            compact
+            label="忘记本次所有密钥"
+            run={() => {
+              resetProbe();
+              key.set("");
+              remote.clear();
+            }}
+          />
         ) : null}
       </View>
       {open() ? (
         <View class="gap-3 p-3 rounded-xl bg-[#998e7815]">
           <Text class={ink}>
             云端文字模型 ·
-            按次核对发送内容，密钥仅在请求预览中输入。行内自动续写限本机模型。
+            测试仅发送固定短句，写作请求仍需核对。行内自动续写限本机模型。
           </Text>
           <View class="flex-row gap-2 flex-wrap">
             {providers.map((item) => (
@@ -63,9 +104,12 @@ export function Providers(p: {
                 compact
                 selected={item.id === provider().id}
                 run={() => {
-                  if (provider() !== item) name.set("");
+                  if (provider() !== item) {
+                    name.set("");
+                    key.set("");
+                  }
                   provider.set(item);
-                  remote.status.set("");
+                  resetProbe();
                 }}
               />
             ))}
@@ -88,29 +132,36 @@ export function Providers(p: {
             }
             change={(v) => {
               name.set(v);
-              remote.status.set("");
+              resetProbe();
+            }}
+          />
+          <Field
+            testID="provider-test-key"
+            masked
+            value={key()}
+            placeholder="API Key · 仅用于连接测试"
+            change={(v) => {
+              key.set(v);
+              resetProbe();
             }}
           />
           <View class="flex-row flex-wrap gap-2 items-center">
             <Action
               label="测试云端连接"
-              disabled={!valid() || remote.testing()}
-              run={() =>
-                remote.test(code(), app.models.profiles.services.runLocal)
-              }
+              disabled={!valid() || !!profiles.testing()}
+              run={probe}
             />
             <Action
               label="选为当前模型"
               tone="primary"
-              disabled={!valid() || remote.testing()}
+              disabled={!valid() || !!profiles.testing()}
               run={() => {
+                key.set("");
                 p.select(code());
                 open.set(false);
               }}
             />
-            {remote.status() ? (
-              <Text class={ink}>{remote.status()}</Text>
-            ) : null}
+            {status() ? <Text class={ink}>{status()}</Text> : null}
           </View>
         </View>
       ) : null}

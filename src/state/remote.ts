@@ -7,8 +7,6 @@ import {
   validApiKey,
   type Authorization,
 } from "../core/providers";
-import { modelProbe } from "../core/modelProfiles";
-import type { Services } from "./ports";
 
 type Review = {
   study?: string;
@@ -49,8 +47,6 @@ export function createRemote() {
   }
   const remembered = signal<string[]>([]);
   const keys = new Map<string, string>();
-  const status = signal(""),
-    testing = signal(false);
 
   function clear() {
     dismiss();
@@ -58,7 +54,6 @@ export function createRemote() {
     timer = undefined;
     keys.clear();
     remembered.set([]);
-    status.set("");
   }
   cleanup(clear);
   function remember(code: string, apiKey: string) {
@@ -159,23 +154,28 @@ export function createRemote() {
       } else review.present();
     });
   };
-  async function test(code: string, run: Services["runLocal"]) {
-    if (testing() || !remoteTarget(code)) return;
-    testing.set(true);
-    status.set("");
-    try {
-      await run(code, modelProbe, "自定义");
-      status.set("已连接 · " + code);
-    } catch (e) {
-      status.set(
-        e instanceof DeclinedRequest
-          ? e.message
-          : "连接失败，请核对模型代码、密钥与服务可用性",
-      );
-    } finally {
-      testing.set(false);
-    }
-  }
+  // Only model management receives this gate. Generation still uses authorize.
+  const diagnostic: Authorization = async (
+    code,
+    _,
+    abort,
+    endpoint,
+    temporaryKey,
+    study,
+  ) => {
+    abort?.throwIfAborted();
+    const target =
+      endpoint === "models"
+        ? remoteListTarget(code)
+        : endpoint === "imageModels"
+          ? remoteImageTarget(code)
+          : !endpoint
+            ? remoteTarget(code)
+            : undefined;
+    const token = temporaryKey?.trim() || keys.get(code);
+    if (!target || study || !validApiKey(token)) throw new DeclinedRequest();
+    return token;
+  };
   return {
     pending,
     remembered,
@@ -183,8 +183,6 @@ export function createRemote() {
     forget,
     clear,
     authorize,
-    status,
-    testing,
-    test,
+    diagnostic,
   };
 }

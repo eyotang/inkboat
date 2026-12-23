@@ -30,7 +30,7 @@ async function start(storage: Record<string, string> = {}) {
   };
   const save = async () => {
     await press("model-save");
-    await a.waitUntil(() => !a.shows("id:model-dialog"));
+    await a.waitUntil(() => !a.shows("id:model-editor"));
   };
   await a.waitFor("id:models-add");
   return { a, press, snap, save, fill };

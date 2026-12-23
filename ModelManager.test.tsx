@@ -73,7 +73,7 @@ test("模型管理空列表与原版相同顺序，窄窗折行，图像入口�
       a.layout(button("field-workflow_book"))!.y,
   ).toBe(true);
   await a.press(button("add-image_generation"));
-  await a.waitFor("id:model-dialog");
+  await a.waitFor("id:model-editor");
   await a.press("id:model-close");
   await a.press(button("refresh"));
   await a.waitFor("模型列表已刷新");
@@ -105,7 +105,7 @@ test("九个用途可独立指定，重开和改名保留，停用清掉文本�
   await b.clear("id:model-code");
   await b.type("id:model-code", "yunzhou-new");
   await b.press("id:model-save");
-  await b.waitUntil(() => !b.shows("id:model-dialog"));
+  await b.waitUntil(() => !b.shows("id:model-editor"));
   expect(b.storage()[planKey]).toBe("yunzhou-new");
   expect(b.storage()["model.local.scene.agent_writer"]).toBe("yunzhou-new");
   expect(b.storage()["model.local.scene.agent_planner"] || "").toBe("");

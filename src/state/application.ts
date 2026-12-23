@@ -71,11 +71,12 @@ export function createApplication(
   const promptFiles = createPromptFiles(session, disk);
   session.bindPromptFiles(promptFiles);
   const records = createRecords(disk, session, ports);
-  const remote = createRemote();
+  const { diagnostic, ...remote } = createRemote();
   const profiles = createModelProfiles(
     disk,
     records.services,
     remote.authorize,
+    diagnostic,
   );
   const services = profiles.services;
   const win = disk.window();

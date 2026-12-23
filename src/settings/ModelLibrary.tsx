@@ -308,7 +308,7 @@ function ModelLine(p: ModelProps & { row: ModelRow; wide: boolean }) {
               {status()}
             </Text>
           </View>
-          {m.result(row()) ? (
+          {m.result(row())?.ms !== undefined ? (
             <Text class="text-[11px]" style={{ color: c().muted }}>
               {m.result(row())?.ms}ms
             </Text>

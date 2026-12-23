@@ -6,6 +6,7 @@ export function Field(p: {
   placeholder: string;
   value: string;
   change: (value: string) => void;
+  masked?: boolean;
   grow?: boolean;
 }) {
   const focused = signal(false);
@@ -13,6 +14,7 @@ export function Field(p: {
     <Input
       class={p.grow ? "flex-1 h-10 px-2 rounded" : "h-10 px-2 rounded"}
       testID={p.testID}
+      masked={p.masked}
       placeholder={p.placeholder}
       value={p.value}
       onFocus={() => focused.set(true)}

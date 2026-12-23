@@ -383,6 +383,8 @@ export function createModelComposer(p: ComposerProps) {
         : base() === compatible
           ? compatiblePrefix + (isImage() ? "models" : "")
           : "");
+    if (host() && !key().trim() && !remote.remembered().includes(code))
+      return error("请填写 API Key 后重试");
     const request = (pending = new AbortController()),
       start = Date.now(),
       address = base();
@@ -417,7 +419,7 @@ export function createModelComposer(p: ComposerProps) {
     };
     try {
       if (row && isText(row)) {
-        const test = await m.test(
+        const test = await m.probe(
           row,
           request.signal,
           key().trim() || undefined,
@@ -458,12 +460,11 @@ export function createModelComposer(p: ComposerProps) {
               : undefined,
         });
       } else {
-        const load = isImage() ? images.retrieve : m.retrieve;
-        if (!load) return error("当前版本不支持读取模型列表");
-        const list = await load(
+        const list = await m.discover(
           code,
           request.signal,
           key().trim() || undefined,
+          isImage(),
         );
         if (!current()) return;
         codes.set(list);

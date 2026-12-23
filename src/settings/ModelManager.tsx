@@ -7,7 +7,7 @@ import { Glyph } from "../ui/Glyph";
 import { feedback } from "../ui/Action";
 import { ModelDefaults } from "./ModelDefaults";
 import { ModelLibrary } from "./ModelLibrary";
-import { ModelDialog } from "./ModelDialog";
+import { ModelEditor } from "./ModelDialog";
 import { ModelPage as Connections } from "./ModelPage";
 
 function DeleteDialog(p: { m: Manager }) {
@@ -138,7 +138,16 @@ export function ModelManager(p: { app: ApplicationState }) {
           gap: 20,
         }}
       >
-        {extra() ? (
+        {m.editor() ? (
+          <ModelEditor
+            width={Math.min(1040, width() - pad() * 2)}
+            app={app}
+            scene={m.editor()!.scene}
+            original={m.editor()!.original}
+            close={() => m.editor.set(null)}
+            saved={m.saved}
+          />
+        ) : extra() ? (
           <View class="gap-2">
             {link()}
             <Connections app={app} />
@@ -147,30 +156,9 @@ export function ModelManager(p: { app: ApplicationState }) {
           <View class="gap-5">
             <ModelDefaults app={app} m={m} width={inner} />
             <ModelLibrary app={app} m={m} width={inner} />
-            <View class="flex-row items-center gap-2">
-              <Text
-                class="flex-1 text-xs"
-                style={{ ...serif, color: c().accent }}
-              >
-                {m.error() ||
-                  m.notice() ||
-                  (m.locked("text") || m.locked("image")
-                    ? "部分模型读取失败，请刷新重试"
-                    : "")}
-              </Text>
-              {link()}
-            </View>
+            <View class="flex-row items-center gap-2">{link()}</View>
           </View>
         )}
-        {m.editor() ? (
-          <ModelDialog
-            app={app}
-            scene={m.editor()!.scene}
-            original={m.editor()!.original}
-            close={() => m.editor.set(null)}
-            saved={m.saved}
-          />
-        ) : null}
         {m.deleting() ? <DeleteDialog m={m} /> : null}
       </View>
     </CenterTheme.Provider>

@@ -28,7 +28,7 @@ export function modelDetails(code: string) {
     name: target?.provider.name || "本地部署",
   };
 }
-type TestResult = { label: string; ms: number; passed: boolean };
+type TestResult = { label: string; ms?: number; passed: boolean };
 export type Manager = ReturnType<typeof createModelManager>;
 
 export function createModelManager(app: ApplicationState) {
@@ -186,6 +186,16 @@ export function createModelManager(app: ApplicationState) {
       error.set("请先启用模型");
       return;
     }
+    if (remoteTarget(code) && !app.remote.remembered().includes(code)) {
+      tests.set(
+        new Map(tests()).set(identity(row), {
+          label: "缺少密钥",
+          passed: false,
+        }),
+      );
+      error.set("请编辑模型并填写 API Key 后重试");
+      return;
+    }
     const request = new AbortController(),
       start = Date.now();
     controller = request;
@@ -210,7 +220,7 @@ export function createModelManager(app: ApplicationState) {
     }
     try {
       if (row.scene === "text") {
-        const reply = await profiles.test(row.profile, request.signal);
+        const reply = await profiles.probe(row.profile, request.signal);
         if (!reply || controller !== request || reply.outcome === "测试已取消")
           return;
         finish(
@@ -224,7 +234,12 @@ export function createModelManager(app: ApplicationState) {
           error.set("该服务不提供兼容模型列表，请在画师中确认图像生成");
           return;
         }
-        const names = await images.retrieve(code, request.signal);
+        const names = await profiles.discover(
+          code,
+          request.signal,
+          undefined,
+          true,
+        );
         if (controller !== request) return;
         const found = names.includes(modelDetails(code).model);
         finish(found ? "列表可用" : "未验证", Date.now() - start, found);

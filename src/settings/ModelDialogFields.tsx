@@ -432,7 +432,7 @@ export function ModelDialogFields(p: Props) {
             }
             readonly={!m.host()}
           />,
-          "（仅本次运行记住，每次发送前核对。本地部署无需密钥）",
+          "（仅本次运行记住，测试和拉取会直接请求服务。本地部署无需密钥）",
           p.width,
         )}
         {!m.isImage() ? (
