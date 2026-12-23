@@ -41,3 +41,23 @@ test("离线空书架的设置中心、全部分区和恢复确认", async () =>
   await a.wait(320);
   await a.screenshot("./toast-home.png");
 });
+
+test("切换主题，保存提示边框与当前主题一致", async () => {
+  const a = await open("./App.tsx", {
+    width: 1080,
+    height: 760,
+    platform: "macos",
+    network: {},
+  });
+  await a.waitFor("尚未写入");
+  for (const theme of ["new", "yellow", "green", "dark"]) {
+    await a.press("设置");
+    await a.press("id:settings-appearance");
+    await a.press("id:settings-theme-" + theme);
+    await a.press("id:settings-save");
+    await a.waitUntil(() => !a.shows("id:settings-save"));
+    await a.waitFor("id:settingsSaved");
+    await a.wait(420);
+    await a.screenshot("./toast-" + theme + ".png");
+  }
+});

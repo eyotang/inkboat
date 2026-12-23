@@ -14,12 +14,13 @@ function DeskNotice(p: {
   warning?: boolean;
 }) {
   const entry = useTopEntry(undefined, 56);
+  const palette = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];
   const tone = () =>
     p.warning
       ? dark()
         ? { ink: "#e9b668", background: "#3b3326" }
         : { ink: "#89500f", background: "#fdf6ec" }
-      : themes[dark() ? "dark" : p.app.desk.prefs().paperTone][p.success ? "success" : "info"];
+      : palette()[p.success ? "success" : "info"];
   return (
     <View
       testID={p.testID}
@@ -30,7 +31,7 @@ function DeskNotice(p: {
         pointerEvents: "none",
         ...(p.warning ? { paddingHorizontal: 19 } : {}),
         backgroundColor: tone().background,
-        borderColor: dark() ? "#ffffff" : tone().ink + "59",
+        borderColor: palette().inputBorder,
       }}
     >
       <Glyph
