@@ -1,12 +1,10 @@
 import { test, open, expect } from "nsh/test";
-let saved: Record<string, string> = {};
-async function start(storage: Record<string, string> = {}) {
+async function start() {
   const a = await open("./App.tsx", {
     width: 1512,
     height: 875,
     platform: "macos",
     network: {},
-    storage,
   });
   await a.waitFor("尚未写入");
   await a.setViewport(1512, 875);
@@ -54,11 +52,20 @@ test("模型管理空状态、供应商和高级设置", async () => {
   await press("models-refresh");
   await a.waitFor("模型列表已刷新");
   await snap("toast-refresh");
-  saved = a.storage();
   expect(a.requests().length).toBe(0);
 });
 test("重开模型管理，选择默认、添加图像、搜索、编辑和删除确认", async () => {
-  const { a, press, snap, save, fill } = await start(saved);
+  const { a, press, snap, save, fill } = await start();
+  // Each native preview has its own SQLite directory. Seed through the UI.
+  await press("models-add");
+  await press("model-provider-local");
+  await fill("text");
+  await save();
+  await a.press("我的作品");
+  await a.press("模型管理");
+  await press("models-refresh");
+  await a.waitFor("模型列表已刷新");
+  await a.waitUntil(() => !a.shows("id:modelNotice"));
   await a.waitFor("云舟写作");
   await snap("configured");
   await press("models-default-workflow_book");
