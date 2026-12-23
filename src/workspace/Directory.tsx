@@ -244,7 +244,6 @@ export function Directory(p: {
               </Button>
             </View>
           ) : null}
-          {m.notice() ? <Text class={muted}>{m.notice()}</Text> : null}
           <View class="flex-row h-8 items-center gap-0.5">
             <Text class={"flex-1 " + muted} style={{ fontFamily: serif }}>
               目录

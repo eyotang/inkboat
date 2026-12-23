@@ -288,7 +288,8 @@ export function WritingFontPanel(p: {
   const maxHeight = () => windowSize().height - p.top - 10;
   async function pick(id: string) {
     hide();
-    await fonts.select(id);
+    const ok = await fonts.select(id);
+    app.toast.show("fontSwitch", fonts.message(), ok ? "success" : "warning");
   }
   return (
     <View class="absolute inset-0">
@@ -375,11 +376,6 @@ export function WritingFontPanel(p: {
               </Button>
               <ColorsButton app={app} open={() => menu.set("colors")} />
             </View>
-            {fonts.message() ? (
-              <Text class="mb-2 text-xs" style={{ color: theme().secondary }}>
-                {fonts.message()}
-              </Text>
-            ) : null}
             <Dimension
               app={app}
               field="fontSize"

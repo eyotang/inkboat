@@ -167,7 +167,6 @@ function Workbench(p: Props & { back: () => void }) {
           />
         </View>
       </View>
-      {m.message() ? <Text class={ink}>{m.message()}</Text> : null}
       {d.reportOpen() && d.plan().workbenchReview && !p.app.remote.pending() ? (
         <StudyReportDrawer
           report={d.plan().workbenchReview!}
@@ -291,13 +290,12 @@ export function StudyPage(p: Props) {
     m.discardFile();
     work.set(false);
   }
+  p.app.toast.bind("studyNotice", m.message);
+  p.app.toast.bind("studyWindowNotice", m.breakdown.windows.notice);
   cleanup(m.discardFile);
   cleanup(m.breakdown.windows.watch());
   return (
     <View class="gap-3 pb-8">
-      {m.breakdown.windows.notice() ? (
-        <Text class={ink}>{m.breakdown.windows.notice()}</Text>
-      ) : null}
       {work() ? (
         <Workbench app={p.app} back={back} />
       ) : (

@@ -1,3 +1,4 @@
+import { ToastHost } from "../src/overlays/ToastHost";
 import { exportArchive,pack,unpack,digest } from "../src/exchange/archive";
 import { initial } from "../src/core/library";
 import { mount, Text, View } from "nsh";
@@ -213,6 +214,7 @@ function Harness() {
         <Text>设置</Text>
       </Button>
       {app.navigation.settingsOpen() ? <SettingsCenter app={app} /> : null}
+      <ToastHost app={app} />
     </View>
   );
 }

@@ -49,7 +49,7 @@ export function SelectionMenu(p: MenuProps) {
   const people = app.assistant.voices;
   const chosen = signal("");
   effect(() => {
-    const text = rewrite.status() || app.wordLibrary.message();
+    const text = rewrite.status();
     if (!text) return;
     p.notify(text);
     const timer = setTimeout(() => {

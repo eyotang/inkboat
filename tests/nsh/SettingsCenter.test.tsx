@@ -83,6 +83,8 @@ test("从即时页关闭只丢弃草稿，回到原书架，快捷键不穿透",
   await a.press("id:settings-sensitive");
   await a.type("id:lexiconWord", "北岸");
   await a.press("id:lexiconAdd");
+  await a.waitFor("id:lexiconNotice");
+  expect(a.layout("id:lexiconNotice")!.y).toBe(16);
   await a.press("id:settings-close");
   await a.waitFor("我的书架");
   await a.waitFor("已保存");
@@ -140,6 +142,9 @@ test("主库写入失败会回滚字体和位置，保留草稿并能再次保�
   await a.press("id:settings-font-fang");
   await a.press("id:settings-save");
   await a.waitFor("设置保存失败，请检查存储空间后重试");
+  const warning = a.layout("id:settingsNotice")!;
+  expect(warning.y).toBe(16);
+  expect(Math.abs(warning.x + warning.width / 2 - options.width / 2) < 1).toBe(true);
   expect(a.storage()["editor.local.font"]).toBe("@song");
   expect(a.storage()[positionPreferenceKey]).toBe("false");
   expect(decode(a.storage()["library.v1"]).preferences.tone).toBe(1);
@@ -217,7 +222,28 @@ test("正文字体预览不改写偏好，保存系统黑体后重开仍选中",
   await a.press("id:settings-save");
   await a.waitUntil(() => !a.shows("id:settings-save"));
   expect(!!a.storage()["editor.local.font"]).toBe(false);
+  await a.waitFor("id:settingsSaved");
+  expect(a.layout("id:settingsSaved")!.y).toBe(16);
   await a.press("设置");
   await a.press("id:settings-appearance");
   expect(a.accessibility("id:settings-font-system")?.selected).toBe(true);
+});
+test("弹窗内的词库提示随设置关闭移到书架，与保存反馈从顶部排列后消失", async () => {
+  const a = await open("../../App.tsx", { ...options, storage: source() });
+  await a.waitFor("已保存");
+  await a.press("设置");
+  await a.press("id:settings-sensitive");
+  await a.type("id:lexiconWord", "烟雨渡口");
+  await a.press("id:lexiconAdd");
+  await a.waitFor("id:lexiconNotice");
+  expect(a.layout("id:lexiconNotice")!.y).toBe(16);
+  await a.press("id:settings-overview");
+  await a.press("id:settings-save");
+  await a.waitFor("id:settingsSaved");
+  const first = a.layout("id:settingsSaved")!;
+  const second = a.layout("id:lexiconNotice")!;
+  expect(first.y).toBe(16);
+  expect(second.y).toBe(first.y + first.height + 8);
+  await a.waitUntil(() => !a.shows("id:settingsSaved"));
+  expect(a.shows("id:lexiconNotice")).toBe(false);
 });

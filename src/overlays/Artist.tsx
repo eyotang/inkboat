@@ -1,3 +1,4 @@
+import { ToastHost } from "./ToastHost";
 import { TopDialog } from "../ui/TopPrompt";
 import {
   Image,
@@ -95,6 +96,7 @@ export function Artist(p: ArtistProps) {
     zoom = signal(false),
     question = signal<Confirmation | null>(null);
   const creating = () => m.main() === "create";
+  app.toast.bind("artist-feedback", m.message);
   const covered = () => app.imageModels.visible() || !!app.remote.pending();
   const canDismiss = () =>
     !app.closing.composing() &&
@@ -270,17 +272,7 @@ export function Artist(p: ArtistProps) {
             divider
           }
         >
-          <View class="flex-1">
-            {m.message() ? (
-              <Text
-                testID="artist-feedback"
-                class={note + " line-clamp-3"}
-                style={serif}
-              >
-                {m.message()}
-              </Text>
-            ) : null}
-          </View>
+          <View class="flex-1" />
           {m.generating() ? (
             <ArtistButton
               app={app}
@@ -343,6 +335,7 @@ export function Artist(p: ArtistProps) {
           </View>
         </Dialog>
       ) : null}
+      <ToastHost app={p.app} modal />
     </Dialog>
   );
 }

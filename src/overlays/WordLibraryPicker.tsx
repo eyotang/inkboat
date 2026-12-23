@@ -64,9 +64,7 @@ function Choices(p: Props) {
       height = Math.min(
         350,
         h - 24,
-        154 +
-          (results().length ? results().length * 41.5 : 42.8) +
-          (m.message() ? 25 : 0),
+        154 + (results().length ? results().length * 41.5 : 42.8),
       );
     const point = m.caret();
     const x = point?.x ?? (w - width) / 2;
@@ -191,11 +189,6 @@ function Choices(p: Props) {
           compose={composing.set}
           submit={() => insert()}
         />
-        {m.message() ? (
-          <Text class="mt-1 text-[13px]" style={{ color: theme().tint }}>
-            {m.message()}
-          </Text>
-        ) : null}
         <Scroll class="flex-1 mt-2.5">
           {results().length ? (
             results().map(option)

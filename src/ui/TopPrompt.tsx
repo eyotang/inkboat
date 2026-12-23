@@ -8,8 +8,9 @@ import {
 } from "nsh";
 import { Dialog, type DialogProps } from "nsh/base";
 
-// Keep the final layout fixed. Only the card moves, never its backdrop.
-export function useTopEntry(active: () => boolean = () => true) {
+// Keep a button's center inside its hit area during entry. Noninteractive
+// toasts can travel the full distance from above the window.
+export function useTopEntry(active: () => boolean = () => true, travel = 10) {
   const progress = createAnimatedValue(1);
   effect(() => {
     if (!active() || reduceMotion()) return;
@@ -23,7 +24,7 @@ export function useTopEntry(active: () => boolean = () => true) {
       {
         translateY: progress.interpolate({
           inputRange: [0, 1],
-          outputRange: [-56, 0],
+          outputRange: [-travel, 0],
         }),
       },
     ],

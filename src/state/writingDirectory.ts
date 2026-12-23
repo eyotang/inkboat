@@ -24,21 +24,17 @@ export function createWritingDirectory(app: ApplicationState) {
   const closed = signal<string[]>([]);
   const sections = createSections(session, closing.composing, reveal);
   const menu = signal<Menu | null>(null);
-  const notice = signal("");
   const editing = signal<Section | null>(null);
   const name = signal("");
   let autoTitle: ReturnType<typeof setTimeout> | undefined;
-  let initial = "",
-    timer: ReturnType<typeof setTimeout> | undefined;
+  let initial = "";
   const target = () => editing()?.rows[0].chapter;
   const volume = () =>
     picked() ?? b().chapters[b().index]?.volume ?? order.volumes().at(-1);
   let current = c(),
     book = b();
   function notify(message: string) {
-    notice.set(message);
-    clearTimeout(timer);
-    timer = setTimeout(() => notice.set(""), 3500);
+    app.toast.show("directoryNotice", message, "warning");
     return false;
   }
   function reveal(name: string) {
@@ -86,7 +82,6 @@ export function createWritingDirectory(app: ApplicationState) {
     ),
   );
   cleanup(() => {
-    clearTimeout(timer);
     clearTimeout(autoTitle);
     order.info.close();
   });
@@ -287,7 +282,6 @@ export function createWritingDirectory(app: ApplicationState) {
     locked,
     groups,
     picked,
-    notice,
     notify,
     volume,
     collapsed,

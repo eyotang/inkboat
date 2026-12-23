@@ -116,8 +116,7 @@ function Binding(p: Props) {
 function Conversation(p: Props) {
   const c = CenterTheme(),
     m = p.app.weixin,
-    confirm = signal(false),
-    notice = signal("");
+    confirm = signal(false);
   function line(row: ReturnType<typeof m.deliveries>[number]) {
     return [
       recordTime(row.at),
@@ -135,7 +134,7 @@ function Conversation(p: Props) {
       if (result !== "failed")
         text = result === "written" ? "已复制记录摘要" : "已请求复制";
     } catch {}
-    if (entries === m.deliveries()) notice.set(text);
+    if (entries === m.deliveries()) p.app.toast.show("weixinNotice", text);
   }
   const note = () => ({
     ...centerSerif,
@@ -170,7 +169,7 @@ function Conversation(p: Props) {
               if (!confirm()) return confirm.set(true);
               m.clearLog();
               confirm.set(false);
-              notice.set("摘要已清空，私聊消息仍可查看");
+              p.app.toast.show("weixinNotice", "摘要已清空，私聊消息仍可查看", "success");
             }}
           />
           {confirm() ? (
@@ -181,7 +180,6 @@ function Conversation(p: Props) {
             />
           ) : null}
         </View>
-        {notice() ? <Text style={note()}>{notice()}</Text> : null}
         {m.deliveries().length ? (
           <Scroll class="max-h-[150px]">
             <View class="gap-1.5">

@@ -115,7 +115,7 @@ export function createSettingsDraft(app: ApplicationState) {
     const id = await fonts.importFile(file, name);
     if (!id) return false;
     change({ fontId: id });
-    message.set(fonts.message());
+    app.toast.show("fontAdded", fonts.message(), "success");
     return true;
   }
   function close() {
@@ -187,6 +187,7 @@ export function createSettingsDraft(app: ApplicationState) {
         }
       }
       app.navigation.settingsOpen.set(false);
+      app.toast.show("settingsSaved", "设置已保存", "success");
       return true;
     } catch (error) {
       if (applied && current()) {

@@ -1,3 +1,4 @@
+import { ToastHost } from "./ToastHost";
 import { interfaceFont } from "../ui/typography";
 import { isRemote } from "../core/providers";
 import {
@@ -44,6 +45,7 @@ export function BookForm(p: { app: ApplicationState }) {
     d = form.draft;
   const drawing = signal(false),
     description = signal("");
+  app.toast.bind("bookFormNotice", () => form.busy() ? "" : form.message());
   const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const accent = () => (dark() ? "#ffc1aa" : theme().accent);
   const wide = () => windowSize().width > 720;
@@ -588,11 +590,7 @@ export function BookForm(p: { app: ApplicationState }) {
         <View class="flex-1 items-start">
           {form.busy() ? (
             <Action label={"停止" + form.operation()} compact run={form.stop} />
-          ) : (
-            <Text class={/^(修改成功|AI 已|已撤销)/.test(form.message()) ? "text-sm text-[#29734a] dark:text-[#99dbaf]" : "text-sm text-[#933e2a] dark:text-[#ffc1aa]"}>
-              {form.message()}
-            </Text>
-          )}
+          ) : null}
         </View>
         <Button
           class={
@@ -627,6 +625,7 @@ export function BookForm(p: { app: ApplicationState }) {
           </Text>
         </Button>
       </View>
+      <ToastHost app={p.app} modal />
     </Dialog>
   );
 }

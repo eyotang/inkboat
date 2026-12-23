@@ -439,7 +439,6 @@ export function StudySource(p: Props & { history: boolean }) {
           </Text>
         </Button>
       </View>
-      {m.message() ? <Text class={ink}>{m.message()}</Text> : null}
       {session.data().books.filter(owner=>m.breakdown.notices().has(owner)).map(owner=>
         <Text class={ink}>《{bookLabel(session.data(),owner)}》{m.breakdown.notices().get(owner)}</Text>
       )}

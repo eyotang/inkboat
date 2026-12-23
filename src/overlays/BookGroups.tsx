@@ -1,3 +1,4 @@
+import { ToastHost } from "./ToastHost";
 import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { Button, Input, Select } from "nsh/base";
@@ -392,6 +393,7 @@ export function BookGroups(p: {
           </Button>
         </View>
       ) : null}
+      <ToastHost app={p.app} modal />
     </TopDialog>
   );
 }

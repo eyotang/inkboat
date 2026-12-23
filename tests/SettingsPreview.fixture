@@ -28,4 +28,16 @@ test("离线空书架的设置中心、全部分区和恢复确认", async () =>
       }
     }
   }
+  await a.press("id:settings-reset-cancel");
+  await a.press("id:settings-sensitive");
+  await a.type("id:lexiconWord", "烟雨渡口");
+  await a.press("id:lexiconAdd");
+  await a.waitFor("id:lexiconNotice");
+  await a.wait(300);
+  await a.screenshot("./toast-dialog.png");
+  await a.press("id:settings-overview");
+  await a.press("id:settings-save");
+  await a.waitFor("id:settingsSaved");
+  await a.wait(320);
+  await a.screenshot("./toast-home.png");
 });

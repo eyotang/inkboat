@@ -135,6 +135,7 @@ export function InspirationPanel(p: Props) {
     m = app.inspirationPanel;
   const filter = signal(false),
     limit = signal(24);
+  app.toast.bind("inspirationNotice", () => m.draft() ? "" : m.message());
   cleanup(app.closing.beforeLeave(m.flush));
   cleanup(() => {
     if (m.composing()) app.closing.composing.set(false);
@@ -233,7 +234,7 @@ export function InspirationPanel(p: Props) {
           </View>
         </Scroll>
       ) : null}
-      {m.message() ? (
+      {m.message() && m.draft() ? (
         <View class="flex-row items-center gap-1 px-3 py-1">
           <Text class={small + " flex-1"}>{m.message()}</Text>
           {m.draft() ? (

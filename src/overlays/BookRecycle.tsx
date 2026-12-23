@@ -28,14 +28,16 @@ export function BookRecycle(p: {
   const current = () => Math.max(0, Math.min(offset(), pages() - 1));
   const start = () => current() * pageSize;
   const rows = () => data().trash.slice(start(), start() + pageSize);
-  const notice = signal("");
   function purge() {
     const entry = p.removal();
     if (!entry) return;
-    notice.set(
-      catalog.purgeBook(entry)
+    const ok = catalog.purgeBook(entry);
+    p.app.toast.show(
+      "recycleNotice",
+      ok
         ? "已从当前书库彻底删除"
         : "回收站已变化，请重新确认",
+      ok ? "success" : "warning",
     );
     offset.set(current());
     p.choose(null);
@@ -78,14 +80,6 @@ export function BookRecycle(p: {
             minHeight: Math.max(0, Math.min(324, windowSize().height - 90)),
           }}
         >
-          {notice() ? (
-            <Text
-              class="text-sm"
-              style={{ ...serif, color: theme().secondary }}
-            >
-              {notice()}
-            </Text>
-          ) : null}
           <Scroll
             class="grow shrink"
             style={{
@@ -169,7 +163,7 @@ export function BookRecycle(p: {
                         onPress={() => {
                           const index = data().trash.indexOf(entry);
                           if (index >= 0) catalog.restore(index);
-                          notice.set("");
+                          p.app.toast.dismiss("recycleNotice");
                           offset.set(current());
                         }}
                       >

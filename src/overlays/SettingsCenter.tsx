@@ -1,3 +1,4 @@
+import { ToastHost } from "./ToastHost";
 import { TopDialog } from "../ui/TopPrompt";
 import { SpeechReview } from "./SpeechReview";
 import {
@@ -83,6 +84,7 @@ export function SettingsCenter(p: { app: ApplicationState }) {
     draft = createSettingsDraft(app),
     tab = signal<Section>("overview"),
     reset = signal(false);
+  app.toast.bind("settingsNotice", draft.message, "warning");
   let viewport: ScrollRef | undefined;
   const blocked = () =>
     draft.saving() || app.closing.composing() || !!app.reading.cloud.pending();
@@ -386,9 +388,7 @@ export function SettingsCenter(p: { app: ApplicationState }) {
           ) : (
             <>
               {button("reset", "恢复默认", () => reset.set(true))}
-              <Text class="flex-1 text-xs" style={{ color: c().accent }}>
-                {draft.message()}
-              </Text>
+              <View class="flex-1" />
               {button("cancel", "取消", close)}
               {button(
                 "save",
@@ -451,6 +451,7 @@ export function SettingsCenter(p: { app: ApplicationState }) {
             </View>
           </TopDialog>
         ) : null}
+        <ToastHost app={p.app} modal />
       </Dialog>
     </CenterTheme.Provider>
   );

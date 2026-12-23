@@ -6,7 +6,18 @@
 - [统一命令](scripts/package-native.mjs)从 [release.ts](src/core/release.ts)读取版本。按[工作流](.github/workflows/desktop.yml)在匹配的主机上构建。不得把 macOS 文件改名冒充其他平台包，不得把仅在 Ubuntu 上验证过的结果写成 Omarchy 实机验收。
 - 发版前核对版本标签、原生架构、安装与启动记录，在合并六份产物的目录执行 `node scripts/package-native.mjs --target all --verify`。明确注明签名、公证和平台功能差异。不要将签名密钥、用户书库、构建缓存、安装包提交到 Git。分支构建仅上传 Actions 产物。有同名发布说明的版本标签会在验证通过后创建草稿。正式发布 Release 需用户授权。
 
-## 测试与提示
+## 测试
 
 - Node 测试放在 `tests/*.spec.mjs`，运行 `node --test tests/*.spec.mjs`。NSH 界面测试和模拟窗口放在 `tests/nsh/`，运行 `bash scripts/test-nsh.sh`。原生测试模板放在 `tests/`，不在根目录新增测试文件。
-- 提示与确认框使用 [TopPrompt](src/ui/TopPrompt.tsx) 从顶部居中出现，短消息在写作台顶部依次排列。模型测试、配置与刷新在页内完成。菜单和输入建议跟随操作位置。
+
+## 顶部 Toast
+
+- 保存、复制、删除等操作的短反馈统一调用 [app.toast.show](src/state/toasts.ts)，传入稳定的功能 ID、消息和可选的 `success` 或 `warning`。已有响应式消息可用 `app.toast.bind` 绑定。避免在底栏、侧栏或按钮旁重复显示同一提示。
+- [ToastHost](src/overlays/ToastHost.tsx) 在窗口顶部居中显示，距顶 16px，间距 8px，最多同时显示三条。相同 ID 的消息更新内容并重新计时。普通和成功提示显示 3 秒，警告显示 5 秒。沿用独立计时的旧提示由原模块负责关闭。
+- 普通页面复用[工作区](src/workspace/Workspace.tsx)的提示层。需要反馈的 NSH Dialog 在内部挂载 `<ToastHost app={app} modal />`，由最上层弹窗显示。提示不抢焦点、不拦截点击、不挤占页面布局。遵循系统减少动态效果设置。
+- 需要用户决定的操作使用 [TopPrompt](src/ui/TopPrompt.tsx) 顶部确认框。持续任务进度、需处理的表单错误和保存失败的恢复操作保留在上下文中。模型测试、配置与刷新在页内完成。菜单和输入建议跟随操作位置。
+- 修改提示行为时运行[设置中心测试](tests/nsh/SettingsCenter.test.tsx)，用 [Mac 原生预览](scripts/native-settings.mjs) 检查弹窗内外的层级、堆叠和操作穿透。
+
+## 提交与推送
+
+- 每次推送前按功能模块整理尚未推送的提交，同一功能的实现、测试和文档合并提交，避免中间修补和无关提交。保留已推送的历史。

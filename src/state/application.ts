@@ -1,3 +1,4 @@
+import { createToasts } from "./toasts";
 import { createChapterSnapshots } from "./chapterSnapshots";
 import { createQuickNote } from "./quickNote";
 import { createWritingScreen } from "./writingScreen";
@@ -260,6 +261,7 @@ export function createApplication(
     assistant.selection,
   );
   return {
+    toast: createToasts(),
     layout,
     session,
     naming: createNaming(

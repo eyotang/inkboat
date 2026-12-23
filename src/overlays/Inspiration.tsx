@@ -36,17 +36,18 @@ function Compose(p: Layout) {
   const s = p.app.sparks,
     m = p.m;
   const value = s.draft;
-  const warning = signal("");
+  const warn = (text: string) =>
+    p.app.toast.show("inspirationInput", text, "warning");
   function submit() {
     if (!withoutTag(value())) {
-      warning.set("请输入灵感内容");
+      warn("请输入灵感内容");
       return;
     }
     if (value().length > 500) {
-      warning.set("内容请控制在 500 字符以内");
+      warn("内容请控制在 500 字符以内");
       return;
     }
-    warning.set("");
+    warn("");
     m.search("");
     m.cards.removed.set(false);
     s.save(m.cards.global());
@@ -78,7 +79,7 @@ function Compose(p: Layout) {
         tags={m.tags}
         compose={p.app.closing.composing.set}
         change={(v) => {
-          warning.set("");
+          warn("");
           s.message.set("");
           value.set(v);
         }}
@@ -86,9 +87,6 @@ function Compose(p: Layout) {
       <View class="flex-row items-center gap-2">
         <Text class={"flex-1 line-clamp-1 " + note}>
           {tagOf(value()) ? "标签 · " + tagOf(value()) : ""}
-        </Text>
-        <Text class={note}>
-          {warning() || (s.message() === "灵感已保存" ? s.message() : "")}
         </Text>
         <Button
           class={
@@ -206,9 +204,6 @@ function Ideas(p: Layout) {
               run={s.generate}
             />
           </View>
-        ) : null}
-        {s.message() && s.message() !== "灵感已保存" ? (
-          <Text class={note}>{s.message()}</Text>
         ) : null}
       </View>
     </View>
@@ -466,7 +461,6 @@ function List(p: Layout) {
           <Tab m={m} name={name} count={n} width={p.width} />
         ))}
       </View>
-      {m.message() ? <Text class={note}>{m.message()}</Text> : null}
       {!m.rows().length ? (
         <Text class={"text-center py-6 " + note}>
           {m.cards.query()
@@ -499,6 +493,8 @@ function List(p: Layout) {
 export function Inspiration(p: Props) {
   const { app } = p;
   const m = createInspiration(app.session, app.navigation, app.assistant);
+  app.toast.bind("inspirationList", m.message);
+  app.toast.bind("inspirationSave", app.sparks.message);
   cleanup(m.finish);
   cleanup(
     app.closing.beforeLeave(() => {

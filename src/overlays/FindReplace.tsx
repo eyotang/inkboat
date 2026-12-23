@@ -108,6 +108,7 @@ export function FindReplace(p: Props) {
   const { app } = p,
     m = app.find,
     theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
+  app.toast.bind("findNotice", m.notice);
   const height = signal(203),
     measured = signal(0),
     narrow = () => windowSize().width <= 520;
@@ -417,16 +418,6 @@ export function FindReplace(p: Props) {
         {m.readOnly() ? (
           <Text style={serif} class={muted}>
             当前正文暂不可替换，可继续查找。
-          </Text>
-        ) : null}
-        {m.notice() ? (
-          <Text
-            style={serif}
-            testID="findNotice"
-            class={muted + " leading-5"}
-            role="status"
-          >
-            {m.notice()}
           </Text>
         ) : null}
         {m.result() ? (

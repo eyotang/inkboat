@@ -20,6 +20,7 @@ export function CenterCache(p: {
     m.cancel();
     void m.refresh();
   });
+  p.app.toast.bind("cacheNotice", () => details() ? "" : m.status());
   cleanup(m.cancel);
   const action = (
     label: string,
@@ -106,15 +107,6 @@ export function CenterCache(p: {
             m.busy() || m.measuring() || !m.keys(),
           )}
         </View>
-        {m.status() && !details() ? (
-          <Text
-            role="status"
-            class="mt-2 text-[13px]"
-            style={{ color: c().accent }}
-          >
-            {m.status()}
-          </Text>
-        ) : null}
       </CenterCard>
       {details() ? (
         <StorageSpace cache={m} onBackups={p.onBackups} detailsOnly />

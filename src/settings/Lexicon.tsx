@@ -1,6 +1,5 @@
 import { interfaceFont } from "../ui/typography";
-import { TopCard } from "../ui/TopPrompt";
-import { Overlay, cleanup, computed, signal, Text, View } from "nsh";
+import { computed, signal, Text, View } from "nsh";
 import { Button, Input, Select, Tooltip } from "nsh/base";
 import { CenterTheme } from "./CenterParts";
 import { dark, feedback } from "../ui/Action";
@@ -57,19 +56,10 @@ export function Lexicon(p: {
     prefs = desk.prefs;
   const input = signal(""),
     type = signal(1),
-    notice = signal(""),
-    success = signal(false),
     composing = signal(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
   function notify(text: string, ok = false) {
-    success.set(ok);
-    if (timer) clearTimeout(timer);
-    notice.set(text);
-    if (text) timer = setTimeout(() => notice.set(""), 3000);
+    p.app.toast.show("lexiconNotice", text, ok ? "success" : "warning");
   }
-  cleanup(() => {
-    if (timer) clearTimeout(timer);
-  });
   const custom = computed(() => lexiconWords(desk.dictionary()));
   const excluded = computed(() => new Set(prefs().disabledTerms));
   const disabled = (word: string) => excluded().has(word);
@@ -338,27 +328,6 @@ export function Lexicon(p: {
           </View>
         ))}
       </View>
-      {notice() ? (
-        <Overlay
-          class="absolute left-3 right-3 top-0 items-center"
-          style={{ pointerEvents: "none" }}
-        >
-          <TopCard>
-            <Text
-              role="status"
-              style={font}
-              class={
-                "text-[13px] rounded border px-3 py-2 " +
-                (success()
-                  ? "bg-[#f0f9eb] border-[#e1f3d8] text-[#477e30]"
-                  : "bg-[#fdf6ec] border-[#faecd8] text-[#935d16]")
-              }
-            >
-              {notice()}
-            </Text>
-          </TopCard>
-        </Overlay>
-      ) : null}
     </View>
   );
 }

@@ -262,11 +262,6 @@ export function SelectionTools(p: {
       {p.collect ? (
         <FormatButton label="加入灵感" run={() => p.collect?.("灵感")} />
       ) : null}
-      {p.app.wordLibrary.message() ? (
-        <Text class="text-xs dark:text-white">
-          {p.app.wordLibrary.message()}
-        </Text>
-      ) : null}
       <FormatButton label="清除选择" run={p.dismiss} />
     </View>
   );

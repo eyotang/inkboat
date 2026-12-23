@@ -276,11 +276,6 @@ export function WordLibrary(p: { app: App }) {
             <WordForm app={app} editing={form} cancel={cancel} />
           ))
         : null}
-      {m.message() ? (
-        <Text class="mt-2 text-[13px]" style={{ color: theme().tint }}>
-          {m.message()}
-        </Text>
-      ) : null}
       <Text
         class="pt-[18px] pb-2 text-[13px]"
         style={{ color: theme().secondary }}
