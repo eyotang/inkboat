@@ -14,7 +14,7 @@ import {
   type ComposerProps,
   type Composer,
 } from "../state/modelComposer";
-import { feedback, dark } from "../ui/Action";
+import { feedback } from "../ui/Action";
 import { Glyph, type IconName } from "../ui/Glyph";
 import { ProviderIcon } from "../ui/ProviderIcon";
 import { CenterTheme, centerColors, centerSerif as serif } from "./CenterParts";
@@ -102,127 +102,6 @@ function Providers(p: { m: Composer; width: number }) {
     </View>
   );
 }
-function Status(p: { m: Composer; width: number }) {
-  const tiny = () => p.width < 380;
-  const m = p.m,
-    c = CenterTheme(),
-    r = m.result;
-  const tone = () => (m.job() ? "warning" : (r()?.kind ?? "idle"));
-  const color = () =>
-    ({
-      idle: c().ink,
-      ok: dark() ? "#b8e1c3" : "#246438",
-      error: dark() ? "#ffbbab" : "#8f261f",
-      warning: dark() ? "#f0d6a7" : "#8d5913",
-    })[tone()];
-  const icon = () =>
-    m.job()
-      ? "clock"
-      : r()?.kind === "error"
-        ? "close"
-        : r()?.kind === "ok"
-          ? "tick"
-          : "signal";
-  const headline = () =>
-    m.job() === "list"
-      ? "正在拉取"
-      : m.job()
-        ? "正在测试"
-        : (r()?.title ?? "等待测试");
-  const hint = () =>
-    m.job()
-      ? (m.isImage() || m.job() === "list"
-          ? "正在检查模型列表"
-          : "等待模型回复") +
-        "，" +
-        m.elapsed() +
-        " 秒"
-      : (r()?.message ??
-        (m.isSD()
-          ? "SD WebUI 不提供兼容模型列表，生成时连接本机服务"
-          : m.isImage()
-            ? "仅检查模型列表，不生成图片，不验证生图效果"
-            : "请求一句简短回复，可能产生少量模型用量"));
-  const meta = () => [
-    ...(!m.isImage()
-      ? [["Token 用量", r()?.tokens == null ? "未获取" : String(r()!.tokens)]]
-      : []),
-    ["耗时", (r()?.duration ?? 0) + " ms"],
-    ["时间", r()?.time ?? ""],
-    ["地址", r()?.address ?? ""],
-  ];
-  return (
-    <View
-      testID="model-status"
-      class={
-        "flex-row items-center rounded-lg border gap-3.5 px-3 " +
-        (compact() ? "py-1.5" : "py-2.5")
-      }
-      style={{
-        backgroundColor: tone() === "idle" ? c().control : color() + "0b",
-        borderColor: tone() === "idle" ? c().edge : color() + "55",
-      }}
-    >
-      {!tiny() ? (
-        <View
-          class="items-center justify-center rounded-full w-7 h-7 border"
-          style={{ borderColor: color() }}
-        >
-          <Glyph name={icon()} size={14} color={color()} />
-        </View>
-      ) : null}
-      <View class="flex-1 gap-0.5">
-        <Text
-          class="font-bold text-[13px] leading-[19px]"
-          style={{ ...serif, color: color() }}
-        >
-          {headline()}
-        </Text>
-        <Text
-          class="text-xs leading-[19px] line-clamp-2"
-          style={{ ...serif, color: color() }}
-        >
-          {hint()}
-        </Text>
-        {r()?.reply ? (
-          <Text class="line-clamp-2 text-xs" style={{ color: c().ink }}>
-            模型回复：{r()!.reply}
-          </Text>
-        ) : null}
-        {r()?.time && p.width < 880 && !compact() ? (
-          <Text class="text-[11px] line-clamp-2" style={{ color: c().muted }}>
-            {meta()
-              .map((entry) => entry.join(" "))
-              .join("  ")}
-          </Text>
-        ) : null}
-      </View>
-      {r()?.time && p.width >= 880 ? (
-        <View
-          class="flex-row gap-3.5 items-center"
-          style={{ maxWidth: p.width * 0.65 }}
-        >
-          {meta().map(([label, value]) => (
-            <View class="flex-row items-center gap-1">
-              <Text
-                class="text-xs opacity-75"
-                style={{ ...serif, color: color() }}
-              >
-                {label}
-              </Text>
-              <Text
-                class="text-xs max-w-[216px] line-clamp-1"
-                style={{ ...serif, color: color() }}
-              >
-                {value}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
 function Footer(p: { m: Composer; width: number }) {
   const tiny = () => p.width < 380,
     narrow = () => p.width < 560;
@@ -278,7 +157,6 @@ function Footer(p: { m: Composer; width: number }) {
       }
       style={{ borderColor: c().border }}
     >
-      <Status m={m} width={p.width} />
       <View class="flex-row flex-wrap items-center gap-2 justify-between">
         <Button
           testID="model-enabled"
@@ -432,6 +310,21 @@ export function ModelEditor(p: ComposerProps & { width: number }) {
                 "支持预设地址与本机接口，API Key 保存在本机",
               )}
               <ModelDialogFields m={m} width={p.width - 30} />
+              {m.result()?.kind === "ok" ? (
+                <View testID="model-test-details" class="gap-1">
+                  <Text class="text-xs" style={{ color: c().muted }}>
+                    耗时 {m.result()!.duration} ms
+                    {m.result()!.tokens != null
+                      ? " · Token 用量 " + m.result()!.tokens
+                      : ""}
+                  </Text>
+                  {m.result()!.reply ? (
+                    <Text class="line-clamp-2 text-xs" style={{ color: c().ink }}>
+                      模型回复：{m.result()!.reply}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           </View>
         </Scroll>

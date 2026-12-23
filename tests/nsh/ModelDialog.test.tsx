@@ -76,6 +76,9 @@ type App = Awaited<ReturnType<typeof start>>;
 const profiles = (a: App) => readProfiles(a.storage()[textKey] ?? null);
 const images = (a: App) => readImageSettings(a.storage()[imageKey]);
 function assertToast(a: App) {
+  expect(a.count("id:modelNotice")).toBe(1);
+  expect(a.shows("id:model-status")).toBe(false);
+  expect(a.shows("请核对连接信息")).toBe(false);
   const box = a.layout("id:modelNotice")!;
   expect(box.y).toBe(16);
   expect(Math.abs(box.x + box.width / 2 - options.width / 2) < 1).toBe(true);
@@ -168,9 +171,8 @@ test("原生 Ollama 拉取、选择、附加参数与用量，保存和编辑保
   await a.press("id:model-wait");
   await a.press("10 分钟");
   await a.press("id:model-test");
-  await a.waitFor("测试成功");
-  assertToast(a);
   await a.waitFor("模型已返回有效回复，测试成功");
+  assertToast(a);
   await a.waitFor("模型回复：本机已收到");
   expect(a.requests().length).toBe(2);
   const payload = JSON.parse(a.requests()[1].body!);
@@ -214,9 +216,8 @@ test("云端拉取和测试留在页内，密钥、模型回显和正文不进�
   expect(a.requests()[0].headers.authorization).toBe("Bearer " + synthetic);
   await a.press("id:model-test");
   privateProbe(a);
-  await a.waitFor("测试成功");
-  assertToast(a);
   await a.waitFor("模型已返回有效回复，测试成功");
+  assertToast(a);
   expect(a.requests()[1].headers.authorization).toBe("Bearer " + synthetic);
   expect(a.requests()[1].body!.includes(privateText)).toBe(false);
   expect(a.requests()[1].body!.includes(synthetic)).toBe(false);
@@ -232,6 +233,9 @@ test("云端拉取和测试留在页内，密钥、模型回显和正文不进�
   await a.press("忘记密钥");
   await a.press("id:model-test");
   await a.waitFor("请填写 API Key 后重试");
+  assertToast(a);
+  expect(a.count("text:请填写 API Key 后重试")).toBe(1);
+  expect(a.shows("id:model-test-details")).toBe(false);
   privateProbe(a);
   expect(a.requests().length).toBe(3);
   const b = await start(a.storage());
@@ -263,7 +267,7 @@ test("图像模型拉取与测试仅查列表，保存后编辑可禁用", async
   await a.press("fixture-alt");
   await a.press("id:model-test");
   privateProbe(a);
-  await a.waitFor("服务检查完成");
+  await a.waitFor("模型列表可访问，已找到此模型。尚未验证生图，本次未生成图片");
   assertToast(a);
   expect(a.requests().length).toBe(2);
   for (const req of a.requests()) {
@@ -294,21 +298,22 @@ test("兼容接口编辑时中止上次测试，迟到答复不更新状态，�
   await a.waitFor("local-v1");
   await a.press("local-v1");
   await a.press("id:model-test");
-  await a.waitFor("正在测试");
+  await a.waitFor("等待模型回复");
   await a.press("id:model-cancel");
   await a.waitFor("已取消测试");
   assertToast(a);
   await a.press("id:model-test");
-  await a.waitFor("正在测试");
+  await a.waitFor("等待模型回复");
   await a.press("id:model-provider-claude");
   await a.wait(760);
-  expect(a.shows("测试成功")).toBe(false);
-  expect(a.shows("等待测试")).toBe(true);
+  expect(a.shows("模型已返回有效回复，测试成功")).toBe(false);
+  expect(a.shows("id:model-test-details")).toBe(false);
   await a.waitFor("配置已修改，旧测试已取消");
   assertToast(a);
   await fill(a, "extra", '{"headers":{"Authorization":"blocked"}}');
   await a.press("id:model-save");
-  await a.waitFor("请核对连接信息");
+  await a.waitFor("额外请求参数含禁用字段、超限值或当前接口不支持的选项");
+  assertToast(a);
   expect(a.storage()[textKey]).toBe(undefined);
   expect(a.requests().every((r) => r.url.startsWith(local + "/"))).toBe(true);
 });

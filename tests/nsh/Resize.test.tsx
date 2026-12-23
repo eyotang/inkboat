@@ -1,6 +1,7 @@
 import { open, test, expect } from "nsh/test";
 test("替换栏随窗口往返缩放，恢复中文原稿", async () => {
   const app = await open("../../App.tsx", {
+    clock: {},
     width: 640,
     height: 720,
     platform: "macos",
@@ -23,7 +24,9 @@ test("替换栏随窗口往返缩放，恢复中文原稿", async () => {
     expect(undo.x >= 0 && undo.x + undo.width <= width).toBe(true);
     console.log(width, rect.width, undo.x + undo.width);
     await app.press("恢复上版");
-    await app.press("确认恢复");
+    await app.waitFor("id:historyConfirm");
+    await app.clock!.runFor(250);
+    await app.press("id:historyConfirm");
     expect(app.value("id:draft")).toBe("江雾散尽，渡口来信。");
     await app.press("替换");
   }

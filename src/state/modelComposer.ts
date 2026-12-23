@@ -50,8 +50,6 @@ type Outcome = {
   reply?: string;
   tokens?: number;
   duration?: number;
-  time?: string;
-  address?: string;
   tested?: boolean;
 };
 export const ollama = "http://127.0.0.1:11434";
@@ -154,7 +152,6 @@ export function createModelComposer(p: ComposerProps) {
     advanced = signal(false);
   const result = signal<Outcome | undefined>(undefined),
     job = signal<"" | "test" | "list">(""),
-    elapsed = signal(0),
     saving = signal(false);
   const codes = signal<string[]>([]),
     expanded = signal(false),
@@ -182,7 +179,7 @@ export function createModelComposer(p: ComposerProps) {
   }
   // Keep response bodies, keys and endpoint details inside the editor.
   function report(value: Outcome) {
-    result.set(value);
+    result.set(value.tested ? value : undefined);
     const ok = value.kind === "ok";
     const text = value.kind === "idle"
       ? value.title
@@ -274,7 +271,8 @@ export function createModelComposer(p: ComposerProps) {
     });
   }
   function error(message: string): undefined {
-    report({ title: "请核对连接信息", message, kind: "error" });
+    result.set(undefined);
+    app.toast.show("modelNotice", message, "warning");
   }
   function routeError() {
     const d = draft(),
@@ -379,7 +377,7 @@ export function createModelComposer(p: ComposerProps) {
         scene,
         row.code,
         original?.code,
-        last?.tested
+        last
           ? {
               label: passed ? "已通过" : last.title,
               passed,
@@ -417,18 +415,13 @@ export function createModelComposer(p: ComposerProps) {
     if (host() && !key().trim() && !remote.remembered().includes(code))
       return error("请填写 API Key 后重试");
     const request = (pending = new AbortController()),
-      start = Date.now(),
-      address = base();
+      start = Date.now();
     const current = () => pending === request && live;
     job.set(kind);
     app.toast.show(
       "modelNotice",
       kind === "list" ? "正在拉取模型…" : isImage() ? "正在检查模型列表" : "等待模型回复",
     );
-    elapsed.set(0);
-    const ticker = setInterval(() => {
-      if (current()) elapsed.set(Math.floor((Date.now() - start) / 1000));
-    }, 1000);
     const timeout =
       !row || isImage()
         ? setTimeout(() => {
@@ -447,9 +440,7 @@ export function createModelComposer(p: ComposerProps) {
         report({
           ...value,
           tested: kind === "test" && value.kind !== "idle",
-          time: new Date().toTimeString().slice(0, 8),
           duration: value.duration ?? Date.now() - start,
-          address,
         });
     };
     try {
@@ -531,7 +522,6 @@ export function createModelComposer(p: ComposerProps) {
           kind: "error",
         });
     } finally {
-      clearInterval(ticker);
       if (timeout !== undefined) clearTimeout(timeout);
       if (current()) {
         pending = undefined;
@@ -550,7 +540,6 @@ export function createModelComposer(p: ComposerProps) {
     composing,
     codes,
     job,
-    elapsed,
     result,
     saving,
     host,
