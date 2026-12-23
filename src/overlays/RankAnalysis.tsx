@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { rankMetric, heat, metricDelta } from "../core/charts";
 import { Text, View } from "nsh";
 import { Action } from "../ui/Action";
@@ -66,7 +67,7 @@ export function RankAnalysis(p: {
         }
       >
         <View class="gap-1">
-          <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+          <Text class={heading} style={{ fontFamily: interfaceFont }}>
             数据分析
           </Text>
           <Text class={small}>{m.analysisSubtitle()}</Text>

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { Button, Input, Select } from "nsh/base";
 import { View, Text, Scroll, signal, windowSize, keymap, cleanup } from "nsh";
@@ -17,7 +18,7 @@ export type BookDialog =
   | "移动分组"
   | "删除作品";
 
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const panelLine = "border-[#998e7840]";
 const field =
   "rounded border border-[#bfb6ab] dark:border-[#766958] bg-[#fffefa] dark:bg-[#292722] focus:border-[#a63324] dark:focus:border-[#ffc4aa]";

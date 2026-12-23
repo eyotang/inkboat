@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Canvas, View, Text } from "nsh";
 import ring from "../../assets/desk/ink-ring-mask.webp";
 import brush from "../../assets/desk/footer-brush-divider.webp";
@@ -8,7 +9,7 @@ import { dark } from "../ui/Action";
 import { colors } from "./Skin";
 
 type Props = { app: ApplicationState };
-const serif = "Songti SC";
+const serif = interfaceFont;
 
 export function PlanPaper() {
   return (

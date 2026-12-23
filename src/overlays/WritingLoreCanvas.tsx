@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Overlay } from "nsh";
 import { TopCard } from "../ui/TopPrompt";
 import { Text, View, cleanup, windowSize, computed } from "nsh";
@@ -23,7 +24,7 @@ import {
 const stroke = " border border-[#8778644d] dark:border-[#a69b8b55]";
 const row = "flex-row items-center flex-wrap gap-2";
 const text = (p: CanvasProps, size = 12, secondary = false) => ({
-  fontFamily: "Songti SC",
+  fontFamily: interfaceFont,
   fontSize: size,
   color: secondary ? palette(p).secondary : palette(p).ink,
 });

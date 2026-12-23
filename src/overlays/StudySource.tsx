@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { historyEntry, filterHistory } from "../core/studyHistory";
 import { bookDate } from "./BookArt";
 import { studyImportSummary } from "../core/studyImport";
@@ -414,7 +415,7 @@ export function StudySource(p: Props & { history: boolean }) {
             class="font-bold"
             style={{
               fontSize: compact() ? 20 : stacked() ? 25 : 30,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               color: palette().ink,
             }}
           >

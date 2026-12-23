@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Scroll,
   View,
@@ -187,7 +188,7 @@ export function MyBooks(p: { app: ApplicationState }) {
       <Text
         class="text-sm"
         style={{
-          fontFamily: "Songti SC",
+          fontFamily: interfaceFont,
           fontSize: icon === "nib" ? 15 : 14,
           fontWeight: primary ? "700" : "500",
           color: primary
@@ -276,7 +277,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                 testID="findBooks"
                 class="flex-1 h-9 text-sm"
                 style={{
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   fontSize: 13,
                   color: colors().ink,
                   placeholderColor: colors().secondary + "bb",
@@ -371,7 +372,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                     style={{
                       color: colors().ink,
                       maxWidth: 118,
-                      fontFamily: "Songti SC",
+                      fontFamily: interfaceFont,
                     }}
                   >
                     {t.label}
@@ -461,7 +462,7 @@ export function MyBooks(p: { app: ApplicationState }) {
               class="text-xl font-bold mb-3"
               style={{
                 color: colors().ink,
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 letterSpacing: 2,
               }}
             >
@@ -469,7 +470,7 @@ export function MyBooks(p: { app: ApplicationState }) {
             </Text>
             <Text
               class={body + " text-center opacity-80 mb-8"}
-              style={{ fontFamily: "Songti SC", lineHeight: 25 }}
+              style={{ fontFamily: interfaceFont, lineHeight: 25 }}
             >
               {filtered()
                 ? "调整搜索词或分组后再看看"
@@ -497,7 +498,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                     style={{
                       color: colors().ink,
                       fontSize: 17,
-                      fontFamily: "Songti SC",
+                      fontFamily: interfaceFont,
                     }}
                   >
                     {section.title}
@@ -592,7 +593,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                               style={{
                                 color: colors().ink,
                                 lineHeight: 25.2,
-                                fontFamily: "Songti SC",
+                                fontFamily: interfaceFont,
                                 letterSpacing: 1,
                               }}
                             >
@@ -609,7 +610,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                                 class="text-xs line-clamp-1"
                                 style={{
                                   color: colors().secondary,
-                                  fontFamily: "Songti SC",
+                                  fontFamily: interfaceFont,
                                 }}
                               >
                                 {item.profile?.category || "未分类"}
@@ -620,7 +621,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                               style={{
                                 color: colors().secondary,
                                 lineHeight: 22.4,
-                                fontFamily: "Songti SC",
+                                fontFamily: interfaceFont,
                               }}
                             >
                               {item.profile?.intro || ""}

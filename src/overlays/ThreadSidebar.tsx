@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { threadTitles } from "../core/threadGroups";
 import { View, Text, signal, computed, windowSize } from "nsh";
@@ -10,7 +11,7 @@ import { Field } from "../ui/Field";
 
 const ink = "text-sm text-[#332c26] dark:text-[#f2eee7]";
 const hint = "text-xs text-[#6b6156] dark:text-[#cec6bc]";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 const tone = () => (dark() ? "#e4ded5" : "#5c534c");
 const hover = "rounded-md hover:bg-[#90795a15]" + feedback;
 type App = { app: ApplicationState };

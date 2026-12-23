@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Clipboard,
   Scroll,
@@ -127,14 +128,14 @@ function Summary(p: {
           <View class="flex-1 gap-[3px]">
             <Text
               class={small}
-              style={{ color: c().muted, fontFamily: "Songti SC" }}
+              style={{ color: c().muted, fontFamily: interfaceFont }}
             >
               {label}
               {i === 3 && p.estimated ? "（含估算）" : ""}
             </Text>
             <Text
               class="font-bold text-xl leading-6 line-clamp-1"
-              style={{ color: c().ink, fontFamily: "Songti SC" }}
+              style={{ color: c().ink, fontFamily: interfaceFont }}
             >
               {grouped(number())}
             </Text>
@@ -162,7 +163,7 @@ function Segments(p: {
     active = (v: string) => p.current === v;
   return (
     <View class="flex-row items-center gap-2">
-      <Text class={small} style={{ color: c().muted, fontFamily: "Songti SC" }}>
+      <Text class={small} style={{ color: c().muted, fontFamily: interfaceFont }}>
         {p.name}
       </Text>
       <View
@@ -529,7 +530,7 @@ export function Records(p: Props) {
       style={{
         width: column(i),
         fontSize: header ? 12 : i === 4 ? 13 : 12.5,
-        fontFamily: header ? "Songti SC" : undefined,
+        fontFamily: header ? interfaceFont : undefined,
         color: header
           ? c().muted
           : i === 1
@@ -796,7 +797,7 @@ export function Records(p: Props) {
               <Text
                 class="text-[13px]"
                 accessibilityLabel="暂无调用记录"
-                style={{ color: c().muted, fontFamily: "Songti SC" }}
+                style={{ color: c().muted, fontFamily: interfaceFont }}
               >
                 暂无 AI 记录
               </Text>

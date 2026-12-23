@@ -4,7 +4,7 @@ nativePreview({
   folder: "settings-preview",
   host: "Settings",
   names:
-    "overview writing menus appearance record sync listening pet sensitive cache weixin defaults".split(
+    "overview writing menus appearance body-fang body-system record sync listening pet sensitive cache weixin defaults".split(
       " ",
     ),
 });

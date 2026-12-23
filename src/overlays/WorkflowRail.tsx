@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { WordLibrary } from "./WordLibrary";
 import { WorkflowOutline } from "./WorkflowOutline";
 import { View, Scroll, Text, effect, keymap, windowSize } from "nsh";
@@ -113,7 +114,7 @@ function Panel(p: FlowProps) {
         <Glyph name={toolIcons[f.tab()]} size={13} color={f.theme().ink} />
         <Text
           class="flex-1 font-bold text-sm"
-          style={{ fontFamily: "Songti SC", color: f.theme().ink }}
+          style={{ fontFamily: interfaceFont, color: f.theme().ink }}
         >
           {f.tab()}
         </Text>

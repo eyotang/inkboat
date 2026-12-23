@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopCard } from "../ui/TopPrompt";
 import { View, Text, Scroll, computed, signal, windowSize } from "nsh";
 import { Button, Input } from "nsh/base";
@@ -16,7 +17,7 @@ import { themes } from "../core/skin";
 
 const line = " border-[#998e7848]";
 const ink = " text-[#26211d] dark:text-[#eee9df]";
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const muted = " text-[#60584f] dark:text-[#c0b5aa]";
 const small = "text-xs" + muted;
 const heading = "text-base font-bold" + ink;

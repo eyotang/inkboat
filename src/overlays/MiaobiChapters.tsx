@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Overlay,
   View,
@@ -26,7 +27,7 @@ export function MiaobiChapters(p: {
     m = app.miaobi;
   const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const rows = computed(() => m.availableChapters(query()));
-  const serif = { fontFamily: "Songti SC" };
+  const serif = { fontFamily: interfaceFont };
   const focus = signal(false);
   let field: InputRef | undefined;
   function dismiss() {

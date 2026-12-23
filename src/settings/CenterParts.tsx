@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, context, type JSX } from "nsh";
 import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -31,7 +32,7 @@ export const centerColors = (app?: ApplicationState) => {
 export const CenterTheme = context<() => ReturnType<typeof centerColors>>(() =>
   centerColors(),
 );
-export const centerSerif = { fontFamily: "Songti SC" };
+export const centerSerif = { fontFamily: interfaceFont };
 export function CenterCard(p: {
   title: string;
   icon?: IconName;
@@ -141,6 +142,7 @@ export function CenterSwitch(p: {
   );
 }
 export function CenterOption(p: {
+  fontFamily?: string;
   label: string;
   active: boolean;
   run: () => void;
@@ -178,7 +180,10 @@ export function CenterOption(p: {
       ) : (
         <Text
           class="text-[13px]"
-          style={{ ...centerSerif, color: p.active ? c().accent : c().ink }}
+          style={{
+            fontFamily: p.fontFamily ?? interfaceFont,
+            color: p.active ? c().accent : c().ink,
+          }}
         >
           {p.label}
         </Text>

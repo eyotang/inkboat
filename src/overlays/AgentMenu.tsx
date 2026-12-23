@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { mentionLabel } from "../core/agentMentions";
 import { Text, View } from "nsh";
 import { menuTrigger } from "../core/agentMenu";
@@ -170,7 +171,7 @@ export function MentionMarks(p: Props) {
       accessible={false}
       class="absolute top-0 left-0 right-0 text-base"
       style={{
-        fontFamily: "Songti SC",
+        fontFamily: interfaceFont,
         pointerEvents: "none",
         lineHeight: 25,
         color: "#00000000",

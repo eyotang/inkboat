@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, computed, signal, windowSize, fontScale } from "nsh";
 import { Button, Slider, Select, Tooltip } from "nsh/base";
 import { Glyph, type IconName } from "../ui/Glyph";
@@ -11,7 +12,7 @@ export type ListenProps = { app: ApplicationState };
 export type Sheet = "目录" | "朗读设置";
 export const colors = (app: ApplicationState) =>
   themes[dark() ? "dark" : app.desk.prefs().paperTone];
-export const serif = { fontFamily: "Songti SC" };
+export const serif = { fontFamily: interfaceFont };
 export const compact = () => windowSize().width <= 760 * fontScale();
 const stacked = () => windowSize().width <= 480 * fontScale();
 const smallTools = () =>

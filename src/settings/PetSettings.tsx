@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Image, Text, View, signal } from "nsh";
 import { Button } from "nsh/base";
 import { Action, dark, feedback } from "../ui/Action";
@@ -26,7 +27,7 @@ export function PetSettings(p: { app: ApplicationState }) {
       </View>
       <Text
         class="font-bold text-base"
-        style={{ fontFamily: "Songti SC", color: colors().ink }}
+        style={{ fontFamily: interfaceFont, color: colors().ink }}
       >
         {title}
       </Text>

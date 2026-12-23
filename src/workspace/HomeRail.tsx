@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { icons, shortLabels } from "../ui/navigation";
 import { Scroll, Text, View, fontScale, windowSize } from "nsh";
 import { Button } from "nsh/base";
@@ -81,7 +82,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
       </View>
       <Text
         class={selected(name) ? "font-bold" : ""}
-        style={{ color: color(name), fontFamily: "Songti SC", fontSize: 15 }}
+        style={{ color: color(name), fontFamily: interfaceFont, fontSize: 15 }}
       >
         {shortLabels[name] || name}
       </Text>
@@ -110,7 +111,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
             class="font-bold"
             style={{
               fontSize: 23,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               color: colors(app).ink,
             }}
           >
@@ -125,7 +126,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
           <Text
             class="text-xs"
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 11,
               color: colors(app).secondary,
             }}

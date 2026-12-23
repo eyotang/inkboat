@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   View,
   Scroll,
@@ -108,7 +109,7 @@ function Choices(p: Props) {
             fontSize: 17,
             fontWeight: 500,
             lineHeight: 25.5,
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             color: theme().ink,
           }}
         >
@@ -152,7 +153,7 @@ function Choices(p: Props) {
           <Text
             style={{
               fontSize: 18,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontWeight: 600,
               lineHeight: 27,
               color: theme().ink,
@@ -218,7 +219,7 @@ function Choices(p: Props) {
           {["↑↓ 选择", "Enter 插入", "Esc 关闭"].map((label) => (
             <Text
               class="text-xs"
-              style={{ fontFamily: "Songti SC", color: theme().secondary }}
+              style={{ fontFamily: interfaceFont, color: theme().secondary }}
             >
               {label}
             </Text>

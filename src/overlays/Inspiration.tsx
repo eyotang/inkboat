@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Glyph, type IconName } from "../ui/Glyph";
 import { InspirationInput } from "./InspirationInput";
 import { isRemote } from "../core/providers";
@@ -53,7 +54,7 @@ function Compose(p: Layout) {
   return (
     <View class={panel} style={{ backgroundColor: palette(p.app).surface }}>
       <View class="flex-row h-[22px] items-center gap-2">
-        <Text class={title} style={{ fontFamily: "Songti SC" }}>
+        <Text class={title} style={{ fontFamily: interfaceFont }}>
           灵感输入
         </Text>
         <Text class={"flex-1 line-clamp-1 " + note}>
@@ -68,7 +69,7 @@ function Compose(p: Layout) {
       <InspirationInput
         input={{
           class: field,
-          style: { height: 130, fontFamily: "Songti SC", lineHeight: 19.2 },
+          style: { height: 130, fontFamily: interfaceFont, lineHeight: 19.2 },
           testID: "spark",
           placeholder: "在此记录一个脑洞，输入 #标签 空格生成标签...",
         }}
@@ -99,7 +100,7 @@ function Compose(p: Layout) {
         >
           <Text
             class="text-sm font-bold text-white"
-            style={{ fontFamily: "Songti SC" }}
+            style={{ fontFamily: interfaceFont }}
           >
             保存灵感
           </Text>
@@ -125,7 +126,7 @@ function Ideas(p: Layout) {
       <View class={side} style={{ backgroundColor: palette(p.app).surface }}>
         <View class="h-[22px] flex-row items-center gap-2">
           <View class={bar} />
-          <Text class={title} style={{ fontFamily: "Songti SC" }}>
+          <Text class={title} style={{ fontFamily: interfaceFont }}>
             热门素材
           </Text>
         </View>
@@ -156,7 +157,7 @@ function Ideas(p: Layout) {
       <View class={side} style={{ backgroundColor: palette(p.app).surface }}>
         <View class="h-[22px] flex-row items-center gap-2">
           <View class={bar} />
-          <Text class={title + " flex-1"} style={{ fontFamily: "Songti SC" }}>
+          <Text class={title + " flex-1"} style={{ fontFamily: interfaceFont }}>
             每日推荐灵感
           </Text>
           <Tool
@@ -168,7 +169,7 @@ function Ideas(p: Layout) {
         </View>
         <Text
           class="rounded-xl p-3 border border-[#7a302850] bg-[#7a302815] text-xs text-[#241f1b] dark:text-[#f8f5ef]"
-          style={{ lineHeight: 19, fontFamily: "Songti SC" }}
+          style={{ lineHeight: 19, fontFamily: interfaceFont }}
         >
           {s.answer() || (s.busy() ? "正在生成推荐…" : "推荐灵感待接入本地 AI")}
         </Text>
@@ -179,7 +180,7 @@ function Ideas(p: Layout) {
           onPress={s.adopt}
         >
           <Text
-            style={{ fontFamily: "Songti SC" }}
+            style={{ fontFamily: interfaceFont }}
             class="text-xs font-bold text-[#7a3028] dark:text-[#ffb7a3]"
           >
             + 采纳
@@ -294,7 +295,7 @@ function Item(p: Layout & { card: Card; index: number }) {
             testID: "inspirationEdit",
             class: field,
             autoFocus: true,
-            style: { height: 130, fontFamily: "Songti SC" },
+            style: { height: 130, fontFamily: interfaceFont },
             placeholder: "记录此刻的灵感...",
           }}
         />
@@ -309,7 +310,7 @@ function Item(p: Layout & { card: Card; index: number }) {
             <Text
               class="px-1.5 ml-0.5 line-clamp-1 rounded-md border border-[#7a30284c] bg-[#7a302829] text-[#7a3028] dark:text-[#ffb7a3] font-bold text-[13px]"
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 lineHeight: 21,
                 maxWidth: p.width * 0.45,
               }}
@@ -321,7 +322,7 @@ function Item(p: Layout & { card: Card; index: number }) {
             class="flex-1 text-[13px] text-[#241f1b] dark:text-[#f8f5ef]"
             style={{
               lineHeight: 21,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               numberOfLines: expanded() ? undefined : 3,
             }}
           >
@@ -332,7 +333,7 @@ function Item(p: Layout & { card: Card; index: number }) {
       <View class="flex-row items-center gap-1 border-t border-[#99867524] pt-2">
         <Text
           class={note + " flex-1 line-clamp-1"}
-          style={{ fontFamily: "Songti SC" }}
+          style={{ fontFamily: interfaceFont }}
         >
           {[stamp(), origin(), card.syncJot ? "同步至速记" : ""]
             .filter(Boolean)
@@ -406,7 +407,7 @@ function Tab(p: {
             ? "text-[#7a3028] dark:text-[#ffb7a3]"
             : "text-[#655e56] dark:text-[#cec6bb]")
         }
-        style={{ fontFamily: "Songti SC", maxWidth: p.width - 80 }}
+        style={{ fontFamily: interfaceFont, maxWidth: p.width - 80 }}
       >
         {label()}
       </Text>
@@ -432,7 +433,7 @@ function List(p: Layout) {
       style={{ backgroundColor: palette(p.app).surface }}
     >
       <View class="flex-row flex-wrap gap-2 items-center min-h-[22px]">
-        <Text class={title} style={{ fontFamily: "Songti SC" }}>
+        <Text class={title} style={{ fontFamily: interfaceFont }}>
           灵感列表
         </Text>
         <View class="flex-1" />
@@ -455,7 +456,7 @@ function List(p: Layout) {
             </Text>
           </Button>
         </View>
-        <Text class={note} style={{ fontFamily: "Songti SC" }}>
+        <Text class={note} style={{ fontFamily: interfaceFont }}>
           共 {m.rows().length} 条
         </Text>
       </View>
@@ -521,13 +522,13 @@ export function Inspiration(p: Props) {
         <View class="flex-1 gap-1.5 min-h-[53px]">
           <Text
             class="text-xl font-bold text-[#241f1b] dark:text-[#faf7ef]"
-            style={{ fontFamily: "Songti SC", lineHeight: 28 }}
+            style={{ fontFamily: interfaceFont, lineHeight: 28 }}
           >
             灵感素材
           </Text>
           <Text
             class={note}
-            style={{ fontFamily: "Songti SC", lineHeight: 17 }}
+            style={{ fontFamily: interfaceFont, lineHeight: 17 }}
           >
             捕捉思绪，AI 助你笔下生花
           </Text>
@@ -543,7 +544,7 @@ export function Inspiration(p: Props) {
           <Glyph name="search" size={12} color="#a8a299" />
           <Input
             class="flex-1 text-sm text-[#241f1b] dark:text-[#faf7ef]"
-            style={{ fontFamily: "Songti SC" }}
+            style={{ fontFamily: interfaceFont }}
             testID="inspirationQuery"
             placeholder="搜索灵感..."
             value={m.cards.query()}

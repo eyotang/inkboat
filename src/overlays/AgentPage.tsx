@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { createTaskPane, AgentTaskPane } from "./AgentTaskPane";
 import { threadEvent } from "../core/threadGroups";
 import { PendingThreads } from "./PendingThreads";
@@ -19,7 +20,7 @@ type Props = { app: ApplicationState };
 const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-xs text-[#6b6156] dark:text-[#cec6bc]";
 const compact = () => windowSize().width < 840;
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 const tone = () => (dark() ? "#e4ded5" : "#5c534c");
 type Section = "" | "记忆" | "写作资源" | "技能";
 

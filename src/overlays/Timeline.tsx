@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Scroll, Text, View, signal, computed, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import { Action, dark, feedback } from "../ui/Action";
@@ -208,7 +209,7 @@ export function Timeline(p: Props) {
     ) - 10;
   const theme = () => themeFor(app);
   const caption = (size: number, secondary = false) => ({
-    fontFamily: "Songti SC",
+    fontFamily: interfaceFont,
     fontSize: size,
     color: secondary ? theme().secondary : theme().ink,
   });

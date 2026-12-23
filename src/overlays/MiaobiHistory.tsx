@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopCard } from "../ui/TopPrompt";
 import { EmptyBox } from "../ui/EmptyBox";
 import {
@@ -19,7 +20,7 @@ import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 
 type Props = { app: ApplicationState };
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const theme = (app: ApplicationState) =>
   themes[dark() ? "dark" : app.desk.prefs().paperTone];
 const action =

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopCard } from "../ui/TopPrompt";
 import { Overlay, cleanup, computed, signal, Text, View } from "nsh";
 import { Button, Input, Select, Tooltip } from "nsh/base";
@@ -24,7 +25,7 @@ const groups = labels
   .filter((g) => g.entries.length);
 const ink = "text-sm text-[#302920] dark:text-[#eee8de]";
 const muted = "text-[13px] text-[#665e51] dark:text-[#cfc6b8]";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 const edge = "border border-[#9487754c]";
 const card = "gap-2.5 rounded-lg " + edge + " bg-[#95857106]";
 const chip =

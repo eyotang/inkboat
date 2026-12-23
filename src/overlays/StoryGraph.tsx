@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Canvas, Text, View, signal, computed } from "nsh";
 import { Button } from "nsh/base";
 import { dark, feedback } from "../ui/Action";
@@ -177,7 +178,7 @@ function NodeCard(
             <Text
               class={"font-bold line-clamp-1" + ink}
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 fontSize: Math.max(11, 15 * scale()),
               }}
             >

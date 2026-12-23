@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Text, View } from "nsh";
 import { Input, Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -6,7 +7,7 @@ import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 import { themes } from "../core/skin";
 
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 export function RankToolbar(p: { app: ApplicationState; width: number }) {
   const m = p.app.charts;
   const colors = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];

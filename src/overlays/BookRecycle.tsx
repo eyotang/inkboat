@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Scroll, Text, View, signal, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import { bookLabel } from "../core/identity";
@@ -7,7 +8,7 @@ import type { ApplicationState } from "../state/application";
 import { Action, dark, feedback } from "../ui/Action";
 import { BookCover, BookIcon, bookDate, inkSheen } from "./BookArt";
 
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const pageSize = 10;
 
 export type DeletedBook = Library["trash"][number];

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { ListenPage } from "../overlays/ListenPage";
 import { AgentPage } from "../overlays/AgentPage";
 import {
@@ -76,7 +77,7 @@ function BookRow(p: Props & { book: Book }) {
       <View class="flex-1" style={{ gap: short() ? 4 : 6 }}>
         <Text
           class="line-clamp-1 font-bold"
-          style={{ fontFamily: "Songti SC", fontSize: 15, color: theme().ink }}
+          style={{ fontFamily: interfaceFont, fontSize: 15, color: theme().ink }}
         >
           {bookLabel(app.session.data(), p.book)}
         </Text>
@@ -84,7 +85,7 @@ function BookRow(p: Props & { book: Book }) {
           class="line-clamp-1"
           style={{
             fontSize: 11,
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             color: theme().secondary,
           }}
         >
@@ -96,7 +97,7 @@ function BookRow(p: Props & { book: Book }) {
             class="line-clamp-2 text-xs"
             style={{
               color: theme().secondary,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 11,
               lineHeight: 15,
             }}
@@ -110,7 +111,7 @@ function BookRow(p: Props & { book: Book }) {
               class="text-xs"
               style={{
                 fontSize: 11,
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 color: theme().secondary,
               }}
             >
@@ -123,7 +124,7 @@ function BookRow(p: Props & { book: Book }) {
                 class="text-xs"
                 style={{
                   fontSize: 11,
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   color: theme().secondary,
                 }}
               >
@@ -203,7 +204,7 @@ function Resume(p: Props) {
         <Glyph name="layers" size={17} color={colors(app).ink} />
         <Text
           class="text-base font-bold flex-1"
-          style={{ fontFamily: "Songti SC", color: colors(app).ink }}
+          style={{ fontFamily: interfaceFont, color: colors(app).ink }}
         >
           我的书架
         </Text>
@@ -223,7 +224,7 @@ function Resume(p: Props) {
         >
           <Text
             class="text-xs"
-            style={{ fontFamily: "Songti SC", color: colors(app).secondary }}
+            style={{ fontFamily: interfaceFont, color: colors(app).secondary }}
           >
             全部作品
           </Text>
@@ -247,13 +248,13 @@ function Resume(p: Props) {
           ) : null}
           <Text
             class="text-base font-bold"
-            style={{ fontFamily: "Songti SC", color: colors(app).ink }}
+            style={{ fontFamily: interfaceFont, color: colors(app).ink }}
           >
             暂无作品
           </Text>
           <Text
             class="text-xs"
-            style={{ fontFamily: "Songti SC", color: colors(app).secondary }}
+            style={{ fontFamily: interfaceFont, color: colors(app).secondary }}
           >
             还没有创建书籍，去开启你的第一本作品吧
           </Text>
@@ -271,7 +272,7 @@ function Resume(p: Props) {
               class="font-bold"
               style={{
                 fontSize: 11,
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 color: colors(app).ink,
               }}
             >
@@ -307,7 +308,7 @@ function Resume(p: Props) {
               <Text
                 class="font-bold"
                 style={{
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   fontSize: 11,
                   color: colors(app).ink,
                 }}

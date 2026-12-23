@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Canvas,
   Image,
@@ -298,7 +299,7 @@ export function CoverStudio(p: Props) {
       <View class="flex-row gap-3 items-center">
         <Text
           class="font-bold text-lg text-[#382d23] dark:text-[#faf2e6]"
-          style={{ fontFamily: "Songti SC" }}
+          style={{ fontFamily: interfaceFont }}
         >
           AI 封面工坊
         </Text>

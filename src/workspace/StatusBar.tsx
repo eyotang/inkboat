@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { chapterCounts, wordCountLabel } from "../core/wordCount";
 import { directoryWidth } from "./Directory";
 import { Canvas, View, Text, computed, fontScale, windowSize } from "nsh";
@@ -63,7 +64,7 @@ export function StatusBar(
   const style = () => ({
     color: colors(app).secondary,
     fontSize: 12,
-    fontFamily: "Songti SC",
+    fontFamily: interfaceFont,
   });
   return (
     <View

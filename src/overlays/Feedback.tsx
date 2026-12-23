@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Clipboard, openUrl, signal, View, Text, windowSize } from "nsh";
 import { Input, Button } from "nsh/base";
 import { dark, surface, ink as buttonInk } from "../ui/Action";
@@ -13,7 +14,7 @@ const card = "rounded-[14px] border border-[#998e783b] ";
 const ink = "text-sm text-[#524a42] dark:text-[#e7ded0]";
 const heading = "text-lg font-bold text-[#322920] dark:text-[#efe8db]";
 const field = "text-[13px] font-semibold text-[#322920] dark:text-[#efe8db]";
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const input = "border border-[#a1957e77] px-4 focus:border-[#8b5748] " + ink;
 export function Feedback(p: { app: ApplicationState }) {
   const colors = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];
@@ -108,7 +109,7 @@ export function Feedback(p: { app: ApplicationState }) {
         <Text
           class="mb-3 font-bold"
           style={{
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontSize: mobile() ? 28 : 32,
             color: colors().ink,
           }}

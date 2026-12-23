@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { View, Text, WebView, signal, cleanup, windowSize, keymap } from "nsh";
 import { RankIcon } from "../ui/RankIcon";
@@ -114,7 +115,7 @@ export function RankFilters(p: {
     });
     if (job()?.code === code) job.set(null);
   }
-  const font = { fontFamily: "Songti SC" };
+  const font = { fontFamily: interfaceFont };
   function platform(
     name: "fire" | "book" | "cat",
     title: string,

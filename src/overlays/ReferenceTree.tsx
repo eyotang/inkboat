@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Scroll, Text, View, cleanup, signal, computed } from "nsh";
 import { Button, Input, Select } from "nsh/base";
 import { dark, feedback } from "../ui/Action";
@@ -32,7 +33,7 @@ type Part = { app: ApplicationState; m: ReferenceTreeState; tight?:()=>boolean }
 const theme = (app: ApplicationState) =>
   themes[dark() ? "dark" : app.desk.prefs().paperTone];
 const rule = "border-[#908a8126]";
-const font = "Songti SC";
+const font = interfaceFont;
 const muted = (app: ApplicationState) => ({
   color: theme(app).secondary,
   fontFamily: font,

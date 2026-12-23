@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   cleanup,
   computed,
@@ -141,7 +142,7 @@ export function InspirationInput(p: Props) {
           <Text
             class="text-xs font-bold px-1.5 rounded-md border border-[#7a30284c] bg-[#7a302829] text-[#7a3028] dark:text-[#edb5a8] line-clamp-1"
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               lineHeight: 19,
               maxWidth: width() * 0.5,
             }}
@@ -150,7 +151,7 @@ export function InspirationInput(p: Props) {
           </Text>
           <Text
             class="flex-1 text-xs text-[#241f1b] dark:text-[#f8f5ef]"
-            style={{ fontFamily: "Songti SC", lineHeight: 19.2 }}
+            style={{ fontFamily: interfaceFont, lineHeight: 19.2 }}
           >
             {label()?.[2]}
           </Text>

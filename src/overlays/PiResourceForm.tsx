@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text } from "nsh";
 import { Input, Select } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -16,7 +17,7 @@ const ink = "text-sm text-[#40372f] dark:text-[#f4ede6]";
 const hint = "text-[13px] text-[#6a6158] dark:text-[#cbc2b9]";
 const field =
   "px-3 rounded-md bg-[#fffefa] dark:bg-[#352f29] border border-[#c5b9aa] dark:border-[#756958] ";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 type Props = {
   app: ApplicationState;
   form: ResourceFormState;

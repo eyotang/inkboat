@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { mentionEditing } from "./AgentMentionEditing";
 import { AgentMenu, AgentSelections, MentionMarks } from "./AgentMenu";
 import { AgentAttachments } from "./AgentAttachments";
@@ -28,7 +29,7 @@ const starters = [
 ] as const;
 const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-[#6b6156] dark:text-[#cec6bc]";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 const tint = () => (dark() ? "#d6cdbf" : "#5e534b");
 const line = "rounded-lg border border-[#947d604a] gap-2 flex-row items-center";
 export function AgentComposer(p: Props) {

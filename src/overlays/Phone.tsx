@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Scroll,
   View,
@@ -20,7 +21,7 @@ import { BookIcon } from "./BookArt";
 import { PhoneStatus, screens, ScreenIcon, type Shape } from "./PhoneFrame";
 
 type Props = { app: ApplicationState; docked?: boolean };
-const serif = "Songti SC";
+const serif = interfaceFont;
 const tone = (app: ApplicationState) =>
   dark() ? "dark" : app.panes.prefs().paperTone;
 const palette = (app: ApplicationState) => themes[tone(app)];

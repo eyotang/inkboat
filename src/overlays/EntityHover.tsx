@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, Scroll, signal, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -27,8 +28,8 @@ export function EntityHover(p: { app: ApplicationState }) {
       ),
     };
   };
-  const ink = () => ({ fontFamily: "Songti SC", color: theme().ink });
-  const muted = () => ({ fontFamily: "Songti SC", color: theme().secondary });
+  const ink = () => ({ fontFamily: interfaceFont, color: theme().ink });
+  const muted = () => ({ fontFamily: interfaceFont, color: theme().secondary });
   return (
     <View
       class="absolute border rounded-lg shadow-xl p-3 gap-2.5"

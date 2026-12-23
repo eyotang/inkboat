@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Text, View, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import { themes } from "../core/skin";
@@ -12,7 +13,7 @@ export const theme = (app: ApplicationState) =>
   themes[dark() ? "dark" : app.desk.prefs().paperTone];
 export const accent = (app: ApplicationState) =>
   dark() ? "#ffbca5" : theme(app).accent;
-export const serif = { fontFamily: "Songti SC" };
+export const serif = { fontFamily: interfaceFont };
 export const panel =
   "border rounded-2xl border-[#ddd9d1] dark:border-[#484139]";
 export const divider = "border-[#ddd9d1] dark:border-[#484139]";

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, Canvas, signal, cleanup } from "nsh";
 import { Glyph } from "../ui/Glyph";
 import { dark } from "../ui/Action";
@@ -34,7 +35,7 @@ export function PhoneStatus(p: { shape: Shape; color: string }) {
       class="flex-row items-center justify-between shrink-0"
       style={{ height: shape().status, paddingHorizontal: shape().inset }}
     >
-      <Text style={{ fontSize: 11, fontFamily: "Songti SC", color: p.color }}>
+      <Text style={{ fontSize: 11, fontFamily: interfaceFont, color: p.color }}>
         {time()}
       </Text>
       <View class="flex-row items-center gap-[6px]">

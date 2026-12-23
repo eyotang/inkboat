@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopCard } from "../ui/TopPrompt";
 import {
   Canvas,
@@ -84,7 +85,7 @@ function Countdown(p: Props) {
       (windowSize().width - 24) / 240,
     );
   const text = (size: number, height: number) => ({
-    fontFamily: "Songti SC",
+    fontFamily: interfaceFont,
     fontWeight: 700,
     fontSize: (size * scale()) / fontScale(),
     lineHeight: (height * scale()) / fontScale(),

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { isRemote } from "../core/providers";
 import {
   Canvas,
@@ -591,7 +592,7 @@ function EmbeddedParameters(p: Layout) {
           width: main(),
         }}
       >
-        <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+        <Text class={heading} style={{ fontFamily: interfaceFont }}>
           写作参数
         </Text>
         <ChoiceGrid
@@ -625,7 +626,7 @@ function EmbeddedParameters(p: Layout) {
         }}
       >
         <View class="flex-row flex-wrap gap-1 items-center">
-          <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+          <Text class={heading} style={{ fontFamily: interfaceFont }}>
             本次创作方向
           </Text>
           <View class="flex-1" />
@@ -667,7 +668,7 @@ function Manuscript(p: Layout) {
       style={{ backgroundColor: palette(p.app).surface + "e0" }}
     >
       <View class="flex-row flex-wrap items-center gap-2">
-        <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+        <Text class={heading} style={{ fontFamily: interfaceFont }}>
           {outline() ? "生成大纲" : "生成设定"}
         </Text>
         <View class="flex-1" />
@@ -696,7 +697,7 @@ function Manuscript(p: Layout) {
             height={146}
           />
           <View class="flex-row flex-wrap gap-2 items-center">
-            <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+            <Text class={heading} style={{ fontFamily: interfaceFont }}>
               章节细纲
             </Text>
             <Text class={muted}>
@@ -812,7 +813,7 @@ function Workflow(p: Props) {
           class={panel}
           style={{ backgroundColor: palette(p.app).surface + "e0" }}
         >
-          <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+          <Text class={heading} style={{ fontFamily: interfaceFont }}>
             本次模型 · {m.draft().model}
           </Text>
           <Text class="text-sm text-[#443c33] dark:text-[#f9f5ed]">
@@ -837,7 +838,7 @@ function Workflow(p: Props) {
           class={panel}
           style={{ backgroundColor: palette(p.app).surface + "e0" }}
         >
-          <Text class={heading} style={{ fontFamily: "Songti SC" }}>
+          <Text class={heading} style={{ fontFamily: interfaceFont }}>
             AI 生成结果
           </Text>
           <Text class="text-sm text-[#443c33] dark:text-[#f9f5ed]">

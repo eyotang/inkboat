@@ -202,3 +202,22 @@ test("缓存确认范围之外新增的临时键不被清除", async () => {
   expect(a.storage()["ew-cache-late"]).toBe("new");
   expect(a.storage()["ew-cache-known"]).toBe(undefined);
 });
+test("正文字体预览不改写偏好，保存系统黑体后重开仍选中", async () => {
+  const a = await open("../../App.tsx", { ...options, storage: source() });
+  await a.waitFor("已保存");
+  await a.press("设置");
+  await a.press("id:settings-appearance");
+  await a.waitFor("江上灯明，风吹一叶舟。");
+  for (const id of ["fang", "wenkai", "system"]) {
+    const button = "id:settings-font-" + id;
+    await a.press(button);
+    expect(a.accessibility(button)?.selected).toBe(true);
+    expect(a.storage()["editor.local.font"]).toBe("@song");
+  }
+  await a.press("id:settings-save");
+  await a.waitUntil(() => !a.shows("id:settings-save"));
+  expect(!!a.storage()["editor.local.font"]).toBe(false);
+  await a.press("设置");
+  await a.press("id:settings-appearance");
+  expect(a.accessibility("id:settings-font-system")?.selected).toBe(true);
+});

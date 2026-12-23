@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, signal, keymap, cleanup } from "nsh";
 import { Dialog, Button, Input } from "nsh/base";
 import { dailyTarget } from "../core/writingPlan";
@@ -89,7 +90,7 @@ export function WritingPlanSettings(p: {
         <Text
           class="flex-1"
           style={{
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontSize: 18,
             fontWeight: "bold",
             letterSpacing: 1,
@@ -137,7 +138,7 @@ export function WritingPlanSettings(p: {
         <Text
           class="h-[16.5px]"
           style={{
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontSize: 12,
             color: error() ? theme().accent : theme().secondary,
           }}
@@ -157,7 +158,7 @@ export function WritingPlanSettings(p: {
           <Text
             style={{
               color: theme().secondary,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 15,
             }}
           >
@@ -176,7 +177,7 @@ export function WritingPlanSettings(p: {
           <Glyph name="featherPointed" size={14} color="#fff" />
           <Text
             class="text-white"
-            style={{ fontFamily: "Songti SC", fontSize: 15 }}
+            style={{ fontFamily: interfaceFont, fontSize: 15 }}
           >
             保存
           </Text>

@@ -224,6 +224,12 @@ export function createFonts(disk: Desktop) {
     timer = setTimeout(() => notice.set(""), 2500);
     return true;
   }
+  // Preview only registered families. Browsing options must not load files
+  // or change the active manuscript font.
+  function previewFamily(id: string) {
+    if (id === "@wenkai") return builtin() || undefined;
+    return presets.find((face) => face.id === id)?.family || registered.get(id);
+  }
   const choices = computed(() => [...presets, ...imported()]);
   const label = computed(
     () =>
@@ -358,6 +364,7 @@ export function createFonts(disk: Desktop) {
     importFile,
     family,
     choices,
+    previewFamily,
     selected,
     label,
     select,

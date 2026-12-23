@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
 import { Action } from "../ui/Action";
@@ -31,7 +32,7 @@ export function HomeNote(p: { app: ApplicationState }) {
         class="grow rounded-xl px-4 py-3 border border-[#cbc6bf] dark:border-[#625d54] bg-[#9678570f] text-[#27251f] dark:text-[#faf7ef]"
         style={{
           height: 195,
-          fontFamily: "Songti SC",
+          fontFamily: interfaceFont,
           fontSize: 15,
         }}
         placeholder="点击记录灵感… 用 #标签 归类"

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Scroll,
   View,
@@ -133,7 +134,7 @@ export function WritingPlan(p: {
               class="line-clamp-1"
               style={{
                 color: tone().ink,
-                fontFamily: unit ? "Songti SC" : "Menlo",
+                fontFamily: unit ? interfaceFont : "Menlo",
                 fontSize: unit
                   ? Math.min(
                       19,
@@ -150,7 +151,7 @@ export function WritingPlan(p: {
             {unit ? (
               <Text
                 style={{
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   fontSize: 11,
                   color: tone().secondary,
                 }}
@@ -212,7 +213,7 @@ export function WritingPlan(p: {
             <Glyph name="featherPointed" size={15} color={accent()} />
             <Text
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 fontWeight: "bold",
                 fontSize: 15,
                 letterSpacing: 1.2,
@@ -250,7 +251,7 @@ export function WritingPlan(p: {
               class="mt-2.5 h-5 mb-3"
               style={{
                 fontSize: 14,
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 letterSpacing: 1.12,
                 color: tone().secondary,
               }}

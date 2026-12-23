@@ -495,6 +495,7 @@ export function WritingFontPanel(p: {
                       <Text
                         class="line-clamp-1 text-sm"
                         style={{
+                          fontFamily: fonts.previewFamily(face.id),
                           color:
                             face.id === fonts.selected()
                               ? theme().accent

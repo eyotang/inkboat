@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Text, View, signal } from "nsh";
 import { Input, Select } from "nsh/base";
 import { planChoices } from "../core/plans";
@@ -10,7 +11,7 @@ type Field = Parameters<Plans["update"]>[0];
 export const card =
   "rounded-[10px] shadow-sm border border-[#ded9ce] dark:border-[#534f48]";
 export const panel = card + " px-5 py-4 gap-3";
-export const serif = "Songti SC";
+export const serif = interfaceFont;
 export const heading = "text-lg font-bold text-[#2b241e] dark:text-[#f7f3ed]";
 export const muted = "text-[13px] text-[#72685e] dark:text-[#c9c2b6]";
 export const accent = "text-[#843629] dark:text-[#ffb8a2]";

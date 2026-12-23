@@ -11,7 +11,7 @@ import {
 } from "./CenterParts";
 import { FontImport } from "./FontImport";
 const fontPresets = [
-  ["@song", "思源宋体"],
+  ["@song", "宋体"],
   ["", "系统黑体"],
   ["@fang", "仿宋"],
   ["@wenkai", "霞鹜文楷"],
@@ -315,7 +315,7 @@ export function CenterAppearance(p: CenterProps) {
         <View class="flex-row flex-wrap gap-3.5">
           <View class={block} style={card(width())}>
             <View class="flex-row items-center gap-2 justify-between mb-[9px]">
-              {label("字体选择")}
+              {label("正文字体")}
               <Button
                 testID="settings-font-add"
                 class={
@@ -338,6 +338,7 @@ export function CenterAppearance(p: CenterProps) {
               {fontPresets.map(([fontId, label]) => (
                 <CenterOption
                   label={label}
+                  fontFamily={fonts.previewFamily(fontId)}
                   active={value().fontId === fontId}
                   width={buttonWidth(4)}
                   testID={"settings-font-" + (fontId.slice(1) || "system")}
@@ -413,6 +414,21 @@ export function CenterAppearance(p: CenterProps) {
                 {value().fontSize}px
               </Text>
             </View>
+            <Text
+              testID="settings-body-preview"
+              class="mt-2 line-clamp-1"
+              allowFontScaling={false}
+              style={{
+                color: colors().ink,
+                fontFamily: fonts.previewFamily(value().fontId),
+                fontSize: value().fontSize,
+                lineHeight: value().fontSize * 1.6,
+              }}
+            >
+              {selectedImport() && !fonts.previewFamily(value().fontId)
+                ? "保存后应用导入字体"
+                : "江上灯明，风吹一叶舟。"}
+            </Text>
           </View>
           <View class={block} style={card(width())}>
             {label("行宽选择")}

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Text, View } from "nsh";
 import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -5,7 +6,7 @@ import { feedback } from "../ui/Action";
 
 const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-xs text-[#6b6156] dark:text-[#cec6bc]";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 export function PendingThreads(p: {
   app: ApplicationState;
   chat?: () => void;

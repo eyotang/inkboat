@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { isRemote } from "../core/providers";
 import {
   View,
@@ -19,7 +20,7 @@ import { themes } from "../core/skin";
 
 const heading = "text-xs font-bold text-[#64594e] dark:text-[#ebe4d8]";
 const body = "text-sm text-[#493f35] dark:text-[#ebe4d8]";
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const dot = { male: "#5e6464", female: "#db2777", pub: "#4c6b50" };
 const platformDot = {
   起点: "#aa452f",

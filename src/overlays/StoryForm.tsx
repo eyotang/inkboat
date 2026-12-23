@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Scroll, Text, View, signal, windowSize } from "nsh";
 import { Button, Dialog, Input, Select } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -199,7 +200,7 @@ export function StoryForm(p: { app: ApplicationState }) {
         <View class="w-1 h-4 rounded bg-[#7a3028]" />
         <Text
           class={"text-lg font-bold flex-1" + ink}
-          style={{ fontFamily: "Songti SC" }}
+          style={{ fontFamily: interfaceFont }}
         >
           {(m.draft()?.added ? "新建" : "编辑") + (n() ? "节点" : "故事线")}
         </Text>

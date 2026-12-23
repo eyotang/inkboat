@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Canvas,
   Scroll,
@@ -175,7 +176,7 @@ function StoryBody(p: Props) {
       <View class="flex-row items-center gap-2">
         <Text
           class={"text-base font-bold flex-1 line-clamp-1" + ink}
-          style={{ fontFamily: "Songti SC" }}
+          style={{ fontFamily: interfaceFont }}
         >
           {p.floating
             ? "故事线 · " + bookLabel(p.app.session.data(), p.app.session.b())

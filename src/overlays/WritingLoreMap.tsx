@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Canvas, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import {
@@ -128,7 +129,7 @@ function Actor(p: CanvasProps & { node: Node }) {
           <Text
             class="line-clamp-1 font-bold"
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: Math.max(8, 14 * z()),
               color: palette(p).ink,
             }}
@@ -138,7 +139,7 @@ function Actor(p: CanvasProps & { node: Node }) {
           <Text
             class="line-clamp-1"
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: Math.max(7, 11 * z()),
               color:
                 role === 0
@@ -305,7 +306,7 @@ export function WritingLoreMap(p: CanvasProps) {
             <Text
               class="line-clamp-1"
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 fontSize: 12 * z,
                 color: palette(p).ink,
               }}
@@ -326,7 +327,7 @@ export function WritingLoreMap(p: CanvasProps) {
           <Glyph name="user" size={28} color={palette(p).secondary + "b3"} />
           <Text
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 14,
               color: palette(p).secondary,
             }}
@@ -335,7 +336,7 @@ export function WritingLoreMap(p: CanvasProps) {
           </Text>
           <Text
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 12,
               color: palette(p).secondary,
             }}

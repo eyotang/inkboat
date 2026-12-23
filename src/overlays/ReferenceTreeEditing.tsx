@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { cleanup,computed,signal,type Signal,View,Text,Image,Scroll } from "nsh";
 import { Button,Input,RichEditor,setTextSelection,setNodeAttribute,type RichCommand } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -141,7 +142,7 @@ function Visual(p:Props&{draft:Draft;panel:Signal<FormatPanel>;source:()=>void})
     }}
     bubbleMenu={selected()?<ReferenceTreeFormat editor={editor} refresh={revision} panel={panel} run={run} pick={()=>void picture()} bubble/>:null}
     styles={{
-     content:{fontFamily:"Songti SC",fontSize:16,lineHeight:24,color:ink(),paddingHorizontal:width()<200?16:26,paddingTop:17,paddingBottom:32},
+     content:{fontFamily:interfaceFont,fontSize:16,lineHeight:24,color:ink(),paddingHorizontal:width()<200?16:26,paddingTop:17,paddingBottom:32},
      placeholder:{color:theme(app).secondary+"99"},
      marks:{bold:{fontWeight:700},italic:{fontStyle:"italic"},underline:{textDecorationLine:"underline"},strike:{textDecorationLine:"line-through"},code:{backgroundColor:"#988e7e20"},link:{textDecorationLine:"underline",color:theme(app).accent}},
      nodes:{paragraph:{marginBottom:14},heading:{fontSize:19,fontWeight:700,lineHeight:28,marginBottom:17},"heading[level=1]":{fontSize:29,lineHeight:42},"heading[level=2]":{fontSize:24,lineHeight:36},bulletList:{paddingLeft:19},orderedList:{paddingLeft:24},blockquote:{paddingLeft:10,borderLeftWidth:3,borderLeftColor:"#99857288",marginVertical:6,backgroundColor:"#99857210"},table:{marginVertical:6},tableHeader:{fontWeight:700,backgroundColor:"#95857122",borderColor:"#9888714c",padding:3},tableCell:{borderColor:"#9888714c",padding:3}},
@@ -151,7 +152,7 @@ function Visual(p:Props&{draft:Draft;panel:Signal<FormatPanel>;source:()=>void})
    {!panel()?<Button testID="ref-format" accessibilityLabel="图文格式" class={"absolute opacity-0 group-hover:opacity-100 focus:opacity-100 right-2 bottom-1.5 w-7 h-6 rounded border border-[#98877630] items-center justify-center hover:bg-[#93817120]"+feedback}
      style={{backgroundColor:theme(app).surface+"ee"}}
      onPress={()=>panel.set(editor.isActive(pictureType)?"image":"format")}>
-      <Text class="text-[13px]" style={{color:theme(app).secondary,fontFamily:"Songti SC"}}>Aa</Text>
+      <Text class="text-[13px]" style={{color:theme(app).secondary,fontFamily:interfaceFont}}>Aa</Text>
    </Button>:null}
  </View>
 }

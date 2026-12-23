@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import grain from "../../assets/desk/paper-grain.png";
 import { Canvas, View, Text, Image, Scroll, windowSize, fontScale } from "nsh";
 import { Button } from "nsh/base";
@@ -117,7 +118,7 @@ export function SkinPicker(p: {
           backgroundImage: "linear-gradient(180deg, transparent, #000000cc)",
         }}
       >
-        <Text class="text-white text-xs" style={{ fontFamily: "Songti SC" }}>
+        <Text class="text-white text-xs" style={{ fontFamily: interfaceFont }}>
           {name}
         </Text>
       </View>
@@ -141,7 +142,7 @@ export function SkinPicker(p: {
         <Glyph name={icon} size={13} color={theme().secondary} />
         <Text
           class="text-xs font-bold"
-          style={{ fontFamily: "Songti SC", color: theme().secondary }}
+          style={{ fontFamily: interfaceFont, color: theme().secondary }}
         >
           {label}
         </Text>
@@ -181,7 +182,7 @@ export function SkinPicker(p: {
       <Text
         class={selected(app) === name ? "text-sm font-bold" : "text-sm"}
         style={{
-          fontFamily: "Songti SC",
+          fontFamily: interfaceFont,
           color: selected(app) === name ? accent() : theme().secondary,
         }}
       >
@@ -247,7 +248,7 @@ export function SkinPicker(p: {
             <View class="flex-row items-center gap-2 px-4 border-b border-[#998e783b] h-[45px]">
               <Text
                 class="font-bold flex-1 text-sm"
-                style={{ fontFamily: "Songti SC", color: theme().ink }}
+                style={{ fontFamily: interfaceFont, color: theme().ink }}
               >
                 个性换肤
               </Text>
@@ -257,7 +258,7 @@ export function SkinPicker(p: {
               >
                 <Text
                   class="text-xs"
-                  style={{ fontFamily: "Songti SC", color: theme().secondary }}
+                  style={{ fontFamily: interfaceFont, color: theme().secondary }}
                 >
                   恢复默认
                 </Text>
@@ -299,7 +300,7 @@ export function SkinPicker(p: {
                   class="text-xs font-bold"
                   style={{
                     color: dark() ? "#ffb39b" : accent(),
-                    fontFamily: "Songti SC",
+                    fontFamily: interfaceFont,
                   }}
                 >
                   自定义背景图

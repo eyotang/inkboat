@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { MiaobiModel } from "./MiaobiModel";
 import { MiaobiChapters } from "./MiaobiChapters";
 import { MiaobiHistory } from "./MiaobiHistory";
@@ -112,7 +113,7 @@ export function Miaobi(p: Props) {
     </Button>
   );
   const writing = () => app.assistant.selection.current();
-  const serif = { fontFamily: "Songti SC" };
+  const serif = { fontFamily: interfaceFont };
   const expanded = app.writingPanels.expandedChat;
   const referenceGroup = (chapters: boolean) => {
     const entries = m.references().filter((r) => !!r.whole === chapters);

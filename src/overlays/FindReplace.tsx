@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import {
   Text,
@@ -19,7 +20,7 @@ import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 import { BookIcon } from "./BookArt";
 
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const row = "flex-row items-center";
 const control =
   "items-center justify-center rounded hover:bg-[#8b7c6820] disabled:opacity-45" +

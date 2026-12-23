@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { studyLayout, visibleChapters } from "../core/studyLayout";
 import {
@@ -415,7 +416,7 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
                         <Text
                           class={ink}
                           style={{
-                            fontFamily: "Songti SC",
+                            fontFamily: interfaceFont,
                             fontSize: 15,
                             lineHeight: 27,
                           }}

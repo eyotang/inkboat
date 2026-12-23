@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {chapterWords} from "../core/wordCount";
 import {grouped} from "../core/home";
 import type { ApplicationState } from "../state/application";
@@ -157,7 +158,7 @@ export function Directory(p: {
     ) : part);
   };
   const muted = "text-xs text-[#746c60] dark:text-[#c4bbae]";
-  const serif = "Songti SC";
+  const serif = interfaceFont;
   const hint = (label: string) => (
     <Tooltip class="rounded bg-[#423c34] px-2 py-1">
       <Text class="text-xs text-white">{label}</Text>

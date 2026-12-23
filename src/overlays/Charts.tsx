@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Button } from "nsh/base";
 import type { RankingRow } from "../core/charts";
 import { rankMetric, heat, metricDelta } from "../core/charts";
@@ -328,7 +329,7 @@ export function Charts(p: { app: ApplicationState }) {
             >
               <Text
                 class="text-sm text-center"
-                style={{ color: colors().secondary, fontFamily: "Songti SC" }}
+                style={{ color: colors().secondary, fontFamily: interfaceFont }}
               >
                 {ready() ? "没有匹配作品" : m.ranks() || "暂无榜单数据"}
               </Text>
@@ -370,7 +371,7 @@ export function Charts(p: { app: ApplicationState }) {
           <RankAnalysis m={m} wide={wide()} report={trendReport} />
         ) : null}
         <View class="flex-row flex-wrap items-center justify-between gap-3 mt-1">
-          <Text class={muted} style={{ fontFamily: "Songti SC" }}>
+          <Text class={muted} style={{ fontFamily: interfaceFont }}>
             {m.rankTitle()}
           </Text>
           <Action
@@ -445,7 +446,7 @@ function RankCover(p: { m: ApplicationState["charts"]; row: RankingRow }) {
         >
           <Text
             class={"text-lg font-bold " + body}
-            style={{ fontFamily: "Songti SC" }}
+            style={{ fontFamily: interfaceFont }}
           >
             {Array.from(p.row.title.trim())[0] || "书"}
           </Text>

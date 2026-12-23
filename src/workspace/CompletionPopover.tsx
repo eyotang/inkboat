@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, Scroll, signal, windowSize, platform } from "nsh";
 import { Button } from "nsh/base";
 import { launch } from "../state/commands";
@@ -17,7 +18,7 @@ export function CompletionPopover(p: {
   const palette = () => colors(app);
   const text = (fontSize = 13, main = false) => ({
     fontSize,
-    fontFamily: "Songti SC",
+    fontFamily: interfaceFont,
     color: main ? palette().ink : palette().secondary,
   });
   const selected = () => copilot.chapterModel() || completion.override();

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Text, View, Scroll, windowSize } from "nsh";
 import { Button, Dialog } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -58,7 +59,7 @@ export function DirectoryMenu(p: {
       <Text
         class="text-sm"
         style={{
-          fontFamily: "Songti SC",
+          fontFamily: interfaceFont,
           color: action === "delete" ? "#c24940" : colors(app).ink,
         }}
       >
@@ -102,7 +103,7 @@ export function DirectoryMenu(p: {
                   class="font-medium text-sm line-clamp-1"
                   style={{
                     color: colors(app).ink,
-                    fontFamily: "Songti SC",
+                    fontFamily: interfaceFont,
                     lineHeight: 20,
                   }}
                 >
@@ -112,7 +113,7 @@ export function DirectoryMenu(p: {
                   class="text-xs"
                   style={{
                     color: colors(app).secondary,
-                    fontFamily: "Songti SC",
+                    fontFamily: interfaceFont,
                     opacity: 0.8,
                     lineHeight: 16,
                   }}

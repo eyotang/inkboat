@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, Scroll, cleanup, computed, signal, windowSize } from "nsh";
 import { Button, Input } from "nsh/base";
 import {
@@ -12,7 +13,7 @@ import { Lexicon } from "../settings/Lexicon";
 import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 
-const serif = { fontFamily: "Songti SC" };
+const serif = { fontFamily: interfaceFont };
 const row = "flex-row items-center";
 const button =
   "h-7 px-2.5 items-center justify-center rounded disabled:opacity-40 hover:bg-[#91837424]" +

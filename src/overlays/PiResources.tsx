@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, Scroll, signal, computed } from "nsh";
 import { Button, Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -13,7 +14,7 @@ import { createResourceForm } from "../state/piResourceForm";
 import { PiResourceForm } from "./PiResourceForm";
 const ink = "text-sm text-[#40352c] dark:text-[#f5ede2]";
 const hint = "text-[13px] text-[#6a6158] dark:text-[#cbc2b9]";
-const font = { fontFamily: "Songti SC" };
+const font = { fontFamily: interfaceFont };
 const regular = "rounded-lg gap-1.5 border p-3.5 hover:bg-[#bfa47c13] ";
 export function PiResources(p: { app: ApplicationState }) {
   const app = p.app,

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
@@ -77,7 +78,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
         />
         <Text
           style={{
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontWeight: "bold",
             fontSize: 18,
             letterSpacing: 1,
@@ -91,7 +92,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
         <View class="flex-row gap-2 items-baseline" testID="sessionWords">
           <Text
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 16,
               color: colorsOf().ink,
             }}
@@ -112,7 +113,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
           </Text>
           <Text
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 16,
               color: colorsOf().ink,
             }}
@@ -125,7 +126,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
             <Text
               class="flex-1"
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 fontSize: 16,
                 color: colorsOf().ink,
               }}
@@ -135,7 +136,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
             <Text
               style={{
                 fontSize: 18,
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 color: dark() ? "#ffbaa7" : colorsOf().accent,
               }}
             >
@@ -145,7 +146,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
           <Text
             style={{
               fontSize: 13,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               color: colorsOf().secondary,
             }}
           >
@@ -169,7 +170,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
         >
           <Text
             class="text-sm"
-            style={{ fontFamily: "Songti SC", color: colorsOf().secondary }}
+            style={{ fontFamily: interfaceFont, color: colorsOf().secondary }}
           >
             继续创作
           </Text>
@@ -184,7 +185,7 @@ export function WritingExit(p: { app: ApplicationState; close: () => void }) {
           onPress={() => void leave()}
         >
           <Glyph name="rightFromBracket" size={14} color="#ffffff" />
-          <Text class="text-sm text-white" style={{ fontFamily: "Songti SC" }}>
+          <Text class="text-sm text-white" style={{ fontFamily: interfaceFont }}>
             {busy() ? "正在保存" : "退出书籍"}
           </Text>
         </Button>

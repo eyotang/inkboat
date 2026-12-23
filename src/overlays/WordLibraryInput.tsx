@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, signal, type InputRef } from "nsh";
 import { Button, Input } from "nsh/base";
 import { themes } from "../core/skin";
@@ -48,7 +49,7 @@ export function WordLibraryInput(p: {
       <Input
         class="flex-1 h-8 text-sm"
         style={{
-          fontFamily: "Songti SC",
+          fontFamily: interfaceFont,
           color: theme().ink,
           placeholderColor: theme().secondary,
         }}

@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Miaobi } from "./Miaobi";
 import { InspirationPanel } from "./InspirationPanel";
 import { Timeline } from "./Timeline";
@@ -71,7 +72,7 @@ function Content(p: Props & { tool: WritingTool; token?: number }) {
         <View>
           <Text
             class="font-bold text-sm"
-            style={{ fontFamily: "Songti SC", color: theme(app).ink }}
+            style={{ fontFamily: interfaceFont, color: theme(app).ink }}
           >
             {title}
           </Text>

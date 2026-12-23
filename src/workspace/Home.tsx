@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { ratioLabel, statLabel, type Stat } from "../core/calendar";
 import { View, Text, computed, signal } from "nsh";
 import { Button } from "nsh/base";
@@ -50,7 +51,7 @@ export function QuickTools(p: Props) {
         <Glyph name="tools" color={theme().ink} />
         <Text
           class="text-base font-bold"
-          style={{ fontFamily: "Songti SC", color: theme().ink }}
+          style={{ fontFamily: interfaceFont, color: theme().ink }}
         >
           常用工具
         </Text>
@@ -94,7 +95,7 @@ export function QuickTools(p: Props) {
                 class="text-sm font-bold"
                 style={{
                   fontSize: short() ? 14 : 16,
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   color: theme().ink,
                 }}
               >
@@ -103,7 +104,7 @@ export function QuickTools(p: Props) {
               {!short() ? (
                 <Text
                   class="text-xs"
-                  style={{ fontFamily: "Songti SC", color: theme().secondary }}
+                  style={{ fontFamily: interfaceFont, color: theme().secondary }}
                 >
                   {tiles[label][1]}
                 </Text>
@@ -130,13 +131,13 @@ function Goal(p: Props & { value: Stat; goal: number; share?: string }) {
         />
         <Text
           class="text-[13px] font-bold flex-1"
-          style={{ fontFamily: "Songti SC", color: theme().ink }}
+          style={{ fontFamily: interfaceFont, color: theme().ink }}
         >
           {ai() ? "AI码字进度" : "古法码字进度"}
         </Text>
         <Text
           class="text-xs"
-          style={{ fontFamily: "Songti SC", color: theme().secondary }}
+          style={{ fontFamily: interfaceFont, color: theme().secondary }}
         >
           {ai() ? "AI 产出" : "本地作品"}
         </Text>
@@ -145,7 +146,7 @@ function Goal(p: Props & { value: Stat; goal: number; share?: string }) {
         <Text
           class="font-bold"
           style={{
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontSize: 30,
             lineHeight: 32,
             color: theme().ink,
@@ -155,13 +156,13 @@ function Goal(p: Props & { value: Stat; goal: number; share?: string }) {
         </Text>
         <Text
           class="text-sm"
-          style={{ fontFamily: "Songti SC", color: theme().secondary }}
+          style={{ fontFamily: interfaceFont, color: theme().secondary }}
         >
           / {grouped(progress().goal)} 字
         </Text>
       </View>
       <Text
-        style={{ fontFamily: "Songti SC", lineHeight: 16 }}
+        style={{ fontFamily: interfaceFont, lineHeight: 16 }}
         class={
           ai()
             ? "text-xs text-[#7a3028] dark:text-[#ffc0a6]"
@@ -254,7 +255,7 @@ export function HomePanel(p: Props) {
             <Glyph name="circleCheck" color="#4c6a52" size={12} />
             <Text
               class="text-xs text-[#41624a] dark:text-[#b9d7b8]"
-              style={{ fontFamily: "Songti SC" }}
+              style={{ fontFamily: interfaceFont }}
             >
               连续创作 {summary().streak} 天
             </Text>
@@ -296,7 +297,7 @@ export function HomePanel(p: Props) {
           <Glyph name="nib" color="#fff" size={15} />
           <Text
             class="text-xs text-white font-bold"
-            style={{ fontFamily: "Songti SC" }}
+            style={{ fontFamily: interfaceFont }}
           >
             进入写作模式
           </Text>
@@ -323,7 +324,7 @@ export function HomePanel(p: Props) {
               <Glyph name="bookmark" size={16} color={colors(p.app).ink} />
               <Text
                 class="text-base font-bold"
-                style={{ fontFamily: "Songti SC", color: colors(p.app).ink }}
+                style={{ fontFamily: interfaceFont, color: colors(p.app).ink }}
               >
                 灵感速记
               </Text>

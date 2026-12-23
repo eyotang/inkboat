@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { wordCountLabel } from "../core/wordCount";
 import {
   View,
@@ -522,7 +523,7 @@ export function Toolbar(
           >
             <Text
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 fontSize: 20,
                 letterSpacing: 1,
                 fontWeight: "bold",
@@ -540,7 +541,7 @@ export function Toolbar(
               testID={"writingTag-" + index}
               class="text-xs px-2 py-0.5 rounded-[2px] bg-[#a69d8e20] border border-[#a69d8e3d]"
               style={{
-                fontFamily: "Songti SC",
+                fontFamily: interfaceFont,
                 maxWidth: 120,
                 numberOfLines: 1,
                 color: colors(app).secondary,
@@ -581,7 +582,7 @@ export function Toolbar(
               <Text
                 class="text-xs"
                 style={{
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   color: colors(app).secondary,
                 }}
               >
@@ -590,7 +591,7 @@ export function Toolbar(
             </View>
             <Text
               class="text-xs"
-              style={{ fontFamily: "Songti SC", color: colors(app).secondary }}
+              style={{ fontFamily: interfaceFont, color: colors(app).secondary }}
             >
               总字数: {formatWords(p.totalWords)}
             </Text>

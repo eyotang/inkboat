@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Overlay } from "nsh";
 import { TopCard } from "../ui/TopPrompt";
 import { InspirationInput } from "./InspirationInput";
@@ -82,7 +83,7 @@ function Note(p: Props & { card: Card; index: number }) {
                   ),
                 )
               : 130,
-            fontFamily: "Songti SC",
+            fontFamily: interfaceFont,
             fontSize: 14,
           },
         }}

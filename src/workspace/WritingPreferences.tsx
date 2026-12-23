@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { typingEffects } from "../core/library";
 import { typingSounds } from "../core/typingSound";
 import { baselines } from "../core/typewriter";
@@ -39,7 +40,7 @@ export function WritingPreferences(p: {
   const left = () =>
     Math.min(Math.max(10, anchor().x), windowSize().width - width() - 10);
   const height = () => Math.min(666, windowSize().height - anchor().y - 12);
-  const titleStyle = { fontFamily: "Songti SC" };
+  const titleStyle = { fontFamily: interfaceFont };
   const m = app.entities;
   const { appearance, challenge, paper, desk } = app;
   const { prefs } = desk;

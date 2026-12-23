@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Overlay } from "nsh";
 import { TopCard } from "../ui/TopPrompt";
 import { WritingLoreCanvas } from "./WritingLoreCanvas";
@@ -267,7 +268,7 @@ function Tree(p: LoreProps) {
             >
               <Text
                 style={{
-                  fontFamily: "Songti SC",
+                  fontFamily: interfaceFont,
                   fontSize: 13,
                   fontWeight: s.graph() === graph ? 600 : 400,
                   color:
@@ -366,7 +367,7 @@ function Tree(p: LoreProps) {
                             />
                             <Text
                               class={ink + " flex-1 line-clamp-1"}
-                              style={{ fontFamily: "Songti SC" }}
+                              style={{ fontFamily: interfaceFont }}
                             >
                               {g().title}
                             </Text>
@@ -427,7 +428,7 @@ function Tree(p: LoreProps) {
                                   />
                                   <Text
                                     class={ink + " flex-1 line-clamp-1"}
-                                    style={{ fontFamily: "Songti SC" }}
+                                    style={{ fontFamily: interfaceFont }}
                                   >
                                     {title()}
                                   </Text>

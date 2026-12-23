@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { Overlay, Scroll, Text, View, type ViewRef, windowSize } from "nsh";
 import { Button, Tooltip } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -109,7 +110,7 @@ export function MiaobiModel(p: {
         <Text
           testID="miaobiModelLabel"
           class="flex-1 text-[11px] line-clamp-1"
-          style={{ color: theme().secondary, fontFamily: "Songti SC" }}
+          style={{ color: theme().secondary, fontFamily: interfaceFont }}
         >
           {(m.override() ? "本次使用 · " : "跟随默认 · ") +
             (profiles.find(m.model())?.name || m.model() || "未设置")}

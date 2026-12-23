@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import {
   Clipboard,
   effect,
@@ -268,7 +269,7 @@ export function Naming(p: { app: ApplicationState }) {
           />
           <Text
             style={{
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               fontSize: 18,
               fontWeight: 700,
               letterSpacing: 1.8,

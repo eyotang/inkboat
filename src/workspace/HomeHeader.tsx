@@ -1,3 +1,4 @@
+import { interfaceFont } from "../ui/typography";
 import { View, Text, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import { Action, feedback } from "../ui/Action";
@@ -87,7 +88,7 @@ export function HomeHeader(p: {
         <Text
           class={page() ? "line-clamp-1 font-bold" : "line-clamp-1"}
           style={{
-            fontFamily: page() ? "Songti SC" : brush,
+            fontFamily: page() ? interfaceFont : brush,
             letterSpacing: page() ? 0 : 2,
             fontSize: short() ? 19 : rail(p.app) ? 24 : 21,
             color: colors(app).ink,
@@ -100,7 +101,7 @@ export function HomeHeader(p: {
             class="line-clamp-1"
             style={{
               fontSize: page() ? 12 : 13,
-              fontFamily: "Songti SC",
+              fontFamily: interfaceFont,
               color: colors(app).secondary,
             }}
           >

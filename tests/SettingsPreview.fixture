@@ -19,5 +19,13 @@ test("离线空书架的设置中心、全部分区和恢复确认", async () =>
     expect(a.requests().length).toBe(0);
     await a.screenshot("./" + name + ".png");
     console.log("captured " + name);
+    if (name === "appearance") {
+      await a.scroll("id:settings-scroll", 480);
+      for (const font of ["fang", "system"]) {
+        await a.press("id:settings-font-" + font);
+        await a.wait(250);
+        await a.screenshot("./body-" + font + ".png");
+      }
+    }
   }
 });
