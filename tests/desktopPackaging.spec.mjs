@@ -43,7 +43,7 @@ test("四平台六个独立包，缺包、摘要不符与标签不一致均拒�
   const tag = "v" + bundledVersion;
   assert.throws(() => verify(tag), /ENOENT/);
   for (const n of names) {
-    assert.ok(n.startsWith("砚舟-" + bundledVersion + "-"));
+    assert.ok(n.startsWith("InkBoat-" + bundledVersion + "-"));
     const f = join(dir, n);
     writeFileSync(f, n);
     writeFileSync(f + ".sha256", digest(f));

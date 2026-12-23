@@ -13,8 +13,15 @@ test "$(plutil -extract commit raw "$runtime/runtime.json")" = "48c8f322844087ff
 test -f "$runtime/pi/dist/bundle/index.js"
 target=$(node scripts/mac-target.mjs)
 (cd "$target" && nsh package --target macos --out "$out")
-app="$out/砚舟.app"
+app="$out/InkBoat.app"
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$(node --input-type=module -e 'import {bundledVersion} from "./src/core/release.ts";console.log(bundledVersion)')" || { echo "应用版本与更新面板不一致"; exit 1; }
+test "$(plutil -extract CFBundleName raw "$app/Contents/Info.plist")" = InkBoat
+for locale in zh-Hans zh-Hant; do
+  strings="$app/Contents/Resources/$locale.lproj/InfoPlist.strings"
+  for key in CFBundleName CFBundleDisplayName; do
+    test "$(plutil -extract "$key" raw "$strings")" = 砚舟
+  done
+done
 icon="$app/Contents/Resources/AppIcon.icns"
 setdir="$out/AppIcon.iconset"
 iconutil -c iconset "$icon" -o "$setdir"
@@ -47,6 +54,6 @@ codesign --verify --strict "$agent/bin/node"
 INKBOAT_PI_ROOT="$agent" node --test tests/pi.spec.mjs
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
-ditto -c -k --keepParent "$app" "$out/砚舟.zip"
-unzip -tq "$out/砚舟.zip"
+ditto -c -k --keepParent "$app" "$out/InkBoat.zip"
+unzip -tq "$out/InkBoat.zip"
 printf '%s\n' "$app"

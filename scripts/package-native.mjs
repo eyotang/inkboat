@@ -23,7 +23,7 @@ const root = resolve(import.meta.dirname, "..");
 const config = JSON.parse(readFileSync(join(root, "nsh.json")));
 const app = config.name;
 const id = config.id;
-const prefix = app + "-" + version + "-";
+const prefix = "InkBoat-" + version + "-";
 const host = { darwin: "macos", win32: "windows", linux: "ubuntu" }[
   process.platform
 ];
@@ -183,7 +183,7 @@ function mac(tmp) {
   const stage = join(tmp, "volume"),
     image = join(tmp, app + ".dmg");
   mkdirSync(stage);
-  run("ditto", [join(build, app + ".app"), join(stage, app + ".app")]);
+  run("ditto", [join(build, "InkBoat.app"), join(stage, "InkBoat.app")]);
   symlinkSync("/Applications", join(stage, "Applications"));
   run("hdiutil", [
     "create",
@@ -196,7 +196,7 @@ function mac(tmp) {
     image,
   ]);
   run("hdiutil", ["verify", image]);
-  return [image, join(build, app + ".zip")];
+  return [image, join(build, "InkBoat.zip")];
 }
 export function main(args = process.argv.slice(2)) {
   const {

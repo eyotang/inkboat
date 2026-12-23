@@ -8,6 +8,16 @@
 
 [砚舟 1.0.1 发布页](https://github.com/eyotang/inkboat/releases/tag/v1.0.1)提供 macOS、Windows、Ubuntu 和 Omarchy 安装包。系统要求及平台差异见[打包文档](docs/packaging.md)。历史验收截图和原始运行日志部分仅存于本地工作区。
 
+### macOS 首次安装
+
+确认安装包来自砚舟发布页，并核对同名 `.sha256` 文件。打开 DMG 或解压 ZIP，将「InkBoat.app」（中文显示为「砚舟」）拖入「应用程序」。本版未经 Apple 公证。若首次打开时系统因隔离标记阻止启动，确认信任该版本后，在「终端」运行以下命令，再打开砚舟。
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
+```
+
+此命令仅移除砚舟应用包的隔离标记。若校验不符或系统提示存在恶意软件，请停止安装。
+
 ## 运行与打包
 
 macOS、Windows、Ubuntu 和 Omarchy 的构建命令、安装步骤和限制见[桌面打包与验收](docs/packaging.md)。维护约定见 [AGENTS.md](AGENTS.md)。
@@ -22,7 +32,7 @@ target=$(node scripts/mac-target.mjs)
 
 若仅开发 TSX 界面或使用逐步工具对话，可在仓库根目录直接运行 `nsh run`。此便携入口不链接 Rust 扩展。完整版使用独立构建目录，修改源码后重新生成该目录。
 
-打包脚本在 `.nsh` 下创建独立的带时间戳目录，生成「砚舟.app」和「砚舟.zip」，验证本机临时签名及压缩包完整性。应用未公证。
+打包脚本在 `.nsh` 下创建独立的带时间戳目录，生成「InkBoat.app」和「InkBoat.zip」，验证本机临时签名及压缩包完整性。应用未公证。
 
 ```sh
 node scripts/check-architecture.mjs

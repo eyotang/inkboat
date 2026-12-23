@@ -146,13 +146,10 @@ jobs:
           node scripts/package-native.mjs --target all --verify
           notes="docs/releases/$GITHUB_REF_NAME.md"
           test -s "$notes" || exit 0
-          mkdir upload
           files=()
-          while IFS= read -r label; do
-            name="yanzhou-${label#砚舟-}"
-            cp "release-assets/$label" "upload/$name"
-            (cd upload && sha256sum "$name" > "$name.sha256")
-            files+=("upload/$name#$label" "upload/$name.sha256#$label.sha256")
+          while IFS= read -r name; do
+            label="砚舟-${name#InkBoat-}"
+            files+=("release-assets/$name#$label" "release-assets/$name.sha256#$label.sha256")
           done < <(node scripts/package-native.mjs --target all --plan)
           test "${#files[@]}" -eq 12
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "砚舟 ${GITHUB_REF_NAME#v}" --notes-file "$notes" "${files[@]}"
@@ -164,11 +161,11 @@ jobs:
           const release = JSON.parse(readFileSync('draft.json'));
           assert.ok(release.isDraft);
           assert.equal(release.assets.length,12);
-          for(const name of readdirSync('upload')){
+          for(const name of readdirSync('release-assets')){
             const asset = release.assets.find(row=>row.name===name);
             assert.equal(asset.state,'uploaded');
-            assert.equal(asset.label,name.replace(/^yanzhou-/,'砚舟-'));
-            const sha = createHash('sha256').update(readFileSync('upload/'+name)).digest('hex');
+            assert.equal(asset.label,name.replace(/^InkBoat-/,'砚舟-'));
+            const sha = createHash('sha256').update(readFileSync('release-assets/'+name)).digest('hex');
             assert.equal(asset.digest,'sha256:'+sha);
             console.log(sha, name);
           }

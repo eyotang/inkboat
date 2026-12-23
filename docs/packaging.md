@@ -4,7 +4,7 @@
 
 | 主机 | 构建命令 | 产物和安装 |
 | --- | --- | --- |
-| Apple Silicon Mac | `node scripts/package-native.mjs --target macos` | 打开 DMG 将「砚舟.app」拖到 Applications，或解压 ZIP |
+| Apple Silicon Mac | `node scripts/package-native.mjs --target macos` | 打开 DMG 将「InkBoat.app」（中文显示为「砚舟」）拖到 Applications，或解压 ZIP |
 | Windows x64 | `node scripts/package-native.mjs --target windows` | 运行安装 EXE，或解压整个便携 ZIP 后打开「砚舟.exe」 |
 | Ubuntu 24.04 x64 | `node scripts/package-native.mjs --target ubuntu` | 运行 `sudo apt install ./release-assets/*-ubuntu-amd64.deb`，从应用菜单或 `inkboat` 启动 |
 | Linux x64 | `node scripts/package-native.mjs --target omarchy` | 在 Omarchy 上解压 tar.gz，进入解压目录执行 `sh install.sh`，从启动器打开砚舟 |
@@ -14,6 +14,16 @@
 ```sh
 node scripts/package-native.mjs --target all --verify --output release-assets
 ```
+
+### macOS 首次安装
+
+确认安装包来自砚舟发布页，并核对同名 `.sha256` 文件。打开 DMG 或解压 ZIP，将「InkBoat.app」（中文显示为「砚舟」）拖入「应用程序」。本版未经 Apple 公证。若首次打开时系统因隔离标记阻止启动，确认信任该版本后，在「终端」运行以下命令，再打开砚舟。
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
+```
+
+此命令仅移除砚舟应用包的隔离标记。若校验不符或系统提示存在恶意软件，请停止安装。
 
 ## 平台依赖
 
@@ -26,4 +36,4 @@ node scripts/package-native.mjs --target all --verify --output release-assets
 
 工作流允许手动触发、验证分支推送和版本标签触发。标签必须等于 `v` 加应用版本。源码和工具链分开获取，每台主机验证产物后上传，汇总任务检查六份文件及其摘要。macOS 检查签名、ZIP 和磁盘映像，Windows 执行静默安装与启动、检查便携包，Linux 安装 DEB、检查动态库及桌面入口，并在 Xvfb 下启动两个包。Omarchy 还需在真实会话验证启动器、字体、输入法、缩放、重启及卸载后数据保留。
 
-推送版本标签时，若存在 `docs/releases/<标签>.md`，工作流会在汇总通过后创建 GitHub Release 草稿，校验六个包及六份摘要的远端哈希，等待手动发布。没有说明文件时仅上传 Actions 产物。GitHub Release 可能改写中文文件名。正式上传时使用唯一的平台和架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。
+推送版本标签时，若存在 `docs/releases/<标签>.md`，工作流会在汇总通过后创建 GitHub Release 草稿，校验六个包及六份摘要的远端哈希，等待手动发布。没有说明文件时仅上传 Actions 产物。GitHub Release 可能改写中文文件名。正式上传使用 `InkBoat` 前缀和唯一的平台与架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。

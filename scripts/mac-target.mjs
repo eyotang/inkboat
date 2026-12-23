@@ -43,6 +43,12 @@ for (const name of [
   });
 }
 const manifest = JSON.parse(readFileSync(join(root, "nsh.json"), "utf8"));
+manifest.localizedNames = {
+  "zh-Hans": manifest.name,
+  "zh-Hant": manifest.name,
+  en: "InkBoat",
+};
+manifest.name = "InkBoat";
 manifest.version = bundledVersion;
 manifest.dependencies = { "inkboat-native": { path: "ext/inkboat-native" } };
 writeFileSync(join(dir, "nsh.json"), JSON.stringify(manifest, null, 2) + "\n");
