@@ -1,13 +1,12 @@
 import { codeOnly } from "../core/modelProfiles";
-import { AgentModelPicker } from "./AgentModelPicker";
-import { providerConnections, refreshProviders } from "../state/modelManager";
+import { ModelPicker, modelRefresh } from "./ModelPicker";
 import { interfaceFont } from "../ui/typography";
 import { mentionEditing } from "./AgentMentionEditing";
 import { AgentMenu, AgentSelections, MentionMarks } from "./AgentMenu";
 import { AgentAttachments } from "./AgentAttachments";
 import { Context } from "./Context";
 import {
-  computed, cleanup, effect, keymap, type ViewRef, signal, Scroll, Text, View, windowSize, type JSX,
+  computed, effect, keymap, type ViewRef, signal, Scroll, Text, View, windowSize, type JSX,
 } from "nsh";
 import { Button, Input, Tooltip } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -60,24 +59,7 @@ export function AgentComposer(p: Props) {
   let modelAnchor: ViewRef | undefined;
   let container: ViewRef | undefined;
   const anchor = signal<{left: number; bottom: number; width: number; height: number} | null>(null);
-  const refreshing = signal(false);
-  const controller = new AbortController();
-  cleanup(() => controller.abort());
-  async function refresh() {
-    if (refreshing()) return;
-    if (!providerConnections(app).some((code) => app.remote.connectionKey(code, false))) {
-      app.toast.show("agentModels", "请先到模型管理保存供应商密钥", "warning");
-      return;
-    }
-    refreshing.set(true);
-    try {
-      const failed = await refreshProviders(app, controller.signal);
-      if (!controller.signal.aborted)
-        app.toast.show("agentModels", failed ? "部分供应商拉取失败，已保留上次的模型列表" : "模型列表已刷新", failed ? "warning" : "success");
-    } finally {
-      refreshing.set(false);
-    }
-  }
+  const {refresh, refreshing} = modelRefresh(app);
   effect(() => {
     if (popup() !== "model" || !container || !modelAnchor) return;
     windowSize();
@@ -487,7 +469,9 @@ export function AgentComposer(p: Props) {
       {popup() === "model" && anchor() ? (
         <View class="absolute inset-0">
           <Button class="absolute inset-0" accessibilityLabel="关闭模型列表" onPress={() => popup.set("")} />
-          <AgentModelPicker
+          <ModelPicker
+            prefix="agent"
+            manual={chat.saved() ? "改用当前通用模型" : profile() ? "手动输入模型名" : ""}
             app={app}
             anchor={anchor()!}
             selected={selectedCode}
