@@ -198,3 +198,23 @@ test("模型目录随 SQLite 恢复，未登记的模型和其他供应商不能
   await r.forget(code);
   expect(r.catalog.sources().size).toBe(0);
 });
+
+test("拆书批次仅授权当前模型和请求数，变更密钥或材料后拒绝发送", async () => {
+  const r = createRemote(device().open().credentials);
+  const code = "[远程:deepseek] sample", other = "[远程:deepseek] second";
+  r.remember(code,"session-only");
+  expect(r.canApproveStudy(code)).toBe(false);
+  await r.saveKey(code, "saved-test-token");
+  expect(r.canApproveStudy(other)).toBe(false);
+  const grant = r.approveStudy(code,1)!;
+  const send = (id:string, approval:object, verify=()=>{}) =>
+    r.authorize(id,"{}",null,undefined,undefined,{label:"示例",approval,verify}).catch(()=>"blocked");
+  expect(await send(other,grant)).toBe("blocked");
+  expect(await send(code,grant)).toBe("saved-test-token");
+  expect(await send(code,grant)).toBe("blocked");
+  expect(await send(code,r.approveStudy(code,1)!,()=>{throw Error("稿件已变")})).toBe("blocked");
+  const stale = r.approveStudy(code,1)!;
+  await r.saveKey(code,"new-test-token");
+  expect(await send(code,stale)).toBe("blocked");
+  expect(r.pending()).toBe(null);
+});

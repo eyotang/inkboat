@@ -5,6 +5,7 @@ import { studyLayout, visibleChapters } from "../core/studyLayout";
 import {
   fontScale,
   type ScrollRef,
+  type JSX,
   List,
   type ListRef,
   computed,
@@ -295,7 +296,13 @@ function Directory(
     </View>
   );
 }
-export function StudyColumns(p: Props & { taskHeight: number }) {
+export function StudyColumns(
+  p: Props & {
+    taskHeight: number;
+    notice: string;
+    review: () => JSX.Element;
+  },
+) {
   const m = p.app.studio.breakdown,
     chapters = () => p.app.session.b().chapters;
   const number = () => chapters().indexOf(m.current()) + 1;
@@ -303,6 +310,27 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
   const split = () => width() >= 600;
   const side = () => width() >= 840;
   const tab = signal("正文");
+  let insights: ScrollRef | undefined;
+  const reviewing = () =>
+    !!m.preview()?.jobs[0]?.source && !m.preview()?.jobs[0]?.index;
+  const processing = () => m.processing() && !m.indexing();
+  effect(() => {
+    if (!reviewing()) return;
+    tab.set("解析");
+    insights?.scrollTo({ y: 0, animated: false });
+  });
+  const seconds = signal(0);
+  effect(() => {
+    const chapter = m.processing();
+    seconds.set(0);
+    if (!chapter || m.indexing()) return;
+    const start = Date.now();
+    const id = setInterval(
+      () => seconds.set(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(id);
+  });
   const currentRow = () => m.directory.rows()[number() - 1];
   const status = () =>
     currentRow()?.error ||
@@ -351,6 +379,7 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
   effect(() => {
     if (previous !== m.current() || output !== m.item()?.output) {
       output = m.item()?.output;
+      insights?.scrollTo({ y: 0, animated: false });
       selection.set(null);
       previous = m.current();
     }
@@ -363,24 +392,6 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
         count={m.plan().count}
         failed={m.directory.counts()[3].total}
       />
-      {m.processing() && !m.indexing() ? (
-        <View class="flex-row items-center gap-2">
-          <Text class={"flex-1 line-clamp-1 " + accent}>
-            正在拆解 · {m.processing()?.title}
-          </Text>
-          {m.processing() !== m.current() ? (
-            <Action
-              compact
-              label="查看当前章"
-              run={() => {
-                const chapter = m.processing();
-                if (chapter) m.choose(chapter);
-                tab.set("解析");
-              }}
-            />
-          ) : null}
-        </View>
-      ) : null}
       {m.directory.expanded() || m.directory.resumable().length ? (
         <StudyIndex app={p.app} expandedOnly />
       ) : null}
@@ -532,7 +543,7 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
           <View class="flex-row items-center gap-2">
             <Glyph name="featherPointed" size={16} color="#aa5238" />
             <Text class={"flex-1 " + heading}>解析面板</Text>
-            {analysis() ? (
+            {analysis() && !reviewing() ? (
               <Action
                 compact
                 label="预览重新拆解本章"
@@ -541,39 +552,78 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
               />
             ) : null}
           </View>
-          <Text class={subtle}>
-            节点 {nodes().length} · 细纲{" "}
-            {m.item()?.retained
-              ? "保留的上次结果"
-              : analysis()?.summary
-                ? "已生成"
-                : "未生成"}
-          </Text>
-          <Scroll testID="studyInsightBody" class="flex-1">
+          {processing() ? (
+            <View
+              testID="studyInsightTask"
+              class="flex-row flex-wrap items-center gap-2"
+            >
+              <Text class={accent}>{m.message()}</Text>
+              <Text class={"flex-1 line-clamp-1 " + ink}>
+                {m.processing()?.title}
+              </Text>
+              <Text class={subtle}>{seconds()} 秒</Text>
+              {m.processing() !== m.current() ? (
+                <Action
+                  compact
+                  label="查看当前章"
+                  run={() => {
+                    const chapter = m.processing();
+                    if (chapter) m.choose(chapter);
+                    tab.set("解析");
+                  }}
+                />
+              ) : null}
+            </View>
+          ) : null}
+          {!reviewing() ? (
+            <Text class={subtle}>
+              节点 {nodes().length} · 细纲{" "}
+              {m.item()?.retained
+                ? "保留的上次结果"
+                : analysis()?.summary
+                  ? "已生成"
+                  : "未生成"}
+            </Text>
+          ) : null}
+          <Scroll
+            testID="studyInsightBody"
+            ref={(r) => {
+              insights = r;
+            }}
+            class="flex-1"
+          >
             <View class="gap-3">
+              {p.review()}
+              {p.notice ? (
+                <Text testID="studyInsightNotice" class={ink}>
+                  {p.notice}
+                </Text>
+              ) : null}
               {!analysis() ? (
-                <View class="p-3 gap-2 rounded-lg bg-[#998e7816]">
-                  <Text class={accent}>剧情细纲</Text>
-                  <Text class={ink}>{status()}</Text>
-                  <Text class={accent}>关键节点拆解</Text>
-                  {!m.item()?.output && m.item() ? (
-                    <Text class={subtle}>
-                      拆解后可查看情节转折、人物关系和伏笔，点击节点定位原文。
-                    </Text>
-                  ) : null}
-                  {m.item()?.output ? (
-                    <StudyText text={m.item()?.output ?? ""} />
-                  ) : null}
-                  {m.item() ? (
-                    <Action
-                      label="拆解本章"
-                      compact
-                      tone="primary"
-                      disabled={m.running()}
-                      run={() => m.prepare("chapter")}
-                    />
-                  ) : null}
-                </View>
+                reviewing() ? null : (
+                  <View class="p-3 gap-2 rounded-lg bg-[#998e7816]">
+                    <Text class={accent}>剧情细纲</Text>
+                    <Text class={ink}>{status()}</Text>
+                    <Text class={accent}>关键节点拆解</Text>
+                    {!m.item()?.output && m.item() ? (
+                      <Text class={subtle}>
+                        拆解后可查看情节转折、人物关系和伏笔，点击节点定位原文。
+                      </Text>
+                    ) : null}
+                    {m.item()?.output ? (
+                      <StudyText text={m.item()?.output ?? ""} />
+                    ) : null}
+                    {m.item() ? (
+                      <Action
+                        label="拆解本章"
+                        compact
+                        tone="primary"
+                        disabled={m.running()}
+                        run={() => m.prepare("chapter")}
+                      />
+                    ) : null}
+                  </View>
+                )
               ) : (
                 <>
                   {analysis()?.golden ? (

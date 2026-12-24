@@ -1,3 +1,4 @@
+import { studyPercent } from "../core/studyWork";
 import { interfaceFont } from "../ui/typography";
 import { historyEntry, filterHistory } from "../core/studyHistory";
 import { bookDate } from "./BookArt";
@@ -381,17 +382,17 @@ function History(p: Props & { close: () => void }) {
 }
 
 export function StudyProgress(p: { app: ApplicationState; done: number; count: number; failed?: number }) {
-  const percent = () => p.count ? Math.floor(100 * p.done / p.count) : 0;
+  const percent = () => p.count ? 100 * p.done / p.count : 0;
   return (
     <View class="flex-row items-center gap-3" testID="studyProgress">
       <Text class={ink}>拆解进度</Text>
       <View class="flex-1 h-2 rounded-full overflow-hidden bg-[#998e7838]">
         <View testID="studyProgressFill" style={{
-          height: 8, width: (percent() + "%") as `${number}%`,
+          height: 8, minWidth: p.done ? 2 : 0, width: (percent() + "%") as `${number}%`,
           backgroundColor: dark() ? "#e0a58d" : themes[p.app.desk.prefs().paperTone].accent,
         }} />
       </View>
-      <Text class={ink}>{p.done} / {p.count} 章 · {percent()}%</Text>
+      <Text class={ink}>{p.done} / {p.count} 章 · {studyPercent(p.done, p.count)}</Text>
       {p.failed ? <Text class="text-sm text-[#a33928] dark:text-[#ffa78d]">{p.failed} 章失败</Text> : null}
     </View>
   );

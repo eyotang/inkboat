@@ -72,6 +72,7 @@ export function destination(code?: string) {
     : "本机 127.0.0.1:11434";
 }
 export type StudyReview = {
+  approval?: object;
   label: string;
   verify: () => void;
 };

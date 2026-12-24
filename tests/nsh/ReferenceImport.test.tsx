@@ -262,9 +262,9 @@ test("拆书仅提交所选正文段落，排除目录、重复标题、图片�
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "fixture");
   await a.press("拆解本章");
-  await a.waitFor("确认结构化生成");
+  await a.waitFor("确认拆解");
   expect(a.requests().length).toBe(0);
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("已保存 1 份拆解结果");
   const prompt = JSON.parse(a.requests()[0].body!).prompt;
   expect(prompt.includes("【书名】\n夜航")).toBe(true);

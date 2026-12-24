@@ -44,7 +44,7 @@ async function launch(delays: number[]) {
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "fixture");
   await a.press("id:studyBatch");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 2");
   await a.press("返回");
   return a;
@@ -57,7 +57,7 @@ test("两本书交错生成，下一章和调用账本仍归原书，后台结�
   expect(a.value("id:studyModel")).toBe("");
   await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
   await a.press("返回");
   await a.waitFor("《潮声》正在后台拆解");
@@ -93,7 +93,7 @@ test("返回另一个正在处理的项目只取消该书，其他项目继续",
   await a.press("继续拆书 · 星火");
   await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
   await a.press("返回");
   await a.press("id:studyTask-1");
@@ -117,7 +117,7 @@ test("同时生成时退出，两本保留断点，重开时均不自动请求",
   await a.press("继续拆书 · 星火");
   await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
   await a.wait(100);
   expect(a.requests().length).toBe(2);

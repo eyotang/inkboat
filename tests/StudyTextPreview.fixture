@@ -51,11 +51,11 @@ test("原生拆书先读 GB18030，再导入改名 Markdown，复用项目并保
   await a.press("id:studyChapter-3");
   await a.press("继续拆解");
   expect(a.texts().some(text => text.includes("第3章 · 共 "))).toBe(true);
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("id:studyBatch");
   expect(a.texts().some(text => text.includes("第1、2、3章 · 共 "))).toBe(true);
   await shot("batch");
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.rightClick("id:studyChapter-3");
   await a.waitFor("删除本章");
   await shot("menu");

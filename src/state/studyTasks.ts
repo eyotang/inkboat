@@ -35,6 +35,7 @@ export type StudyBatch = {
   model: string;
   jobs: StudyJob[];
   estimate: string;
+  approval?: object;
 };
 type Task = {
   report: boolean;
@@ -415,6 +416,7 @@ export function createStudyTasks(
                   },
                   studyReview: isRemote(batch.model)
                     ? {
+                        approval: batch.approval,
                         label:
                           (job.index ? "Agent 索引 · 《" : "拆书 · 《") +
                           bookLabel(data(), batch.owner) +

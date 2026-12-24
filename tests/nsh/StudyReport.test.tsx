@@ -74,7 +74,7 @@ async function launch(answer: object) {
 
 test("工作台全书报告只提交已拆摘要，抽屉显示六类信息、强度和原章号，重开与 ZIP 保留", async () => {
   const a = await launch(report);
-  await a.press("取消结构化生成");
+  await a.press("取消");
   expect(a.requests().length).toBe(0);
   await a.press("生成全书报告");
   await a.press("开始生成");

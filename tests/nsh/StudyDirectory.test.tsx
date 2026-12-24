@@ -51,7 +51,7 @@ test("拆书长目录从已选章连续滚动到首尾，右键选章，筛选�
   await a.waitFor("id:studyMenuAnalyze");
   await a.press("id:studyMenuAnalyze");
   expect(a.accessibility("id:studyChapter-999")?.selected).toBe(true);
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("id:studyFilter-失败");
   await a.wait(400);
   expect(a.shows("id:studyChapter-999")).toBe(false);

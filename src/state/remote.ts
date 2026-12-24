@@ -55,6 +55,25 @@ export function createRemote(
   const keys = new Map<string, string>();
   const saved = new Map<string, string>();
 
+  // A batch approval is local to this window. Never serialize a credential
+  // into the task, a checkpoint, or the provider request.
+  const approvals = new WeakMap<object, { code: string; source: string; token: string; remaining: number }>();
+  function studySource(code: string) {
+    remembered();
+    return saved.has(code) ? code : catalog.sources().get(code);
+  }
+  function canApproveStudy(code: string) {
+    const source = studySource(code);
+    return !!source && saved.has(source);
+  }
+  function approveStudy(code: string, count: number) {
+    const source = studySource(code);
+    const token = source && saved.get(source);
+    if (!source || !token || !Number.isSafeInteger(count) || count < 1) return;
+    const approval = {};
+    approvals.set(approval, { code, source, token, remaining: count });
+    return approval;
+  }
   function tokenFor(code: string) {
     const source = catalog.sources().get(code);
     return keys.get(code) ?? (source ? saved.get(source) : undefined);
@@ -171,6 +190,20 @@ export function createRemote(
     const occupied = !!pending() || !!queue.length || timer !== undefined;
     if (!target || (occupied && !study) || abort?.aborted)
       return Promise.reject(new DeclinedRequest());
+    if (study?.approval) {
+      const grant = approvals.get(study.approval);
+      if (endpoint || temp || !grant || grant.code !== code || grant.remaining < 1 ||
+          grant.source !== studySource(code) || saved.get(grant.source) !== grant.token)
+        return Promise.reject(new DeclinedRequest());
+      try {
+        study.verify();
+        grant.remaining--;
+        if (!grant.remaining) approvals.delete(study.approval);
+        return Promise.resolve(grant.token);
+      } catch {
+        return Promise.reject(new DeclinedRequest());
+      }
+    }
     return new Promise<string>((resolve, reject) => {
       let settled = false;
       function finish() {
@@ -273,6 +306,8 @@ export function createRemote(
       if (!credentials) { edit.commit(); return true; }
       return !(await savePreferences(credentials, [edit]));
     },
+    canApproveStudy,
+    approveStudy,
     connectionKey,
     hasSavedProvider,
     prepareKeys,

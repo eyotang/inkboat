@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { StudyText } from "./StudyText";
 import { studyMaterial } from "../core/studyDisplay";
 import { groupSize, indexRounds } from "../core/indexRounds";
@@ -288,6 +289,24 @@ export function Breakdown(
   const m = p.app.studio.breakdown;
   const taskHeight = signal(0);
   if (!p.workbench) cleanup(m.windows.watch());
+  const panel = () => p.workbench && m.view() === "章节卡" && !m.pacingOpen();
+  const chapterPreview = () =>
+    panel() && !!m.preview()?.jobs[0]?.source && !m.preview()?.jobs[0]?.index;
+  const notice = () =>
+    !m.running() && !m.pacingOpen() && !shortNotice() ? m.message() : "";
+  const chapterTask = () =>
+    p.workbench && m.view() === "章节卡" && !m.indexing() && !!m.processing();
+  const shortNotice = () =>
+    p.workbench &&
+    !m.running() &&
+    !m.pacingOpen() &&
+    /^已保存 \d+ 份拆解结果$/.test(m.message());
+  if (p.workbench)
+    p.app.toast.bind(
+      "studyDone",
+      () => (shortNotice() ? m.message() : ""),
+      "success",
+    );
   return (
     <View class="gap-2">
       {!p.workbench ? (
@@ -298,7 +317,7 @@ export function Breakdown(
       ) : null}
       {m.open() ? (
         <View class="gap-2">
-          {m.running() && !m.pacingOpen() ? (
+          {m.running() && !m.pacingOpen() && !chapterTask() ? (
             <View
               class="flex-row flex-wrap items-center gap-2"
               onLayout={(event) => taskHeight.set(event.bounds.size.height)}
@@ -309,11 +328,7 @@ export function Breakdown(
                   : m.message()}
               </Text>
               {!m.otherWindow() && (!p.workbench || m.indexing()) ? (
-                <Action
-                  compact
-                  label={m.stopLabel()}
-                  run={m.cancel}
-                />
+                <Action compact label={m.stopLabel()} run={m.cancel} />
               ) : null}
             </View>
           ) : null}
@@ -337,16 +352,26 @@ export function Breakdown(
             ) : null}
             {p.children}
           </View>
-          {!m.running() && !m.pacingOpen() && m.message() ? (
+          {!panel() && notice() ? (
             <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
           ) : null}
-          {m.preview() && !m.pacingOpen() ? <ReviewBatch app={p.app} /> : null}
+          {m.preview() && !m.pacingOpen() && !chapterPreview() ? (
+            <ReviewBatch app={p.app} compact={p.workbench} />
+          ) : null}
           {m.view() === "章节卡" ? (
             p.workbench ? (
               <StudyColumns
                 app={p.app}
+                notice={notice()}
+                review={() =>
+                  chapterPreview() ? (
+                    <ReviewBatch app={p.app} compact inPanel />
+                  ) : null
+                }
                 taskHeight={
-                  m.running() && !m.pacingOpen() ? taskHeight() + 8 : 0
+                  m.running() && !m.pacingOpen() && !chapterTask()
+                    ? taskHeight() + 8
+                    : 0
                 }
               />
             ) : (
@@ -410,11 +435,25 @@ export function Breakdown(
   );
 }
 
-export function ReviewBatch(p: Props) {
+export function ReviewBatch(
+  p: Props & { compact?: boolean; inPanel?: boolean },
+) {
   const cursor = signal(0);
   const raw = signal(false);
   const m = p.app.studio.breakdown;
   const indexPreview = () => m.preview()?.jobs[0]?.index;
+  const compact = () => p.compact && !indexPreview();
+  const expanded = signal(false);
+  const configured = () =>
+    compact() && p.app.remote.canApproveStudy(m.preview()?.model ?? "");
+  function confirm() {
+    const batch = m.preview();
+    if (!batch) return;
+    const approval = configured()
+      ? p.app.remote.approveStudy(batch.model, batch.jobs.length)
+      : undefined;
+    return m.confirm(approval);
+  }
   const visibleJobs = () =>
     indexPreview()
       ? m.preview()?.jobs.slice(cursor(), cursor() + 1)
@@ -425,64 +464,110 @@ export function ReviewBatch(p: Props) {
     <View
       class="gap-2 p-3 rounded-xl bg-[#f2efe6] dark:bg-[#282722]"
       ref={(ref) => {
+        if (p.inPanel) return;
         timer = setTimeout(
           () => ref.reveal({ vertical: "nearest", animated: false }),
           16,
         );
       }}
     >
-      {m.preview()?.jobs[0].messages && !m.preview()?.jobs[0].source ? (
-        <Text class="font-bold dark:text-white">
-          将基于全部已拆解章节生成全书报告（大纲反推/人物弧线/伏笔账本/爽点曲线/编辑手记）。
-        </Text>
-      ) : null}
-      {m.preview()?.estimate ? (
-        <Text class="font-bold dark:text-white">{m.preview()?.estimate}</Text>
-      ) : null}
-      <Text class="dark:text-[#faf7ef]">
-        确认后向{destination(m.preview()?.model)} 发送{" "}
-        {indexPreview()
-          ? (isRemote(m.preview()?.model) ? "最多 " : "不中断时最多 ") +
-            (m.preview()?.jobs.length ?? 0) *
-              2 *
-              (isRemote(m.preview()?.model) ? 1 : indexRounds)
-          : m.preview()?.jobs.length}{" "}
-        次请求 · {m.preview()?.model || "请先填写模型名"}
-        。将发送下列材料和拆解指令。
-      </Text>
-      {indexPreview() && !isRemote(m.preview()?.model) ? (
-        <Text class="text-xs dark:text-white">
-          本机每批最多 {groupSize} 章，每章最多尝试 {indexRounds}{" "}
-          轮。整批服务故障或连续两批格式错误会暂停。退出中断不计失败，排队满一分钟后会自动检查，原稿和模型未变时重开会续建。点击停止可取消续建。
-        </Text>
-      ) : null}
-      {indexPreview() ? (
-        <Text class="text-sm dark:text-white">
-          每轮请求一次，格式错误时附校验提示再试一次。后续章节会沿用前章摘要、人物名与未回收线索。云端请求逐次核对。
-        </Text>
-      ) : null}
-      {indexPreview() ? (
-        <View class="flex-row items-center gap-2">
-          <Action
-            compact
-            label="上一份材料"
-            disabled={cursor() === 0}
-            run={() => cursor.set(cursor() - 1)}
-          />
-          <Text class="dark:text-white">
-            第 {visibleJobs()?.[0]?.number} 章
-            {visibleJobs()?.[0]?.index?.truncated
-              ? " · 已截取前 40000 个字符"
-              : ""}
+      {compact() ? (
+        <View
+          class={p.inPanel ? "gap-2" : "flex-row flex-wrap items-center gap-2"}
+          testID="studyConfirm"
+        >
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <Text class="font-bold dark:text-white">
+              {m.preview()?.estimate}
+            </Text>
+            <Text class="text-xs dark:text-[#d5cabb]">
+              {m.preview()?.jobs.length} 次请求
+            </Text>
+          </View>
+          <Text class="text-sm dark:text-white">
+            {isRemote(m.preview()?.model) ? "发送至" : ""}
+            {destination(m.preview()?.model)} ·{" "}
+            {codeOnly(m.preview()?.model ?? "")}
           </Text>
-          <Action
-            compact
-            label="下一份材料"
-            disabled={cursor() + 1 >= (m.preview()?.jobs.length ?? 0)}
-            run={() => cursor.set(cursor() + 1)}
-          />
+          <View class="flex-row flex-wrap gap-2 items-center">
+            <Action
+              compact
+              label={expanded() ? "收起材料" : "查看材料"}
+              run={() => expanded.set(!expanded())}
+            />
+            <Action compact label="取消" run={m.cancel} />
+            <Action
+              compact
+              tone="primary"
+              label={
+                isRemote(m.preview()?.model) && !configured()
+                  ? "核对云端请求"
+                  : !m.preview()?.jobs[0].source
+                    ? "开始生成"
+                    : "确认拆解"
+              }
+              run={confirm}
+            />
+          </View>
         </View>
-      ) : null}
+      ) : (
+        <>
+          {m.preview()?.jobs[0].messages && !m.preview()?.jobs[0].source ? (
+            <Text class="font-bold dark:text-white">
+              将基于全部已拆解章节生成全书报告（大纲反推/人物弧线/伏笔账本/爽点曲线/编辑手记）。
+            </Text>
+          ) : null}
+          {m.preview()?.estimate ? (
+            <Text class="font-bold dark:text-white">
+              {m.preview()?.estimate}
+            </Text>
+          ) : null}
+          <Text class="dark:text-[#faf7ef]">
+            确认后向{destination(m.preview()?.model)} 发送{" "}
+            {indexPreview()
+              ? (isRemote(m.preview()?.model) ? "最多 " : "不中断时最多 ") +
+                (m.preview()?.jobs.length ?? 0) *
+                  2 *
+                  (isRemote(m.preview()?.model) ? 1 : indexRounds)
+              : m.preview()?.jobs.length}{" "}
+            次请求 · {m.preview()?.model || "请先填写模型名"}
+            。将发送下列材料和拆解指令。
+          </Text>
+          {indexPreview() && !isRemote(m.preview()?.model) ? (
+            <Text class="text-xs dark:text-white">
+              本机每批最多 {groupSize} 章，每章最多尝试 {indexRounds}{" "}
+              轮。整批服务故障或连续两批格式错误会暂停。退出中断不计失败，排队满一分钟后会自动检查，原稿和模型未变时重开会续建。点击停止可取消续建。
+            </Text>
+          ) : null}
+          {indexPreview() ? (
+            <Text class="text-sm dark:text-white">
+              每轮请求一次，格式错误时附校验提示再试一次。后续章节会沿用前章摘要、人物名与未回收线索。云端请求逐次核对。
+            </Text>
+          ) : null}
+          {indexPreview() ? (
+            <View class="flex-row items-center gap-2">
+              <Action
+                compact
+                label="上一份材料"
+                disabled={cursor() === 0}
+                run={() => cursor.set(cursor() - 1)}
+              />
+              <Text class="dark:text-white">
+                第 {visibleJobs()?.[0]?.number} 章
+                {visibleJobs()?.[0]?.index?.truncated
+                  ? " · 已截取前 40000 个字符"
+                  : ""}
+              </Text>
+              <Action
+                compact
+                label="下一份材料"
+                disabled={cursor() + 1 >= (m.preview()?.jobs.length ?? 0)}
+                run={() => cursor.set(cursor() + 1)}
+              />
+            </View>
+          ) : null}
+        </>
+      )}
       {visibleJobs()?.map((j) =>
         j.paragraphLimit ? (
           <Text class="text-sm font-bold text-[#8f432e] dark:text-[#feb897]">
@@ -491,35 +576,62 @@ export function ReviewBatch(p: Props) {
           </Text>
         ) : null,
       )}
-      <Scroll class="h-40">
-        <View class="gap-2">
-          {visibleJobs()?.map((j) => (
-            <StudyText text={
-              (j.index ? "章节索引" : j.messages ? j.source ? "拆书·单章拆解" : "拆书·全书报告" : tasks[j.task]) +
-              (j.temperature === undefined ? "" : " · 温度 " + j.temperature) + "\n\n" +
-              (raw() ? (j.messages ? j.messages.system + "\n\n" + j.messages.user : j.text)
-                : studyMaterial(j.messages?.user ?? j.text))
-            } />
-          ))}
-        </View>
-      </Scroll>
-      <View class="flex-row flex-wrap gap-2">
-        <Action
-          label={
-            isRemote(m.preview()?.model)
-              ? "核对云端请求"
-              : indexPreview()
-                ? "确认生成章节索引"
-                : m.preview()?.jobs[0].messages && !m.preview()?.jobs[0].source
-                  ? "开始生成"
-                  : "确认结构化生成"
-          }
-          tone="primary"
-          run={m.confirm}
-        />
-        <Action label="取消结构化生成" run={m.cancel} />
-        <Action compact label={raw() ? "返回材料预览" : "查看完整指令"} run={() => raw.set(!raw())} />
-      </View>
+      {!compact() || expanded() ? (
+        <>
+          <Scroll class="h-40">
+            <View class="gap-2">
+              {visibleJobs()?.map((j) => (
+                <StudyText
+                  text={
+                    (j.index
+                      ? "章节索引"
+                      : j.messages
+                        ? j.source
+                          ? "拆书·单章拆解"
+                          : "拆书·全书报告"
+                        : tasks[j.task]) +
+                    (j.temperature === undefined
+                      ? ""
+                      : " · 温度 " + j.temperature) +
+                    "\n\n" +
+                    (raw()
+                      ? j.messages
+                        ? j.messages.system + "\n\n" + j.messages.user
+                        : j.text
+                      : studyMaterial(j.messages?.user ?? j.text))
+                  }
+                />
+              ))}
+            </View>
+          </Scroll>
+          <View class="flex-row flex-wrap gap-2">
+            {!compact() ? (
+              <>
+                <Action
+                  label={
+                    isRemote(m.preview()?.model)
+                      ? "核对云端请求"
+                      : indexPreview()
+                        ? "确认生成章节索引"
+                        : m.preview()?.jobs[0].messages &&
+                            !m.preview()?.jobs[0].source
+                          ? "开始生成"
+                          : "确认结构化生成"
+                  }
+                  tone="primary"
+                  run={confirm}
+                />
+                <Action label="取消结构化生成" run={m.cancel} />
+              </>
+            ) : null}
+            <Action
+              compact
+              label={raw() ? "返回材料预览" : "查看完整指令"}
+              run={() => raw.set(!raw())}
+            />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

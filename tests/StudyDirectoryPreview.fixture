@@ -51,7 +51,7 @@ test("千章目录选章定位与批量拆解筛选", async () => {
   await a.type("id:studyModel", "fixture");
   await a.press("id:studyBatch");
   await a.waitFor("第1、2、3、4、5章 · 共 50 字");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 5");
   await a.wait(400);
   await a.press("id:studyFilter-已拆");

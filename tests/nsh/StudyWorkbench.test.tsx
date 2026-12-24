@@ -1,3 +1,4 @@
+import { studyPercent } from "../../src/core/studyWork";
 import { open, test, expect } from "nsh/test";
 import { initial, chapter, book } from "../../src/core/library";
 import { projectZip } from "../../src/exchange/breakdown";
@@ -61,12 +62,17 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   expect(columns[0].y === columns[2].y).toBe(true);
   await a.type("id:studyModel", "fixture");
   await a.press("拆解本章");
+  const confirm = a.layout("id:studyConfirm")!, panel = columns[2];
+  expect(confirm.x >= panel.x && confirm.x + confirm.width <= panel.x + panel.width).toBe(true);
+  expect(a.layout("id:studyReader")!.y).toBe(columns[1].y);
   expect(a.requests().length).toBe(0);
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("已保存 1 份拆解结果");
   await a.waitFor("黄金三章深拆");
   await a.waitFor("1 / 2 章 · 50%");
   await a.waitFor("灯塔醒来");
+  expect(a.layout("id:studyNode-1")!.x >= panel.x).toBe(true);
+  expect(a.shows("id:studyConfirm")).toBe(false);
   expect(a.shows("后页")).toBe(false);
   await a.press("id:studyNode-1");
   await a.waitFor("id:studyPassage-19-0");
@@ -85,7 +91,7 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   expect(a.shows("灯塔醒来") || a.shows("取消高亮")).toBe(false);
   await a.press("继续拆解");
   expect(a.texts().some((t) => t.includes("第2章 · 共 4 字"))).toBe(true);
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("节奏与对比");
   await a.waitFor("每章爽点强度（1–5）");
   await a.waitFor("开篇三章");
@@ -169,11 +175,11 @@ test("拆书预览按目的地标记云端，取消确认不发送材料", async
   await a.press("拆解本章");
   await a.waitFor("核对云端请求");
   expect(a.texts().some((t) => t.includes("云端 · DeepSeek"))).toBe(true);
-  await a.press("取消结构化生成");
+  await a.press("取消");
   expect(a.shows("预览下一章拆解")).toBe(false);
   await a.press("继续拆解");
   await a.waitFor("核对云端请求");
-  await a.press("取消结构化生成");
+  await a.press("取消");
   expect(a.requests().length).toBe(0);
 });
 
@@ -230,7 +236,7 @@ test("继续拆解优先当前章，失败行单独重试，批量估算与实�
   await a.press("继续拆解");
   await a.waitFor("第8章 · 共 3 字");
   expect(a.requests().length).toBe(0);
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("结果格式无效");
   await a.waitFor("1 章失败");
   await a.waitFor("0 / 7 章 · 0%");
@@ -238,20 +244,20 @@ test("继续拆解优先当前章，失败行单独重试，批量估算与实�
   await a.press("id:studyChapter-1");
   await a.press("id:studyRetry-8");
   await a.waitFor("第8章 · 共 3 字");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("已保存 1 份拆解结果");
   expect(a.shows("id:studyRetry-8")).toBe(false);
   await a.rightClick("id:studyChapter-8");
   await a.press("id:studyMenuAnalyze");
   await a.waitFor("暂无待拆章节");
-  expect(a.shows("确认结构化生成")).toBe(false);
+  expect(a.shows("确认拆解")).toBe(false);
   await a.press("继续拆解");
   await a.waitFor("第1章 · 共 3 字");
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("id:studyFilter-已拆");
   await a.press("批量拆解后 5 章");
   await a.waitFor("第1、3、4、5、6章 · 共 15 字");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("已保存 5 份拆解结果");
   await a.waitFor("本次将拆 1 章 · 约 3 字");
   expect(a.requests().length).toBe(7);
@@ -274,7 +280,7 @@ test("拆书右键按目标章节预览，保护原稿，删除拆解副本时�
   expect(a.shows("删除本章")).toBe(false);
   await a.press("id:studyMenuAnalyze");
   await a.waitFor("第2章 · 共 4 字");
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("返回");
   a.onPick(() => [
     {
@@ -344,9 +350,9 @@ test("无评分的原版章节卡按首个节点高亮，重叠段只归属首�
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "fixture");
   await a.press("拆解本章");
-  await a.waitFor("确认结构化生成");
+  await a.waitFor("确认拆解");
   expect(a.requests().length).toBe(0);
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("已保存 1 份拆解结果");
   const body = JSON.parse(a.requests()[0].body!);
   expect(body.system.includes('"golden"')).toBe(true);
@@ -386,7 +392,7 @@ test("工作台 Markdown 仅导出有效章节，普通拆书笔记保持独立"
  await a.press("收起导出结果");
  await a.type("id:studyModel","fixture");
  await a.press("拆解本章");
- await a.press("确认结构化生成");
+ await a.press("确认拆解");
  await a.waitFor("已保存 1 份拆解结果");
  await a.press("导出 Markdown");
  await a.waitFor("无文件目录，请全选复制并另存为 .md");
@@ -444,7 +450,7 @@ test("拆解工作台保留侧栏，窄窗可打开导航，切换布局不丢�
   }
   await a.press("继续拆解");
   await a.waitFor("第2章 · 共 4 字");
-  await a.press("取消结构化生成");
+  await a.press("取消");
   await a.press("返回");
   await a.waitFor("id:homeRail");
   await a.waitFor("选择文件");
@@ -473,8 +479,9 @@ test("运行中离开工作台可查看历史，回到同一章不重复发请�
   await a.type("id:studyModel", "fixture");
   await a.press("id:studyChapter-2");
   await a.press("继续拆解");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
+  expect(a.layout("id:studyInsightTask")!.x >= a.layout("id:studyInsights")!.x).toBe(true);
   await a.press("返回");
   await a.waitFor("《雾港》正在后台拆解");
   await a.press("拆书历史");
@@ -506,6 +513,8 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   await a.press("进入拆解工作台");
   await a.waitFor("alpha");
   await a.press("拆解本章");
+  expect(a.shows("查看完整指令")).toBe(false);
+  await a.press("查看材料");
   expect(a.texts().some(t => t.includes("段落12"))).toBe(true);
   expect(a.texts().some(t => t.includes('"outline"'))).toBe(false);
   await a.press("查看完整指令");
@@ -517,9 +526,9 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   await a.type("id:studyModelSearch", "BET");
   expect(a.shows("id:study-option-alpha")).toBe(false);
   await a.press("id:study-option-beta");
-  expect(a.shows("确认结构化生成")).toBe(false);
+  expect(a.shows("确认拆解")).toBe(false);
   await a.press("拆解本章");
-  await a.press("确认结构化生成");
+  await a.press("确认拆解");
   await a.waitFor("灯塔醒来");
   expect(JSON.parse(a.requests()[0].body!).model).toBe("beta");
   await a.press("切换拆书模型");
@@ -532,4 +541,11 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   await a.waitFor("id:studyIndex-option-alpha");
   await a.press("id:studyIndex-option-alpha");
   expect(a.storage()["model.local.scene.agent_indexer"]).toBe("beta");
+});
+
+test("长书完成首章即可辨认进度，全部拆完才显示百分之百", () => {
+  expect(studyPercent(1, 500)).toBe("0.2%");
+  expect(studyPercent(1, 2000)).toBe("<0.1%");
+  expect(studyPercent(1999, 2000)).toBe("99.9%");
+  expect(studyPercent(2000, 2000)).toBe("100%");
 });

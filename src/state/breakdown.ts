@@ -283,7 +283,7 @@ export function createBreakdown(
       message.set(e instanceof Error ? e.message : "请检查待拆解章节");
     }
   }
-  async function confirm() {
+  async function confirm(approval?: object) {
     const batch = preview();
     if (!batch || batch.owner !== b() || busy() || !ready() || failed()) return;
     if (!batch.model.trim()) {
@@ -291,8 +291,13 @@ export function createBreakdown(
       return;
     }
     preview.set(null);
-    if (batch.jobs[0].source && !batch.jobs[0].index) directory.clear();
-    const result = await tasks.start(batch, current());
+    if (batch.jobs[0].source && !batch.jobs[0].index) {
+      directory.clear();
+      // Show the result of this batch even if the previous chapter was already complete.
+      if (!batch.jobs.some((job) => job.source === current()))
+        selected.set(batch.jobs[0].source);
+    }
+    const result = await tasks.start({ ...batch, approval }, current());
     if (result && b() === batch.owner && !running()) {
       message.set(batch.jobs[0].index && tasks.paused() ? "" : result.message);
       if (result.completedReport && open() && !pacingOpen())

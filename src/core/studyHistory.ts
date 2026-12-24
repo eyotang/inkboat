@@ -1,6 +1,6 @@
 import type { Library } from "./library.ts";
 import type { studyPlan } from "./report.ts";
-import { checkpointState } from "./studyWork.ts";
+import { checkpointState, studyPercent } from "./studyWork.ts";
 
 type Book = Library["books"][number];
 
@@ -38,7 +38,7 @@ export function historyProgress(
   const percent = count ? Math.floor((done * 100) / count) : 0;
   const progress = indexed
     ? "已生成 " + indexed + "/" + count + " 章的章节卡"
-    : "已拆解 " + done + " / " + count + " 章 · " + percent + "%";
+    : "已拆解 " + done + " / " + count + " 章 · " + studyPercent(done, count);
   return { state, updated, percent, done, count, indexed, progress };
 }
 

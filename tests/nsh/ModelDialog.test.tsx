@@ -474,3 +474,51 @@ test("刷新时更新供应商模型目录，接口异常保留上次结果", as
   expect(a.requests().length).toBe(3);
   privateProbe(a);
 });
+
+test("拆书复用供应商目录密钥，确认一批只发送所选章节，逐章更新进度", async () => {
+  const data = initial();
+  const book = data.books[0];
+  delete data.starterId;
+  book.chapters = ["灯塔", "夜航"].map((title,i) => ({
+    ...book.chapters[0], title, body: "合成的第" + (i + 1) + "章正文",
+  }));
+  const code = "[远程:openai] fixture-text";
+  const a = await open("../../App.tsx", {
+    ...options, storage: { "library.v1": JSON.stringify(data) },
+    network: {
+      ...options.network,
+      ["POST " + openai + "/chat/completions"]: () => {
+        const body = JSON.stringify({ choices: [{ message: { content: JSON.stringify({summary:"章节概览"}) }, finish_reason:"stop" }] });
+        return { body: body.slice(0,2), parts: [{body:body.slice(2), delay:750}] };
+      },
+    },
+  });
+  await a.waitFor("已保存");
+  await a.press("模型管理");
+  await a.waitFor("id:models-add");
+  await add(a);
+  await fill(a, "name", "我的连接");
+  await fill(a, "key", synthetic);
+  await save(a);
+  await a.press("id:rail-竞品拆书");
+  await a.press("进入拆解工作台");
+  await a.press("切换拆书模型");
+  await a.press("id:study-option-" + code);
+  await a.press("id:studyBatch");
+  await a.waitFor("确认拆解");
+  expect(a.shows("查看完整指令")).toBe(false);
+  await a.press("取消");
+  expect(a.requests().length).toBe(1);
+  await a.press("id:studyBatch");
+  await a.press("确认拆解");
+  await a.waitFor("正在生成 1 / 2");
+  expect(a.shows("id:remoteKey")).toBe(false);
+  await a.waitFor("1 / 2 章 · 50%");
+  await a.waitFor("2 / 2 章 · 100%");
+  expect(a.requests().length).toBe(3);
+  for (const request of a.requests().slice(1)) {
+    expect(JSON.parse(request.body!).model).toBe("fixture-text");
+    expect(request.body!.includes(synthetic)).toBe(false);
+    expect(request.body!.includes("approval")).toBe(false);
+  }
+});

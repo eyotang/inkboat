@@ -117,12 +117,20 @@ export function batchCaption(rows: StudyRow[]) {
     label: "批量拆解后 " + (rows.length || batchLimit) + " 章",
   };
 }
+// Keep the first completed chapter visible even for a long serial.
+export function studyPercent(done: number, count: number) {
+  if (!count || !done) return "0%";
+  if (done >= count) return "100%";
+  const tenths = Math.floor(done * 1000 / count);
+  return tenths ? tenths / 10 + "%" : "<0.1%";
+}
+
 export function projectProgress(rows: StudyRow[], running: boolean) {
   rows = rows.filter((r) => r.state !== "空章");
   const done = rows.filter((r) => r.state === "已拆").length;
-  const progress = rows.length ? Math.floor((done / rows.length) * 100) : 0;
-  if (running) return "拆解中 " + progress + "%";
+  const progress = studyPercent(done, rows.length);
+  if (running) return "拆解中 " + progress;
   if (rows.length && done === rows.length) return "已完成";
-  if (rows.some((r) => r.error)) return "失败 · 已完成 " + progress + "%";
-  return done ? "已拆解 " + progress + "%" : "待拆解";
+  if (rows.some((r) => r.error)) return "失败 · 已完成 " + progress;
+  return done ? "已拆解 " + progress : "待拆解";
 }

@@ -130,7 +130,7 @@ test("恢复后重开工作台按作者、标签查找，重试只提交中断�
   await app.type("id:studyModel", "fixture");
   await app.press("预览续拆 1 章");
   expect(app.requests().length).toBe(0);
-  await app.press("确认结构化生成");
+  await app.press("确认拆解");
   await app.waitFor("已保存 1 份拆解结果");
   expect(app.requests().length).toBe(1);
   expect(app.requests()[0].body!.includes("水面倒影")).toBe(true);
