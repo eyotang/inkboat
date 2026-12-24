@@ -23,9 +23,15 @@ test("版本清单异常拒绝，构建标识不参与排序", () => {
     assert.match(compareRelease(text), /^清单无效/);
   assert.match(compareRelease(JSON.stringify({version: "v"+bundledVersion+"+local"})), /^与本机版本相同/);
   assert.match(compareRelease('{"version":"0.99.99"}'), /^清单版本较旧/);
+  const [major, minor, patch] = bundledVersion.split(".").map(Number);
+  const next = `${major}.${minor}.${patch + 1}-beta.1`;
+  assert.equal(
+    compareRelease(JSON.stringify({ version: next, body: "说明" })),
+    `清单版本较新\n${next}\n说明`,
+  );
   assert.match(
-    compareRelease('{"version":"1.0.10-beta.1","body":"说明"}'),
-    /^清单版本较新\n1.0.10-beta.1\n说明$/,
+    compareRelease(JSON.stringify({ version: bundledVersion + "-beta.1" })),
+    /^清单版本较旧/,
   );
 });
 test("微信命令别名，纯文本不透传", () => {
