@@ -3,14 +3,30 @@ import type { Feature } from "../core/palette";
 import { signal, computed, windowSize } from "nsh";
 import { chapter, book, createVolume } from "../core/library";
 import type { Session } from "./session";
-export function createNavigation({
-  b,
-  c,
-  edit,
-  ledger,
-  access,
-  data,
-}: Session) {
+export function createNavigation(
+  { b, c, edit, ledger, access, data }: Session,
+  storage: import("../persistence/ports").StoragePort,
+  warn: () => void,
+) {
+  const railCollapsed = signal(false);
+  const railKey = "home.railCollapsed";
+  let revision = 0;
+  let saving = storage
+    .getItem(railKey)
+    .then((value) => {
+      if (!revision) railCollapsed.set(value === "1");
+    })
+    .catch(warn);
+  function toggleRail() {
+    const next = !railCollapsed();
+    railCollapsed.set(next);
+    const id = ++revision;
+    saving = saving
+      .then(() => storage.setItem(railKey, next ? "1" : "0"))
+      .catch(() => {
+        if (revision === id) warn();
+      });
+  }
   const query = signal("");
   const typesetting = signal<ReturnType<typeof chapter> | null>(null);
   const richVisible = computed<boolean>(
@@ -90,6 +106,8 @@ export function createNavigation({
     shelf,
     settingsOpen,
     homePage,
+    railCollapsed,
+    toggleRail,
     leave: () => {
       ledger.reset();
       homePage.set("");

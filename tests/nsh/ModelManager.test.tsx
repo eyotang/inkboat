@@ -62,7 +62,7 @@ test("模型管理空列表与原版相同顺序，窄窗折行，图像入口�
   for (const id of slots) expect(a.shows(button("add-" + id))).toBe(true);
   const card = a.layout(button("defaults"))!,
     library = a.layout(button("library"))!;
-  expect(Math.abs(card.width - 1176) < 3).toBe(true);
+  expect(Math.abs(card.width - 1360) < 3).toBe(true);
   expect(Math.abs(library.y - card.y - card.height - 20) < 1).toBe(true);
   const first = a.layout(button("field-text_assist"))!;
   expect(a.layout(button("field-image_generation"))!.y).toBe(first.y);
@@ -80,6 +80,18 @@ test("模型管理空列表与原版相同顺序，窄窗折行，图像入口�
   expect(a.layout("id:modelNotice")!.y).toBe(16);
   expect(a.requests().length).toBe(0);
   expect(!!a.storage()[textKey]).toBe(false);
+});
+test("进阶说明换行时，同一行的标题和模型选择框分别对齐", async () => {
+  const a = await start(storage);
+  await a.setViewport(1090, 880);
+  for (const row of [slots.slice(3, 6), slots.slice(6)]) {
+    const top = a.layout(button("default-" + row[0]))!.y;
+    const title = a.layout(button("label-" + row[0]))!.y;
+    for (const id of row) {
+      expect(a.layout(button("default-" + id))!.y).toBe(top);
+      expect(a.layout(button("label-" + id))!.y).toBe(title);
+    }
+  }
 });
 test("九个用途可独立指定，重开和改名保留，停用清掉文本引用且不改变图像模型", async () => {
   const a = await start(storage);

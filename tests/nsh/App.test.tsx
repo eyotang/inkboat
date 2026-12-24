@@ -480,7 +480,7 @@ test("书架分组、封面与回收站冷启动恢复", async () => {
   await app.waitFor("已移入回收站");
   await app.waitFor("已保存");
   const next = await open("../../App.tsx", {
-    width: 1100,
+    width: 900,
     height: 840,
     storage: app.storage(),
   });

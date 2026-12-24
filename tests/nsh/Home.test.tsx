@@ -295,7 +295,7 @@ test("窄窗导航不重进当前页，Esc 保留作品页，越过断点后清�
   await openMenu();
   await a.setViewport(1025, 830);
   await a.waitFor("id:homeRail");
-  expect(a.layout("id:homeRail")?.width).toBe(240);
+  expect(a.layout("id:homeRail")?.width).toBe(56);
   await a.setViewport(500, 475);
   await a.waitFor("打开导航");
   expect(a.shows("id:homeDrawer")).toBe(false);
@@ -303,4 +303,39 @@ test("窄窗导航不重进当前页，Esc 保留作品页，越过断点后清�
   await a.press("id:nav-设置");
   await a.waitFor("菜单管理");
   expect(a.requests().length).toBe(0);
+});
+
+test("收起侧栏让出全部宽度，重开可展开，窄窗仍使用导航抽屉", async () => {
+  const options = { ...opts, width: 1440, height: 875 };
+  const a = await open("../../App.tsx", options);
+  await a.waitFor("id:homeRail");
+  expect(a.layout("id:rail-首页")!.width).toBe(36);
+  await a.hover("id:rail-我的作品");
+  await a.waitFor("id:rail-hint");
+  expect(a.layout("id:rail-hint")!.x >= 56).toBe(true);
+  await a.press("id:搜索作品或功能");
+  await a.waitFor("id:globalQuery");
+  await a.keyboard.press("escape");
+  const before = a.layout("id:quick-工作流建书")!.x;
+  await a.press("收起侧栏");
+  expect(a.shows("id:homeRail")).toBe(false);
+  expect(a.layout("id:quick-工作流建书")!.x < before).toBe(true);
+  expect(a.shows("打开导航")).toBe(false);
+  await a.waitUntil(() => a.storage()["home.railCollapsed"] === "1");
+  const b = await open("../../App.tsx", { ...options, storage: a.storage() });
+  await b.waitFor("展开侧栏");
+  await b.setViewport(640, 720);
+  await b.press("打开导航");
+  await b.waitFor("id:homeDrawer");
+  expect(b.shows("id:home-rail-toggle")).toBe(false);
+  await b.setViewport(1440, 875);
+  await b.press("展开侧栏");
+  await b.waitFor("id:homeRail");
+  expect(b.layout("id:homeRail")!.width).toBe(56);
+  await b.press("id:rail-模型管理");
+  await b.waitFor("id:models-page");
+  await b.press("收起侧栏");
+  expect(b.shows("id:models-page")).toBe(true);
+  await b.press("展开侧栏");
+  expect(b.shows("id:models-page")).toBe(true);
 });

@@ -1,7 +1,7 @@
 import { interfaceFont } from "../ui/typography";
 import { icons, shortLabels } from "../ui/navigation";
 import { Scroll, Text, View, fontScale, windowSize } from "nsh";
-import { Button } from "nsh/base";
+import { Button, Tooltip } from "nsh/base";
 import { additionalLinks, sideGroups, sideFooter } from "../core/home";
 import { homeGroups, type Feature } from "../core/palette";
 import type { ApplicationState } from "../state/application";
@@ -13,7 +13,42 @@ import { AgentLogo } from "../ui/AgentLogo";
 
 export const rail = (app: ApplicationState) =>
   app.layout === "desktop" || windowSize().width > 1024;
-export const railWidth = (app: ApplicationState) => (rail(app) ? 240 : 0);
+export const railWidth = (app: ApplicationState) =>
+  rail(app) && !app.navigation.railCollapsed() ? 56 : 0;
+
+const iconButton =
+  "w-9 h-9 items-center justify-center rounded-lg hover:bg-[#80786e20] dark:hover:bg-[#e2d7c51f]" +
+  feedback;
+
+function hint(label: string) {
+  return (
+    <Tooltip
+      placement="right"
+      offset={10}
+      delay={260}
+      class="rounded-md bg-[#35332f] px-2.5 py-1.5 shadow-sm"
+    >
+      <Text testID="rail-hint" class="text-xs text-white">
+        {label}
+      </Text>
+    </Tooltip>
+  );
+}
+
+export function RailToggle(p: { app: ApplicationState }) {
+  const nav = p.app.navigation;
+  return (
+    <Button
+      testID="home-rail-toggle"
+      accessibilityLabel={nav.railCollapsed() ? "展开侧栏" : "收起侧栏"}
+      tooltip={hint(nav.railCollapsed() ? "展开侧栏" : "收起侧栏")}
+      onPress={nav.toggleRail}
+      class={iconButton}
+    >
+      <Glyph name="sidebar" size={21} color={colors(p.app).secondary} />
+    </Button>
+  );
+}
 export const short = () => windowSize().height < 570;
 export const inset = (app: ApplicationState) =>
   app.layout === "desktop"
@@ -44,6 +79,33 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
         ? "#ffb39b"
         : colors(app).accent
       : colors(app).secondary;
+  function navigate(name: Feature) {
+    p.close?.();
+    if ((activePage(app) || "首页") !== name) launch(app, name, true);
+  }
+  const tool = (name: Feature) => (
+    <Button
+      testID={"rail-" + name}
+      accessibilityLabel={name}
+      tooltip={hint(name)}
+      selected={selected(name)}
+      onPress={() => navigate(name)}
+      class={iconButton}
+      style={{
+        backgroundColor: selected(name)
+          ? colors(app).accent + (dark() ? "3d" : "1a")
+          : undefined,
+      }}
+    >
+      <Glyph name={icons[name]} size={18} color={color(name)} />
+    </Button>
+  );
+  const separator = () => (
+    <View
+      class="w-6 h-px my-1.5"
+      style={{ backgroundColor: colors(app).secondary + "35" }}
+    />
+  );
   const entry = (name: Feature) => (
     <Button
       class={
@@ -62,13 +124,10 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
           : undefined,
         borderColor: selected(name) ? color(name) : "transparent",
       }}
-      testID={(p.close ? "nav-" : rail(app) ? "rail-" : "shortcut-") + name}
+      testID={(p.close ? "nav-" : "shortcut-") + name}
       accessibilityLabel={name}
       selected={selected(name)}
-      onPress={() => {
-        p.close?.();
-        if ((activePage(app) || "首页") !== name) launch(app, name, true);
-      }}
+      onPress={() => navigate(name)}
     >
       <View
         class="items-center"
@@ -88,15 +147,56 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
       </Text>
     </Button>
   );
-  return rail(app) || p.close ? (
+  return !p.close && rail(app) ? (
     <View
-      testID={p.close ? "homeDrawer" : "homeRail"}
-      class={p.close ? "flex-1" : "border-r border-[#84342942]"}
+      testID="homeRail"
+      class="items-center border-r py-2"
       style={{
-        width: p.close ? undefined : railWidth(app),
-        paddingHorizontal: p.close ? 14 : 16,
-        paddingVertical: short() ? 12 : p.close ? 22 : 24,
+        width: railWidth(app),
+        backgroundColor: colors(app).paper + "99",
+        borderColor: colors(app).secondary + "2b",
       }}
+    >
+      <View class="h-10 items-center justify-center">
+        <AgentLogo size={32} />
+      </View>
+      <Button
+        testID="搜索作品或功能"
+        accessibilityLabel="搜索作品或功能"
+        tooltip={hint("全局搜索")}
+        class={iconButton}
+        onPress={app.palette.toggleSearch}
+      >
+        <Glyph name="search" size={18} color={colors(app).secondary} />
+      </Button>
+      {separator()}
+      <Scroll class="flex-1 w-full" testID="rail-scroll">
+        <View class="items-center gap-1">
+          {groups().map((group, i) => (
+            <View class="items-center gap-1">
+              {i ? separator() : null}
+              {group.map(tool)}
+            </View>
+          ))}
+          {extras() && additionalLinks.some(shown) ? (
+            <View class="items-center gap-1">
+              {separator()}
+              {additionalLinks.filter(shown).map(tool)}
+            </View>
+          ) : null}
+        </View>
+      </Scroll>
+      {separator()}
+      <View class="items-center gap-1">
+        {sideFooter.filter(shown).map(tool)}
+        <RailToggle app={app} />
+      </View>
+    </View>
+  ) : p.close ? (
+    <View
+      testID="homeDrawer"
+      class="flex-1 px-3.5"
+      style={{ paddingVertical: short() ? 8 : 22 }}
     >
       <View
         class="flex-row items-center gap-3 px-3"
@@ -135,7 +235,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
           </Text>
         </View>
       </View>
-      <Scroll class="flex-1" testID={p.close ? "drawer-scroll" : "rail-scroll"}>
+      <Scroll class="flex-1" testID="drawer-scroll">
         <View class="pr-2 pb-3">
           {groups().map((g, i) => (
             <View class="gap-1">

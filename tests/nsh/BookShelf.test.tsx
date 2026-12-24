@@ -63,7 +63,7 @@ test("首页开新书，取消无副作用，落笔保存简介、分组和标�
   await b.type("id:bookIntro", "之旅");
   await b.press("落笔");
   await b.waitFor("修改成功");
-  await b.press("id:cancelBook");
+  expect(b.shows("id:bookName")).toBe(false);
   await b.waitFor("深潜之旅");
   await b.wait(400);
   expect(JSON.parse(b.storage()["library.v1"]).books[1].profile.intro).toBe(

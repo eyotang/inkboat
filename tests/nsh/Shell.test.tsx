@@ -84,16 +84,29 @@ test("问题反馈只在作者点击时复制，浏览器链接不包含反馈�
   expect(a.requests().length).toBe(0);
 });
 
-test("Agent 独立工作区和创作建议不自动请求模型", async () => {
+test("Agent 共用导航和创作建议不自动请求模型", async () => {
   const a = await open("../../App.tsx", options);
   await a.waitFor("尚未写入");
   await a.press("Agent 写作");
   await a.waitFor("今天，想写点什么？");
-  expect(a.shows("我的作品")).toBe(false);
+  expect(a.layout("id:homeRail")!.width).toBe(56);
+  const y = a.layout("id:studioQuestion")!.y;
   await a.press("开一本新书");
+  expect(a.layout("id:studioQuestion")!.y).toBe(y);
   expect(a.value("id:studioQuestion")?.includes("创作方向")).toBe(true);
-  await a.press("收起导航");
-  await a.press("展开侧栏");
+  const draft = a.value("id:studioQuestion");
+  for (const section of ["记忆", "写作资源", "本书技能库"]) {
+    await a.press(section);
+    const input = a.layout("id:studioQuestion")!;
+    expect(input.hidden).toBe(false);
+    expect(input.x + input.width <= a.layout("id:agent-inspector")!.x).toBe(
+      true,
+    );
+    await a.press("返回对话");
+    expect(a.value("id:studioQuestion")).toBe(draft);
+  }
+  await a.press("收起对话列表");
+  await a.press("展开对话列表");
   await a.press("返回首页");
   await a.waitFor("我的书架");
   expect(a.requests().length).toBe(0);

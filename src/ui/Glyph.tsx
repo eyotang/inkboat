@@ -31,6 +31,7 @@ import signal from "../../assets/desk/signal.svg";
 import plugCircleCheck from "../../assets/desk/plugCircleCheck.svg";
 import cloudArrowDown from "../../assets/desk/cloudArrowDown.svg";
 import circleExclamation from "../../assets/desk/circleExclamation.svg";
+import sidebar from "../../assets/desk/sidebar.svg";
 import menuBars from "../../assets/desk/menuBars.svg";
 import qrcode from "../../assets/desk/qrcode.svg";
 import commentDots from "../../assets/desk/commentDots.svg";
@@ -194,6 +195,7 @@ const icons = {
   plugCircleCheck,
   cloudArrowDown,
   circleExclamation,
+  sidebar,
   menuBars,
   qrcode,
   commentDots,

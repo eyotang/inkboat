@@ -13,7 +13,15 @@ import {
 } from "nsh";
 import { Button, Tooltip, Sheet } from "nsh/base";
 import { QuickTools, HomePanel, card, createFirstBook } from "./Home";
-import { HomeRail, rail, short, columns, inset, activePage } from "./HomeRail";
+import {
+  HomeRail,
+  RailToggle,
+  rail,
+  short,
+  columns,
+  inset,
+  activePage,
+} from "./HomeRail";
 import { HomeHeader } from "./HomeHeader";
 import { Backdrop, colors, SkinPicker } from "./Skin";
 import { FeaturePage } from "../overlays/FeaturePage";
@@ -77,7 +85,11 @@ function BookRow(p: Props & { book: Book }) {
       <View class="flex-1" style={{ gap: short() ? 4 : 6 }}>
         <Text
           class="line-clamp-1 font-bold"
-          style={{ fontFamily: interfaceFont, fontSize: 15, color: theme().ink }}
+          style={{
+            fontFamily: interfaceFont,
+            fontSize: 15,
+            color: theme().ink,
+          }}
         >
           {bookLabel(app.session.data(), p.book)}
         </Text>
@@ -430,10 +442,21 @@ export function Shelf(p: Props) {
       {app.navigation.homePage() === "听书" ? (
         <ListenPage app={app} />
       ) : homeDetail(app) && app.palette.detail() === "Agent 写作" ? (
-        <AgentPage app={app} />
+        <View class="flex-1 flex-row">
+          {rail(app) && !app.navigation.railCollapsed() ? (
+            <HomeRail app={app} />
+          ) : null}
+          <AgentPage app={app}>
+            {rail(app) && app.navigation.railCollapsed() ? (
+              <RailToggle app={app} />
+            ) : null}
+          </AgentPage>
+        </View>
       ) : (
         <View class="flex-1 flex-row">
-          {!workbench() && rail(p.app) ? <HomeRail app={app} /> : null}
+          {!workbench() && rail(app) && !app.navigation.railCollapsed() ? (
+            <HomeRail app={app} />
+          ) : null}
           <View
             class="flex-1"
             style={{

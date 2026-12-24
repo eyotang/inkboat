@@ -107,9 +107,14 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
     items().find((entry) => entry.value && entry.value === saved());
   const disabled = () => m.busy() || m.locked(scene) || !!m.checking();
   return (
-    <View testID={"models-field-" + id} style={{ width: p.width(), gap: 4 }}>
-      <View class="flex-row items-center gap-1 min-h-[17px]">
+    <View
+      testID={"models-field-" + id}
+      class="justify-between gap-1"
+      style={{ width: p.width() }}
+    >
+      <View class="flex-row items-start gap-1 min-h-[17px]">
         <Text
+          testID={"models-label-" + id}
           class="font-bold text-xs leading-[17px]"
           style={{ ...serif, color: c().muted }}
         >
@@ -238,7 +243,7 @@ export function ModelDefaults(p: ModelProps) {
           ? (p.width() - 12) / 2
           : p.width();
   const grid = (rows: readonly Slot[]) => (
-    <View class="flex-row flex-wrap gap-x-3 gap-y-2.5">
+    <View class="flex-row flex-wrap items-stretch gap-x-3 gap-y-2.5">
       {rows.map((slot) => (
         <DefaultOption definition={slot} width={size} m={m} app={p.app} />
       ))}
