@@ -91,9 +91,7 @@ test("未建档的旧稿也能从更多菜单编辑作品，保留其他同名�
   await a.type("id:bookTag", "未确认");
   await a.press("落笔");
   await a.waitFor("修改成功");
-  expect(a.value("id:bookTag")).toBe("未确认");
-  await a.type("id:bookIntro", "未提交");
-  await a.press("id:cancelBook");
+  expect(a.shows("id:bookName")).toBe(false);
   await a.waitFor("没有匹配作品");
   await a.press("清空搜索");
   await a.waitFor("雨中的旧渡口");
@@ -120,10 +118,11 @@ test("兼容原书平台简称及英文视角，保存后仍保留扩展字段",
   await a.waitFor("叙述口吻 · 克制");
   await a.press("落笔");
   await a.waitFor("修改成功");
+  expect(a.shows("id:bookName")).toBe(false);
+  await a.press("编辑作品");
   await a.type("id:bookName", "续篇");
   await a.press("落笔");
-  await a.waitFor("修改成功");
-  await a.press("id:cancelBook");
+  await a.waitUntil(() => !a.shows("id:bookName"));
   expect(
     JSON.parse(a.storage()["library.v1"]).books[0].name.endsWith("续篇"),
   ).toBe(true);
@@ -275,4 +274,35 @@ test("回收站第二页恢复同名作品后回到有效页码，正文和标�
   expect(l.books[1].chapters[0].body).toBe("正本12");
   expect(l.trash.length).toBe(10);
   expect(a.requests().length).toBe(0);
+});
+
+test("作品改名写入失败时表单保留名称、简介和待确认标签", async () => {
+  const main = "qa/inkboat-library.json";
+  const data = initial();
+  data.books[0].name = "渡口";
+  data.books[0].profile = profileDefaults();
+  const raw = JSON.stringify(data);
+  const a = await open("./Conflict.tsx", {
+    ...options,
+    storage: {
+      [main]: raw,
+      "qa/inkboat-recovery.json": raw,
+      "library.v1": "@file",
+      "library.v1.backup": "@file",
+      inject: main,
+    },
+  });
+  await a.waitFor("已保存");
+  await a.press("我的作品");
+  await a.press("编辑作品");
+  await a.type("id:bookName", "续篇");
+  await a.type("id:bookIntro", "雾中归航");
+  await a.type("id:bookTag", "海洋");
+  await a.press("落笔");
+  await a.waitFor("保存失败，请复制备份");
+  expect(a.value("id:bookName")).toBe("渡口续篇");
+  expect(a.value("id:bookIntro")).toBe("雾中归航");
+  expect(a.value("id:bookTag")).toBe("海洋");
+  expect(a.shows("修改成功")).toBe(false);
+  expect(a.storage()[main]).toBe(raw);
 });

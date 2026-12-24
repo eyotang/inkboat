@@ -60,6 +60,12 @@ export function createStudio(
     busy = studies.busy,
     question = signal(""),
     thread = signal("");
+  const studyRun = signal<{
+    owner: Book;
+    task: "拆解" | "全书报告";
+    controller: AbortController;
+  } | null>(null);
+  cleanup(() => studyRun()?.controller.abort());
   const staged = signal<Book | null>(null);
   const studyFile = signal<Book | null>(null);
   const readingStudy = signal(false);
@@ -621,10 +627,20 @@ export function createStudio(
       inFlight = { owner: p.owner, id: p.thread };
       restore = context.consume();
     }
+    // Chapter and report requests use manual cancellation instead of the
+    // transport's default timeout. Keep the writing conversation unchanged.
+    const study = p.task === "写作对话" ? null : {
+      owner: p.owner,
+      task: p.task,
+      controller: new AbortController(),
+    };
+    studyRun.set(study);
+    const signal = study?.controller.signal;
     busy.set(true);
     message.set("正在生成");
     try {
-      const r = await run(p.model, p.text, p.task);
+      const r = await run(p.model, p.text, p.task, signal ? { signal } : undefined);
+      signal?.throwIfAborted();
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话") {
         r.turn = newTurn(p.owner.runs, p.thread, p.question);
@@ -667,6 +683,11 @@ export function createStudio(
         preview() === submitted
       ) {
         restore?.();
+        if (signal?.aborted) {
+          preview.set(null);
+          message.set(p.task === "全书报告" ? "已停止生成全书报告" : "已停止拆解");
+          return;
+        }
         message.set(
           error instanceof IncompleteReply
             ? error.message
@@ -674,6 +695,7 @@ export function createStudio(
         );
       }
     } finally {
+      studyRun.set(null);
       inFlight = null;
       busy.set(false);
     }
@@ -796,6 +818,11 @@ export function createStudio(
     preview: () => (preview()?.owner === b() ? preview() : null),
     cancel,
     retain,
+    studyTask: () => studyRun()?.owner === b() ? studyRun()?.task : undefined,
+    stopStudy: () => {
+      const active = studyRun();
+      if (active?.owner === b()) active.controller.abort();
+    },
     reports: () => b().runs.filter((r) => r.study),
   };
 }

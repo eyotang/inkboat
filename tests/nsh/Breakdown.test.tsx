@@ -170,7 +170,7 @@ test("取消时丢弃迟到回复并停止后续生成", async () => {
   await a.press("预览待拆 2 章");
   await a.press("确认结构化生成");
   await a.wait(75);
-  await a.press("停止后续生成并丢弃本次返回");
+  await a.press("停止拆解");
   await a.wait(550);
   expect(a.requests().length).toBe(1);
   expect(JSON.parse(a.storage()["library.v1"]!).books[0].runs.length).toBe(0);
@@ -236,4 +236,28 @@ test("拆解预览与已授权请求使用相同自定义指令，两种结构�
     expect(data.prompt.includes("少年离船")).toBe(i !== 2);
     expect(/私人|其他作品正文/.test(row.body!)).toBe(false);
   }
+});
+
+test("批量拆解完成首章后停止，续拆仅请求剩余章节", async () => {
+  const a = await launch(
+    sample(),
+    [card("首章已保存"), card("旧请求"), card("续拆成功")],
+    true,
+  );
+  await a.press("预览待拆 2 章");
+  await a.press("确认结构化生成");
+  await a.waitUntil(() => a.requests().length === 2);
+  await a.press("停止拆解");
+  await a.waitFor("已取消，保留已完成的章节卡");
+  await a.wait(450);
+  const runs = () => JSON.parse(a.storage()["library.v1"]).books[0].runs;
+  expect(runs().length).toBe(1);
+  expect(runs()[0].output.includes("首章已保存")).toBe(true);
+  await a.press("预览待拆 1 章");
+  await a.press("确认结构化生成");
+  await a.waitFor("已保存 1 份拆解结果");
+  expect(a.requests().length).toBe(3);
+  expect(a.requests()[2].body).toBe(a.requests()[1].body);
+  expect(runs().length).toBe(2);
+  expect(runs()[0].output.includes("续拆成功")).toBe(true);
 });

@@ -306,10 +306,10 @@ export function Breakdown(
                   ? "此项目正在其他窗口拆解，进度会自动更新"
                   : m.message()}
               </Text>
-              {!m.otherWindow() ? (
+              {!m.otherWindow() && (!p.workbench || m.indexing()) ? (
                 <Action
                   compact
-                  label="停止后续生成并丢弃本次返回"
+                  label={m.stopLabel()}
                   run={m.cancel}
                 />
               ) : null}

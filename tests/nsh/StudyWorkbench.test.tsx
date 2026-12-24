@@ -459,7 +459,7 @@ test("运行中离开工作台可查看历史，回到同一章不重复发请�
   await a.press("拆书历史");
   await a.waitFor("拆解中");
   await a.press("继续拆书 · 雾港");
-  await a.waitFor("停止后续生成并丢弃本次返回");
+  await a.waitFor("停止拆解");
   expect(a.accessibility("id:studyChapter-2")?.selected).toBe(true);
   await a.press("返回");
   await a.press("拆书历史");

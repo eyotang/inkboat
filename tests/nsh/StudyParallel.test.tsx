@@ -94,7 +94,7 @@ test("返回另一个正在处理的项目只取消该书，其他项目继续",
   await a.press("返回");
   await a.press("id:studyTask-1");
   await a.waitFor("正在生成 1 / 2");
-  await a.press("停止后续生成并丢弃本次返回");
+  await a.press("停止拆解");
   await a.waitFor("已取消，保留已完成的章节卡");
   await a.press("返回");
   await a.press("id:studyTask-2");

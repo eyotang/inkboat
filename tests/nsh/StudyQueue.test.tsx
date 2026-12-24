@@ -98,7 +98,7 @@ test("模型等待时已有可恢复断点，未返回章节改稿后退出旧�
   await a.wait(110);
   expect(a.shows("拆解中断，可重试")).toBe(false);
   const saved = a.storage();
-  await a.press("停止后续生成并丢弃本次返回");
+  await a.press("停止拆解");
   await a.wait(470);
   const lib = JSON.parse(saved["library.v1"]!);
   expect(lib.books[0].chapters.filter((c: any) => c.studyWork).length).toBe(5);
@@ -238,7 +238,7 @@ test("重拆过程中手动停止恢复上次成功卡，未请求的章节回�
   await a.press("确认结构化生成");
   await a.waitFor("正在生成 1 / 2");
   await a.wait(80);
-  await a.press("停止后续生成并丢弃本次返回");
+  await a.press("停止拆解");
   await a.waitFor("已取消，保留已完成的章节卡");
   await a.wait(500);
   expect(a.requests().length).toBe(2);

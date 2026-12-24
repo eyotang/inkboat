@@ -8,8 +8,18 @@ export function StudyReport(p: { app: ApplicationState; workbench?: boolean }) {
   return (
     <View class="gap-2">
       <View class="flex-row flex-wrap gap-2">
-        <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
-        <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
+        {m.studyTask() ? (
+          <Action
+            label={m.studyTask() === "全书报告" ? "停止生成报告" : "停止拆解"}
+            tone="destructive"
+            run={m.stopStudy}
+          />
+        ) : (
+          <>
+            <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
+            <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
+          </>
+        )}
         <Action label="导出拆书 Markdown" run={m.report.save} />
       </View>
       {!p.workbench ? <ReportResult app={p.app} /> : null}

@@ -152,3 +152,66 @@ test("报告错误引用未拆章不能写入历史或打开抽屉", async () =>
   expect(a.shows("全书拆解报告")).toBe(false);
   expect(JSON.parse(a.storage()["library.v1"]).books[0].runs.length).toBe(2);
 });
+
+for (const remote of [false, true]) {
+  test(
+    (remote ? "云端" : "本机") +
+      "报告超过 90 秒仍可停止，保留原章节卡并可重新生成",
+    async () => {
+      const route = remote
+        ? "POST https://api.deepseek.com/chat/completions"
+        : endpoint;
+      const response = JSON.stringify(report);
+      const payload = JSON.stringify(
+        remote
+          ? {
+              choices: [
+                { message: { content: response }, finish_reason: "stop" },
+              ],
+            }
+          : { done: true, response },
+      );
+      let calls = 0;
+      const a = await open("../../App.tsx", {
+        ...opts,
+        clock: {},
+        storage: seed(),
+        network: {
+          [route]: () => ({
+            body: payload.slice(0, 2),
+            parts: [
+              { body: payload.slice(2), delay: ++calls === 1 ? 98000 : 95000 },
+            ],
+          }),
+        },
+      });
+      await a.waitFor("已保存");
+      await a.press("id:quick-竞品拆书");
+      await a.press("进入拆解工作台");
+      await a.type("id:studyModel", remote ? "[远程:deepseek] sample" : "mock");
+      async function generate() {
+        await a.press("生成全书报告");
+        if (remote) {
+          await a.press("核对云端请求");
+          await a.type("id:remoteKey", "fixture-key-once");
+          await a.press("确认发送这一次");
+        } else await a.press("开始生成");
+      }
+      await generate();
+      await a.waitUntil(() => a.requests().length === 1);
+      await a.clock!.fastForward(91000);
+      await a.press("停止生成报告");
+      await a.waitFor("已停止生成全书报告");
+      await a.clock!.fastForward(10000);
+      expect(a.shows("全书拆解报告")).toBe(false);
+      expect(JSON.parse(a.storage()["library.v1"]).books[0].runs.length).toBe(
+        2,
+      );
+      await generate();
+      await a.waitUntil(() => a.requests().length === 2);
+      await a.clock!.fastForward(96000);
+      await a.waitFor("全书拆解报告");
+      expect(a.requests().length).toBe(2);
+    },
+  );
+}

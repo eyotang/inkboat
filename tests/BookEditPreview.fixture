@@ -2,7 +2,7 @@ import { open, test, expect } from "nsh/test";
 import { initial } from "./src/core/library";
 import { profileDefaults } from "./src/core/bookProfile";
 
-test("编辑作品后留在表单，重新打开仅含已保存的修改", async () => {
+test("编辑作品后自动关闭表单，重新打开仅含已保存的修改", async () => {
   const d = initial();
   delete d.starterId;
   d.preferences.theme = "system";
@@ -45,7 +45,10 @@ test("编辑作品后留在表单，重新打开仅含已保存的修改", async
   await a.type("id:bookTag", "未确认");
   await a.press("落笔");
   await a.waitFor("修改成功");
+  expect(a.shows("id:bookName")).toBe(false);
   await shot("saved");
+  await a.press("更多 ···");
+  await a.press("text:编辑作品");
   await a.setColorScheme("dark");
   await shot("dark");
   await a.setViewport(550, 610);

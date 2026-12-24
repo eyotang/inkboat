@@ -74,7 +74,7 @@ test("千章目录选章定位与批量拆解筛选", async () => {
   expect(a.shows("id:studyChapter-5")).toBe(false);
   expect(a.shows("id:studyChapter-6")).toBe(true);
   await a.screenshot("./waiting.png");
-  await a.press("停止后续生成并丢弃本次返回");
+  await a.press("停止拆解");
   expect(a.requests().length).toBe(0);
   expect(a.storage()["probe.calls"]).toBe("1");
 });

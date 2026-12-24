@@ -312,3 +312,67 @@ test("文件仅本轮带入，不清问题或自动建书", async () => {
   expect(a.requests()[1].body!.includes("文件标记甲")).toBe(false);
   expect(JSON.parse(a.storage()["library.v1"]).books.length).toBe(1);
 });
+
+for (const remote of [false, true]) {
+  test(
+    (remote ? "云端" : "本机") +
+      "普通单章拆解可等待超过 90 秒，停止汇总会丢弃迟到回复",
+    async () => {
+      let calls = 0;
+      const endpoint = remote
+        ? "POST https://api.deepseek.com/chat/completions"
+        : route;
+      const app = await open("../../App.tsx", {
+        ...opts,
+        clock: {},
+        network: {
+          [endpoint]: () => {
+            const content = ++calls === 1 ? "慢速章节" : "迟到汇总";
+            const body = JSON.stringify(
+              remote
+                ? { choices: [{ message: { content }, finish_reason: "stop" }] }
+                : { done: true, response: content },
+            );
+            return {
+              body: body.slice(0, 2),
+              parts: [{ body: body.slice(2), delay: 95000 }],
+            };
+          },
+        },
+      });
+      await app.waitFor("尚未写入");
+      await app.press("继续写作");
+      await app.type("id:draft", "潮水退去");
+      await app.press("工具");
+      await app.type(
+        "id:localModel",
+        remote ? "[远程:deepseek] sample" : "fixture",
+      );
+      async function generate() {
+        if (remote) {
+          await app.press("核对云端请求");
+          await app.type("id:remoteKey", "fixture-key-once");
+          await app.press("确认发送这一次");
+        } else await app.press("确认本机生成");
+      }
+      await app.press("拆解与写作对话");
+      await app.press("预览下一章拆解");
+      await generate();
+      await app.waitUntil(() => app.requests().length === 1);
+      await app.clock!.fastForward(91000);
+      expect(app.shows("停止拆解")).toBe(true);
+      await app.clock!.fastForward(5000);
+      await app.waitFor("慢速章节");
+      await app.press("预览全书汇总");
+      await generate();
+      await app.waitUntil(() => app.requests().length === 2);
+      await app.press("停止生成报告");
+      await app.clock!.fastForward(96000);
+      expect(app.shows("迟到汇总")).toBe(false);
+      expect(JSON.parse(app.storage()["library.v1"]).books[0].runs.length).toBe(
+        1,
+      );
+      expect(app.shows("预览全书汇总")).toBe(true);
+    },
+  );
+}

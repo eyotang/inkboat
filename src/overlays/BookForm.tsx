@@ -70,7 +70,10 @@ export function BookForm(p: { app: ApplicationState }) {
   );
   function submit() {
     const creating = !form.owner();
-    if (!form.save() || !creating) return;
+    const saved = form.save(() =>
+      app.toast.show("bookSaved", "修改成功", "success"),
+    );
+    if (!saved || !creating) return;
     if (app.palette.visible()) app.palette.toggle();
     app.desk.focus.set(false);
     app.navigation.typesetting.set(null);

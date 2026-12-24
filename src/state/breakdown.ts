@@ -352,6 +352,9 @@ export function createBreakdown(
       void tasks.handlePause(cancel);
     },
     indexing: () => !!tasks.current()?.indexing,
+    stopLabel: () => tasks.current()?.indexing
+      ? "停止后续生成并丢弃本次返回"
+      : tasks.current()?.report ? "停止生成报告" : "停止拆解",
     unindexed,
     prepare,
     preview,

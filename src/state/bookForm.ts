@@ -143,7 +143,7 @@ export function createBookForm(
     message.set(text);
     return false;
   }
-  function save() {
+  function save(onEdited: () => void) {
     if (!ready() || !active() || busy()) return false;
     const original = owner();
     if (original && !data().books.includes(original))
@@ -176,26 +176,29 @@ export function createBookForm(
       cancel();
       return true;
     }
-    // Editing keeps the dialog open. Only acknowledge this exact submission.
-    coverChanged = false;
-    undo.set(null);
+    // A late write must not close a reopened form or discard newer edits.
     request.set(null);
     const submitted = draft();
+    const submittedTag = tag();
     const version = ++saveNumber;
     message.set("保存中");
     void repo.drain().then((result) => {
       if (
         owner() !== original ||
-        draft() !== submitted ||
         version !== saveNumber ||
         message() !== "保存中"
       )
         return;
-      message.set(
-        result.primary === "saved" && result.copy === "saved"
-          ? "修改成功"
-          : result.status,
-      );
+      if (result.primary !== "saved" || result.copy !== "saved") {
+        message.set(result.status);
+        return;
+      }
+      if (draft() !== submitted || tag() !== submittedTag || busy() || request()) {
+        message.set("");
+        return;
+      }
+      cancel();
+      onEdited();
     });
     return true;
   }

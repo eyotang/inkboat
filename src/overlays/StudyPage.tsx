@@ -48,7 +48,7 @@ function PacingDrawer(p: Props) {
         <View class="flex-row items-center flex-wrap gap-2">
           <StudyModel app={p.app} index />
           {d.running() && !d.otherWindow() ? (
-            <Action compact label="停止后续生成并丢弃本次返回" run={d.cancel} />
+            <Action compact label={d.stopLabel()} run={d.cancel} />
           ) : null}
         </View>
         {d.message() || d.otherWindow() ? (
@@ -158,13 +158,17 @@ function Workbench(p: Props & { back: () => void }) {
             disabled={m.report.saving()}
             run={m.report.saveWorkbench}
           />
-          <Action
-            compact
-            label="继续拆解"
-            tone="primary"
-            disabled={m.busy() || !d.directory.next().length}
-            run={d.continueChapter}
-          />
+          {d.running() && !d.otherWindow() && !d.indexing() && !d.pacingOpen() ? (
+            <Action compact label={d.stopLabel()} tone="destructive" run={d.cancel} />
+          ) : (
+            <Action
+              compact
+              label="继续拆解"
+              tone="primary"
+              disabled={m.busy() || !d.directory.next().length}
+              run={d.continueChapter}
+            />
+          )}
         </View>
       </View>
       {d.reportOpen() && d.plan().workbenchReview && !p.app.remote.pending() ? (

@@ -37,6 +37,7 @@ export type StudyBatch = {
   estimate: string;
 };
 type Task = {
+  report: boolean;
   indexing: boolean;
   owner: Book;
   controller: AbortController;
@@ -90,7 +91,9 @@ export function createStudyTasks(
     const task = current();
     if (!task || task.controller.signal.aborted) return;
     task.restorePending();
-    task.message.set("已取消，保留已完成的章节卡");
+    task.message.set(
+      task.report ? "已停止生成全书报告" : "已取消，保留已完成的章节卡",
+    );
     task.controller.abort();
   }
   effect(() => {
@@ -172,6 +175,7 @@ export function createStudyTasks(
         });
     }
     const task = {
+      report: batch.jobs[0].task === "全书报告",
       indexing: !!batch.jobs[0].index,
       owner: batch.owner,
       controller,
