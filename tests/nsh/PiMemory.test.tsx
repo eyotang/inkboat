@@ -57,7 +57,7 @@ test("记忆页手动录入、筛选、修订、取消和确认删除，各书�
   await a.waitFor("海风轻拂");
   await a.press("作品事实");
   expect(a.shows("海风轻拂")).toBe(false);
-  await a.press("灯塔 #1");
+  await a.press("id:agent-inspector >> 灯塔 #1");
   await a.press("灯塔 #2");
   await a.press("新增记忆");
   await a.type(field, "第二本的灯油");
@@ -75,7 +75,7 @@ test("记忆页手动录入、筛选、修订、取消和确认删除，各书�
   });
   await b.waitFor("已保存");
   await b.press("Agent 写作");
-  await b.press("展开侧栏");
+  await b.press("展开对话列表");
   await b.press("记忆");
   await b.press("海风轻拂");
   await b.press("删除");

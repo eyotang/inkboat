@@ -2,12 +2,20 @@ import { interfaceFont } from "../ui/typography";
 import { createTaskPane, AgentTaskPane } from "./AgentTaskPane";
 import { threadEvent } from "../core/threadGroups";
 import { PendingThreads } from "./PendingThreads";
-import { cleanup, keymap, Scroll, signal, Text, View, windowSize } from "nsh";
+import {
+  cleanup,
+  type JSX,
+  keymap,
+  Scroll,
+  signal,
+  Text,
+  View,
+  windowSize,
+} from "nsh";
 import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
-import { launch } from "../state/commands";
+import { themes } from "../core/skin";
 import { Action, dark, feedback } from "../ui/Action";
-import { AgentLogo } from "../ui/AgentLogo";
 import { Glyph, type IconName } from "../ui/Glyph";
 import { PiResources } from "./PiResources";
 import { PiMemory } from "./PiMemory";
@@ -16,7 +24,7 @@ import { ThreadSidebar } from "./ThreadSidebar";
 import { Skills } from "./Skills";
 import { AgentChat } from "./AgentChat";
 import { StoryLedgerPane } from "./StoryLedgerPane";
-type Props = { app: ApplicationState };
+type Props = { app: ApplicationState; children?: JSX.Element };
 const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-xs text-[#6b6156] dark:text-[#cec6bc]";
 const compact = () => windowSize().width < 840;
@@ -33,8 +41,14 @@ export function AgentPage(p: Props) {
     ledger = signal(false),
     drawer = signal(false),
     section = signal<Section>("");
-  const pane = createTaskPane(app, () => ledger.set(false));
-  const split = () => ledger() || !!pane.opened();
+  const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
+  const width = signal(0);
+  const alongside = () => width() >= 880;
+  const pane = createTaskPane(app, () => {
+    ledger.set(false);
+    section.set("");
+  });
+  const split = () => ledger() || !!pane.opened() || !!section();
   const sidebar = () => (compact() ? drawer() : !hidden());
   const close = () => drawer.set(false);
   const toggle = () =>
@@ -80,18 +94,17 @@ export function AgentPage(p: Props) {
         feedback
       }
       selected={selected}
-      style={{ height: windowSize().height < 610 ? 35 : 46 }}
+      style={{ height: windowSize().height < 610 ? 32 : 38 }}
       onPress={run}
     >
       <Glyph name={icon} size={16} color={tone()} />
-      <Text style={{ ...font, fontSize: 15 }} class={"flex-1 " + ink}>
+      <Text style={{ ...font, fontSize: 14 }} class={"flex-1 " + ink}>
         {title}
       </Text>
       {title === "搜索对话" ? <Text class={caption}>⌘ K</Text> : null}
     </Button>
   );
   const title = () =>
-    section() ||
     m.history()[0]?.turn?.title ||
     m.history().findLast((r) => !threadEvent(r.turn))?.turn?.question ||
     "新对话";
@@ -123,7 +136,7 @@ export function AgentPage(p: Props) {
             !app.remote.pending() &&
             !m.busy() &&
             !section() &&
-            (!split() || windowSize().width >= 1080) &&
+            (!split() || alongside()) &&
             !drawer() &&
             !list.groupDialog() &&
             !list.focused() &&
@@ -144,34 +157,39 @@ export function AgentPage(p: Props) {
       {sidebar() ? (
         <View
           class="border-r border-[#9c8c7045] px-3.5 py-4"
-          style={{ width: compact() ? windowSize().width : 240 }}
+          style={{
+            width: compact() ? "100%" : 224,
+            backgroundColor: theme().paper + "99",
+          }}
         >
           <View
             class="flex-row items-center gap-3 px-2 mb-3"
-            style={{ height: 52 }}
+            style={{ height: 36 }}
           >
-            <AgentLogo />
-            <Text class={"font-bold text-2xl flex-1 " + ink} style={font}>
-              砚舟
+            <Text
+              class="font-bold text-lg flex-1"
+              style={{ ...font, color: theme().ink }}
+            >
+              Agent 写作
             </Text>
             <Button
-              accessibilityLabel="收起导航"
+              accessibilityLabel="收起对话列表"
               class={
                 "items-center rounded-md px-2 hover:bg-[#90795a12]" + feedback
               }
               onPress={toggle}
             >
-              <Text class={"text-2xl " + ink}>«</Text>
+              <Glyph name="sidebar" size={18} color={theme().secondary} />
             </Button>
           </View>
           <Scroll class="flex-1">
             <View class="gap-1">
-              {row("left", "返回工作台", back, false, "返回首页")}
               <Button
                 class={
-                  "mt-1 mb-4 gap-1 flex-row h-10 justify-center items-center rounded-lg shadow-sm bg-[#7a3028] dark:bg-[#9f472f] hover:bg-[#65251f]" +
+                  "mt-1 mb-2 gap-1 flex-row h-10 justify-center items-center rounded-lg hover:opacity-90" +
                   feedback
                 }
+                style={{ backgroundColor: theme().accent }}
                 onPress={start}
               >
                 <Glyph name="plus" size={15} color="#ffffff" />
@@ -213,23 +231,35 @@ export function AgentPage(p: Props) {
             </View>
           </Scroll>
           <View class="flex-row items-center justify-between pt-2">
-            {row("gear", "设置", () => launch(app, "模型管理", true))}
+            {row("left", "返回首页", back)}
             {row("trash", "回收站", () => search(true))}
           </View>
         </View>
       ) : null}
       {/* Keep the active Pi session mounted while the drawer covers it. */}
-      <View class={compact() && drawer() ? "hidden" : "flex-1"}>
+      <View
+        class={compact() && drawer() ? "hidden" : "flex-1"}
+        onLayout={(e) => width.set(e.bounds.size.width)}
+      >
         <View
-          class="flex-row items-center gap-3 border-b border-[#997c573b] px-7"
+          class="flex-row items-center gap-2 border-b border-[#997c573b] px-4"
           style={{ height: 60 }}
         >
-          {!sidebar() ? <Action compact label="展开侧栏" run={toggle} /> : null}
+          {p.children}
+          {!sidebar() ? (
+            <Button
+              accessibilityLabel="展开对话列表"
+              onPress={toggle}
+              class={"p-2 rounded-md hover:bg-[#9974511f]" + feedback}
+            >
+              <Glyph name="menuBars" size={17} color={theme().secondary} />
+            </Button>
+          ) : null}
           <Text
             style={{ ...font, fontSize: 21 }}
             class={"flex-1 font-bold line-clamp-1 " + ink}
           >
-            {title()}
+            {section() && !alongside() ? section() : title()}
           </Text>
           {!section() ? (
             <Button
@@ -259,29 +289,38 @@ export function AgentPage(p: Props) {
             </View>
           ) : null}
         </View>
-        {section() === "技能" ? (
-          <Scroll class="flex-1">
-            <View class="p-7">
-              <Skills app={app} page back={chat} />
-            </View>
-          </Scroll>
-        ) : section() === "记忆" ? (
-          <PiMemory app={app} />
-        ) : section() === "写作资源" ? (
-          <PiResources app={app} />
-        ) : null}
-        <View class={section() ? "hidden" : "flex-1 flex-row"}>
-          <View
-            class={split() && windowSize().width < 1080 ? "hidden" : "flex-1"}
-          >
+        <View class="flex-1 flex-row">
+          <View class={split() && !alongside() ? "hidden" : "flex-1"}>
             <AgentChat app={app} split={split()} pane={pane} />
           </View>
           {split() ? (
             <View
+              testID="agent-inspector"
               class="border-l border-[#997c573b]"
-              style={{ width: windowSize().width < 1080 ? "100%" : "48%" }}
+              style={{
+                width: alongside() ? "48%" : "100%",
+                backgroundColor: theme().surface + "e6",
+              }}
             >
-              {ledger() ? (
+              {section() && alongside() ? (
+                <Text
+                  class="px-5 pt-4 font-bold text-base"
+                  style={{ ...font, color: theme().ink }}
+                >
+                  {section()}
+                </Text>
+              ) : null}
+              {section() === "技能" ? (
+                <Scroll class="flex-1">
+                  <View class="p-4">
+                    <Skills app={app} page back={chat} />
+                  </View>
+                </Scroll>
+              ) : section() === "记忆" ? (
+                <PiMemory app={app} />
+              ) : section() === "写作资源" ? (
+                <PiResources app={app} />
+              ) : ledger() ? (
                 <StoryLedgerPane app={app} close={chat} />
               ) : (
                 <AgentTaskPane app={app} pane={pane} />

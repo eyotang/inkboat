@@ -1,4 +1,4 @@
-import { Scroll, Text, View, windowSize } from "nsh";
+import { Scroll, Text, View, signal } from "nsh";
 import { Button, Input, Select } from "nsh/base";
 import { memoryAnchor } from "../core/agentMemory";
 import { bookLabel } from "../core/identity";
@@ -10,16 +10,16 @@ const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-xs text-[#75695c] dark:text-[#cec6bc]";
 const input =
   "rounded-lg border border-[#92795855] bg-[#fffefa] dark:bg-[#292622] dark:text-[#fff7ed]";
-const narrow = () => windowSize().width <= 900;
+
 const actions = "flex-row items-center gap-[10px] flex-wrap";
 type Editor = ReturnType<typeof createMemoryEditor>;
 
-function EditorPane(p: { m: Editor }) {
+function EditorPane(p: { m: Editor; narrow: boolean }) {
   const m = p.m;
   const size = () => Array.from(m.draft()).length;
   const anchor = () => memoryAnchor(m.owner(), m.selected()!)?.title;
   return (
-    <View class={narrow() ? "gap-3" : "flex-1 gap-3"}>
+    <View class={p.narrow ? "gap-3" : "flex-1 gap-3"}>
       <Text class={"text-sm font-bold " + ink}>
         {m.scope() === "author"
           ? "作者偏好 · 适用于所有作品"
@@ -81,10 +81,10 @@ function EditorPane(p: { m: Editor }) {
   );
 }
 
-function MemoryList(p: { m: Editor }) {
+function MemoryList(p: { m: Editor; narrow: boolean }) {
   const m = p.m;
   return (
-    <View class="gap-[10px]" style={{ width: narrow() ? "100%" : "43%" }}>
+    <View class="gap-[10px]" style={{ width: p.narrow ? "100%" : "43%" }}>
       <Input
         testID="piMemoryQuery"
         placeholder="搜索记忆"
@@ -123,13 +123,17 @@ function MemoryList(p: { m: Editor }) {
   );
 }
 export function PiMemory(p: { app: ApplicationState }) {
+  const narrow = signal(true);
   const { session } = p.app,
     m = createMemoryEditor(session);
   const author = () => m.scope() === "author";
   const label = () =>
     m.available() ? bookLabel(session.data(), m.owner()) : "选择作品";
   return (
-    <Scroll class="flex-1">
+    <Scroll
+      class="flex-1"
+      onLayout={(e) => narrow.set(e.bounds.size.width <= 900)}
+    >
       <View class={narrow() ? "gap-5 p-5" : "gap-6 px-8 py-6"}>
         <View class={actions}>
           <Action
@@ -147,12 +151,10 @@ export function PiMemory(p: { app: ApplicationState }) {
           {!author() ? (
             <Select
               accessibilityLabel="选择作品"
-              items={session
-                .data()
-                .books.map((book) => ({
-                  value: String(book.localBookId),
-                  title: bookLabel(session.data(), book),
-                }))}
+              items={session.data().books.map((book) => ({
+                value: String(book.localBookId),
+                title: bookLabel(session.data(), book),
+              }))}
               value={m.available() ? String(m.owner().localBookId) : null}
               onChange={(e) => {
                 const book = session
@@ -196,9 +198,13 @@ export function PiMemory(p: { app: ApplicationState }) {
           <Text class={caption}>选择作品，查看它的事实记忆。</Text>
         ) : (
           <View class={narrow() ? "gap-5" : "gap-6 flex-row items-start"}>
-            {narrow() && m.editing() ? <EditorPane m={m} /> : null}
-            <MemoryList m={m} />
-            {!narrow() && m.editing() ? <EditorPane m={m} /> : null}
+            {narrow() && m.editing() ? (
+              <EditorPane m={m} narrow={narrow()} />
+            ) : null}
+            <MemoryList m={m} narrow={narrow()} />
+            {!narrow() && m.editing() ? (
+              <EditorPane m={m} narrow={narrow()} />
+            ) : null}
           </View>
         )}
       </View>

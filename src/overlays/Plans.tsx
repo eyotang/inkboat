@@ -902,14 +902,12 @@ function Workflow(p: Props) {
       {home() && !fixed() ? <View class="flex-1" /> : null}
       <View class="pt-2 border-t border-[#ddd7cc] dark:border-[#534f48] flex-row flex-wrap gap-3 items-center justify-end">
         {home() ? (
-          width() < 925 ? (
-            <MiniAction
-              name="add"
-              label="新建工作流草稿"
-              run={m.start}
-              disabled={m.busy()}
-            />
-          ) : null
+          <MiniAction
+            name="add"
+            label="新建工作流草稿"
+            run={m.start}
+            disabled={m.busy()}
+          />
         ) : (
           <Action
             compact

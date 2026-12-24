@@ -263,7 +263,7 @@ test("任务提示替代自动指令，侧栏、搜索和定位保留作者标�
   await app.waitFor(label.label);
   expect(app.texts().join("").includes(internal)).toBe(false);
   expect(app.texts().filter((v) => v === q).length).toBe(3);
-  expect(app.texts().filter((v) => v === "砚舟").length).toBe(2);
+  expect(app.texts().filter((v) => v === "砚舟").length).toBe(1);
   await app.press("搜索与管理对话");
   await app.waitFor("打开对话 · " + q);
   await app.type("id:threadQuery", "内部指令");

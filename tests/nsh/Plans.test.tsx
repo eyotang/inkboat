@@ -314,7 +314,7 @@ test("工作流首页方向栏、灵感输入、下一步在 1440 × 960 的布�
   expect(reader.width < platform.width && platform.width < tags.width).toBe(
     true,
   );
-  expect(idea.width > 620 && idea.width < 660).toBe(true);
+  expect(idea.width > 734 && idea.width < 774).toBe(true);
   expect(idea.y > 370 && idea.y < 420).toBe(true);
   expect(a.layout("AI 灵感辅助")!.x > idea.x + idea.width).toBe(true);
   expect(next.clipped).toBe(false);
