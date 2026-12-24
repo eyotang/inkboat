@@ -1,3 +1,6 @@
+import { studyRequestText } from "../core/studyDisplay";
+import { codeOnly } from "../core/modelProfiles";
+import { StudyText } from "./StudyText";
 import { TopCard } from "../ui/TopPrompt";
 import { View, Text, Scroll, signal, cleanup, keymap } from "nsh";
 import { Input } from "nsh/base";
@@ -7,6 +10,8 @@ type Review = NonNullable<ReturnType<ApplicationState["remote"]["pending"]>>;
 
 export function RequestReview(p: { review: Review }) {
   const review = p.review;
+  const material = review.study ? studyRequestText(review.body) : "";
+  const raw = signal(false);
   const value = signal(""),
     remember = signal(review.saved);
   const valid = () =>
@@ -48,9 +53,22 @@ export function RequestReview(p: { review: Review }) {
             : "确认后会把以下内容发给所选服务商，可能按量收费。请核对稿件、上下文和工具参数。"}
         </Text>
         <Scroll class="flex-1 rounded-lg bg-[#97826415]">
-          <Text class="text-sm p-3 dark:text-white">
-            {JSON.stringify(JSON.parse(review.body), null, 2)}
-          </Text>
+          <View class="gap-2 p-3">
+            {material ? (
+              <View class="flex-row items-center gap-2">
+                <Text class="flex-1 font-bold dark:text-white">{codeOnly(review.code)}</Text>
+                <Action compact label={raw() ? "返回材料预览" : "查看完整请求"} run={() => raw.set(!raw())} />
+              </View>
+            ) : null}
+            {material && !raw() ? (
+              <View class="gap-2">
+                <Text class="text-xs dark:text-white">以下为发送材料，完整请求还包含模型参数和拆解指令。</Text>
+                <StudyText text={material} />
+              </View>
+            ) : (
+              <Text class="text-sm dark:text-white">{JSON.stringify(JSON.parse(review.body), null, 2)}</Text>
+            )}
+          </View>
         </Scroll>
         <Text class="text-sm dark:text-white">
           API Key ·{" "}

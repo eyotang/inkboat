@@ -390,8 +390,7 @@ function Dashboard(p: Props) {
 }
 export function Shelf(p: Props) {
   const app = p.app;
-  // The workbench is a full-window route. Keep Palette mounted while its
-  // surrounding navigation changes so selection, previews and dialogs survive.
+  // Keep Palette mounted as the workbench replaces the page header.
   const workbench = () =>
     homeDetail(app) &&
     app.palette.detail() === "竞品拆书" &&
@@ -402,8 +401,7 @@ export function Shelf(p: Props) {
   effect(() => {
     if (
       drawer() &&
-      (workbench() ||
-        rail(p.app) ||
+      (rail(p.app) ||
         drawer() !== current() ||
         app.navigation.settingsOpen() ||
         app.palette.stacked() ||
@@ -447,18 +445,18 @@ export function Shelf(p: Props) {
         </View>
       ) : (
         <View class="flex-1 flex-row">
-          {!workbench() && rail(app) ? (
+          {rail(app) ? (
             <HomeRail app={app} />
           ) : null}
           <View
             class="flex-1"
             style={{
-              paddingTop: workbench() ? 24 : 0,
+              paddingTop: workbench() && rail(app) ? 24 : 0,
               paddingLeft: workbench() ? 16 : inset(p.app),
               paddingRight: workbench() ? 16 : rail(p.app) ? 24 : inset(p.app),
             }}
           >
-            {!workbench() ? (
+            {!workbench() || !rail(app) ? (
               <HomeHeader
                 app={app}
                 openNavigation={() => drawer.set(current())}
@@ -473,7 +471,7 @@ export function Shelf(p: Props) {
               <Dashboard app={app} />
             )}
           </View>
-          {!workbench() && !rail(p.app) ? (
+          {!rail(p.app) ? (
             <Sheet
               side="left"
               closeOnEscape={false}

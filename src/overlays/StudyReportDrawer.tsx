@@ -96,94 +96,98 @@ export function StudyReportDrawer(p: {
 }) {
   return (
     <StudyDrawer id="studyReport" title="全书拆解报告" close={p.close}>
-      <View>
-        {p.coverage ? <Text class={body}>{p.coverage}</Text> : null}
-        {p.report.editorNotes ? (
-          <>
-            <Text class={title}>编辑手记</Text>
-            <Text
-              class={
-                body +
-                " px-3.5 py-3 rounded-r-lg border-l-[3px] border-[#933f31] dark:border-[#ec9778] bg-[#fffefa] dark:bg-[#322f2a]"
-              }
-              style={{ lineHeight: 23.4 }}
-            >
-              {p.report.editorNotes}
-            </Text>
-          </>
-        ) : null}
-        {p.report.outlineRecovery.length ? (
-          <View>
-            <Text class={title}>大纲反推</Text>
-            <View class="gap-2">
-              {p.report.outlineRecovery.map((row) => (
-                <Dimension
-                  name={row.stage}
-                  note={row.chapters ? "·" + row.chapters + "章" : ""}
-                  detail={
-                    row.goal + (row.payoff ? "；兑现：" + row.payoff : "")
-                  }
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {p.report.characterArcs.length ? (
-          <View>
-            <Text class={title}>人物弧线</Text>
-            <View class="gap-2">
-              {p.report.characterArcs.map((row) => (
-                <Dimension
-                  name={row.name}
-                  note={
-                    row.keyChapters.length
-                      ? "·关键章 " + row.keyChapters.join("/")
-                      : ""
-                  }
-                  detail={row.arc}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {p.report.foreshadowLedger.length ? (
-          <View>
-            <Text class={title}>伏笔账本</Text>
-            <View class="gap-2">
-              {p.report.foreshadowLedger.map((row) => (
-                <Dimension
-                  name={"第" + row.plantChapter + "章埋设"}
-                  note={
-                    row.status === "recovered"
-                      ? "→ 第" + row.payoffChapter + "章回收"
-                      : "未回收"
-                  }
-                  pending={row.status !== "recovered"}
-                  detail={row.item}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-        {p.report.pacingCurve.length ? (
-          <Curve points={p.report.pacingCurve} />
-        ) : null}
-        {p.report.reusableTechniques.length ? (
-          <View>
-            <Text class={title}>可复用技巧</Text>
-            {p.report.reusableTechniques.map((item, i) => (
-              <View class="flex-row gap-2">
-                <Text class={body} style={{ lineHeight: 26 }}>
-                  {i + 1}.
-                </Text>
-                <Text class={"flex-1 " + body} style={{ lineHeight: 26 }}>
-                  {item}
-                </Text>
-              </View>
+      <StudyReportContent report={p.report} coverage={p.coverage} />
+    </StudyDrawer>
+  );
+}
+
+export function StudyReportContent(p: { report: Review; coverage?: string }) {
+  return (
+    <View>
+      {p.coverage ? <Text class={body}>{p.coverage}</Text> : null}
+      {p.report.editorNotes ? (
+        <>
+          <Text class={title}>编辑手记</Text>
+          <Text
+            class={
+              body +
+              " px-3.5 py-3 rounded-r-lg border-l-[3px] border-[#933f31] dark:border-[#ec9778] bg-[#fffefa] dark:bg-[#322f2a]"
+            }
+            style={{ lineHeight: 23.4 }}
+          >
+            {p.report.editorNotes}
+          </Text>
+        </>
+      ) : null}
+      {p.report.outlineRecovery.length ? (
+        <View>
+          <Text class={title}>大纲反推</Text>
+          <View class="gap-2">
+            {p.report.outlineRecovery.map((row) => (
+              <Dimension
+                name={row.stage}
+                note={row.chapters ? "·" + row.chapters + "章" : ""}
+                detail={row.goal + (row.payoff ? "；兑现：" + row.payoff : "")}
+              />
             ))}
           </View>
-        ) : null}
-      </View>
-    </StudyDrawer>
+        </View>
+      ) : null}
+      {p.report.characterArcs.length ? (
+        <View>
+          <Text class={title}>人物弧线</Text>
+          <View class="gap-2">
+            {p.report.characterArcs.map((row) => (
+              <Dimension
+                name={row.name}
+                note={
+                  row.keyChapters.length
+                    ? "·关键章 " + row.keyChapters.join("/")
+                    : ""
+                }
+                detail={row.arc}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {p.report.foreshadowLedger.length ? (
+        <View>
+          <Text class={title}>伏笔账本</Text>
+          <View class="gap-2">
+            {p.report.foreshadowLedger.map((row) => (
+              <Dimension
+                name={"第" + row.plantChapter + "章埋设"}
+                note={
+                  row.status === "recovered"
+                    ? "→ 第" + row.payoffChapter + "章回收"
+                    : "未回收"
+                }
+                pending={row.status !== "recovered"}
+                detail={row.item}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {p.report.pacingCurve.length ? (
+        <Curve points={p.report.pacingCurve} />
+      ) : null}
+      {p.report.reusableTechniques.length ? (
+        <View>
+          <Text class={title}>可复用技巧</Text>
+          {p.report.reusableTechniques.map((item, i) => (
+            <View class="flex-row gap-2">
+              <Text class={body} style={{ lineHeight: 26 }}>
+                {i + 1}.
+              </Text>
+              <Text class={"flex-1 " + body} style={{ lineHeight: 26 }}>
+                {item}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }

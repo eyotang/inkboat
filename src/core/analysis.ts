@@ -259,7 +259,7 @@ export function historyText(run: {
   task: string;
   output: string;
 }) {
-  if (!run.study || !/^\s*\{/.test(run.output)) return run.output;
+  if (!run.study || !/^\s*(?:\{|```)/.test(run.output)) return run.output;
   try {
     const raw = object(readJSON(run.output));
     if (run.task === "拆解")

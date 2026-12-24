@@ -1,3 +1,4 @@
+import { StudyReportContent } from "./StudyReportDrawer";
 import {
   View,
   Text,
@@ -11,7 +12,7 @@ import {
 } from "nsh";
 import { Dialog } from "nsh/base";
 import { Action } from "../ui/Action";
-import { readDetails, reportLines } from "../core/studyResults";
+import { readDetails } from "../core/studyResults";
 import { agentDraft } from "../state/selectionRoutes";
 import type { ApplicationState } from "../state/application";
 import { ink, heading, subtle, card } from "./StudySource";
@@ -63,7 +64,7 @@ export function StudyResults(p: {
   const count = () => results().length;
   const start = () =>
     Math.min(page(), Math.max(0, Math.floor((count() - 1) / 20) * 20));
-  const report = computed(() => reportLines(d.plan().workbenchReview));
+  const report = () => d.plan().workbenchReview;
   let body: ScrollRef | undefined;
   function jump(offset: number) {
     page.set(offset);
@@ -113,7 +114,7 @@ export function StudyResults(p: {
       >
         <View class="p-5 gap-4">
           <View class="flex-row flex-wrap items-center gap-3">
-            {count() || report().length ? (
+            {count() || report() ? (
               <Text class={subtle}>已保存到拆书工作台</Text>
             ) : null}
             <Text class={ink}>
@@ -154,7 +155,7 @@ export function StudyResults(p: {
               {summary()}
             </Text>
           ) : null}
-          {report().length ? (
+          {report() ? (
             <View class={card + " p-4 gap-3"}>
               <Action
                 compact
@@ -168,7 +169,7 @@ export function StudyResults(p: {
                 </Text>
               ) : null}
               {expanded()
-                ? report().map((line) => <Text class={ink}>{line}</Text>)
+                ? <StudyReportContent report={report()!} />
                 : null}
             </View>
           ) : count() ? (
@@ -180,7 +181,7 @@ export function StudyResults(p: {
                 compact
                 tone="primary"
                 label={
-                  report().length ? "去对话继续分析" : "去对话生成拆书报告"
+                  report() ? "去对话继续分析" : "去对话生成拆书报告"
                 }
                 disabled={!!progress()}
                 run={analyse}

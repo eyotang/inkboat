@@ -14,12 +14,12 @@ export function StudyReport(p: { app: ApplicationState; workbench?: boolean }) {
             tone="destructive"
             run={m.stopStudy}
           />
-        ) : (
+        ) : !p.workbench ? (
           <>
             <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
             <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
           </>
-        )}
+        ) : null}
         <Action label="导出拆书 Markdown" run={m.report.save} />
       </View>
       {!p.workbench ? <ReportResult app={p.app} /> : null}

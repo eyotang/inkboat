@@ -54,6 +54,8 @@ test("两本书交错生成，下一章和调用账本仍归原书，后台结�
   await a.press("拆书历史");
   await a.press("继续拆书 · 星火");
   await a.waitFor("星火初见");
+  expect(a.value("id:studyModel")).toBe("");
+  await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
   await a.press("确认结构化生成");
   await a.waitFor("正在生成 1 / 1");
@@ -76,6 +78,7 @@ test("两本书交错生成，下一章和调用账本仍归原书，后台结�
   expect(a.requests().length).toBe(3);
   for (const [i, body] of ["潮声初见", "星火初见", "潮声归来"].entries())
     expect(a.requests()[i].body!.includes(body)).toBe(true);
+  expect(a.requests().map(r => JSON.parse(r.body!).model).join(",")).toBe("fixture,fixture-other,fixture");
   const records = JSON.parse(a.storage()["ai.invocations.v1"]!);
   expect(
     records.filter((r: any) => r.bookId === 1 && r.book === "潮声").length,
@@ -88,6 +91,7 @@ test("返回另一个正在处理的项目只取消该书，其他项目继续",
   const a = await launch([2500, 1350]);
   await a.press("拆书历史");
   await a.press("继续拆书 · 星火");
+  await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
   await a.press("确认结构化生成");
   await a.waitFor("正在生成 1 / 1");
@@ -111,6 +115,7 @@ test("同时生成时退出，两本保留断点，重开时均不自动请求",
   const a = await launch([3000, 3000]);
   await a.press("拆书历史");
   await a.press("继续拆书 · 星火");
+  await a.type("id:studyModel", "fixture-other");
   await a.press("继续拆解");
   await a.press("确认结构化生成");
   await a.waitFor("正在生成 1 / 1");

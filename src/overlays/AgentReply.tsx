@@ -1,3 +1,4 @@
+import { StudyText } from "./StudyText";
 import {mentionLabel} from "../core/agentMentions";
 import { threadEvent } from "../core/threadGroups";
 import { Glyph } from "../ui/Glyph";
@@ -189,6 +190,8 @@ export function AgentReply(p: {
           <AgentSkillProposal app={p.app} run={r} />
         ) : r.revision ? (
           <Revision app={p.app} run={r} />
+        ) : r.study ? (
+          <StudyText text={m.historyText(r)} original={r.output} />
         ) : (
           <ReplyText text={receiptText(r, m.historyText(r), p.pane)} />
         )}

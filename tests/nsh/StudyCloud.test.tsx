@@ -8,10 +8,12 @@ const other = "拆书 · 《星火》 · 第1章 初见";
 const token = "fixture-key-once";
 const key = "id:remoteKey";
 const send = "确认发送这一次";
-function preview(a: Awaited<ReturnType<typeof open>>) {
+async function preview(a: Awaited<ReturnType<typeof open>>) {
+  await a.press("查看完整请求");
   const text = a
     .texts()
     .find((t) => t.startsWith("{") && t.includes('"messages"'));
+  await a.press("返回材料预览");
   return JSON.stringify(JSON.parse(text!));
 }
 async function start(historyOnly = false) {
@@ -56,7 +58,9 @@ async function start(historyOnly = false) {
   await a.press("id:studyBatch");
   await a.press("核对云端请求");
   await a.waitFor(first);
-  const body = preview(a);
+  expect(a.texts().some(t => t.includes("潮声初见的正文"))).toBe(true);
+  expect(a.texts().some(t => t.includes('"messages"') || t.includes('"outline"'))).toBe(false);
+  const body = await preview(a);
   expect(body.includes("潮声初见的正文")).toBe(true);
   expect(body.includes("studyReview")).toBe(false);
   expect(a.requests().length).toBe(0);
@@ -66,6 +70,7 @@ async function start(historyOnly = false) {
   await a.press("拆书历史");
   if (historyOnly) return a;
   await a.press("继续拆书 · 星火");
+  await a.type("id:studyModel", "[远程:deepseek] sample");
   await a.press("继续拆解");
   await a.press("核对云端请求");
   await a.waitFor(other);
@@ -74,14 +79,14 @@ async function start(historyOnly = false) {
   expect(a.value(key)).toBe("fixture-second-project");
   expect(a.requests().length).toBe(1);
   expect(a.requests()[0].body).toBe(body);
-  expect(preview(a).includes("星火初见的正文")).toBe(true);
+  expect((await preview(a)).includes("星火初见的正文")).toBe(true);
   return a;
 }
 test("并行云端拆书逐章核对，拒绝当前书后另一书仍可发送，密钥不串用", async () => {
   const a = await start();
   await a.press("取消请求");
   await a.waitFor(second);
-  const approved = preview(a);
+  const approved = await preview(a);
   expect(approved.includes("潮声归来的正文")).toBe(true);
   expect(approved.includes("星火初见的正文")).toBe(false);
   expect(a.value(key)).toBe("");
@@ -103,7 +108,7 @@ test("并行云端拆书逐章核对，拒绝当前书后另一书仍可发送�
 });
 test("记住密钥也须再次确认，拒绝排队请求不发送该章", async () => {
   const a = await start();
-  const approved = preview(a);
+  const approved = await preview(a);
   await a.press("本次运行记住密钥 · 关");
   await a.press(send);
   await a.waitFor(second);

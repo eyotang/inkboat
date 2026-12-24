@@ -380,6 +380,23 @@ function History(p: Props & { close: () => void }) {
   );
 }
 
+export function StudyProgress(p: Props & { done: number; count: number; failed?: number }) {
+  const percent = () => p.count ? Math.floor(100 * p.done / p.count) : 0;
+  return (
+    <View class="flex-row items-center gap-3" testID="studyProgress">
+      <Text class={ink}>拆解进度</Text>
+      <View class="flex-1 h-2 rounded-full overflow-hidden bg-[#998e7838]">
+        <View testID="studyProgressFill" style={{
+          height: 8, width: (percent() + "%") as `${number}%`,
+          backgroundColor: dark() ? "#e0a58d" : themes[p.app.desk.prefs().paperTone].accent,
+        }} />
+      </View>
+      <Text class={ink}>{p.done} / {p.count} 章 · {percent()}%</Text>
+      {p.failed ? <Text class="text-sm text-[#a33928] dark:text-[#ffa78d]">{p.failed} 章失败</Text> : null}
+    </View>
+  );
+}
+
 export function StudySource(p: Props & { history: boolean }) {
   const { studio: m, session, desk } = p.app;
   const summary = m.breakdown.indexSummary;
@@ -469,6 +486,7 @@ export function StudySource(p: Props & { history: boolean }) {
                 : "正在后台拆解"}
             </Text>
             <Text class={subtle}>{task.message()}</Text>
+            {!task.indexing ? <StudyProgress app={p.app} done={m.studyProgress(task.owner).done} count={m.studyProgress(task.owner).count} /> : null}
           </View>
           <Action
             compact

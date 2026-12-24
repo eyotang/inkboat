@@ -22,7 +22,7 @@ export function indexRecovery(
   session: Session,
   store: ReturnType<typeof createIndexStore>,
   windows: ReturnType<typeof createStudyWindows>,
-  model: () => string,
+  model: (owner: Book) => string,
   idle: () => boolean,
   notify: (owner: Book, text: string) => void,
   start: (
@@ -86,7 +86,7 @@ export function indexRecovery(
     }
   }
   async function resume(owner: Book, raw: string) {
-    const code = model();
+    const code = model(owner);
     let queue: IndexQueue;
     try {
       queue = restoreIndex(raw, owner, code, studyHash);

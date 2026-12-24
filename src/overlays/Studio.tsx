@@ -1,3 +1,4 @@
+import { StudyText } from "./StudyText";
 import { PendingThreads } from "./PendingThreads";
 import { PiBranches } from "./PiBranches";
 import { AgentMenu, AgentSelections } from "./AgentMenu";
@@ -161,7 +162,9 @@ export function Studio(p: { app: ApplicationState; study?: () => boolean; pane?:
                 {destination(m.preview()?.model)} ·{" "}
                 {m.preview()?.model || "尚未选择模型"}
               </Text>
-              <Text class="dark:text-[#faf7ef]">{m.preview()?.text}</Text>
+              {m.preview()?.task === "写作对话" ? (
+                <Text class="dark:text-[#faf7ef]">{m.preview()?.text}</Text>
+              ) : <StudyText text={m.preview()?.text ?? ""} />}
               <Action
                 label={
                   isRemote(m.preview()?.model) ? "核对云端请求" : "确认本机生成"

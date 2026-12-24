@@ -1,3 +1,4 @@
+import { StudyText } from "./StudyText";
 import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
 import { studyLayout, visibleChapters } from "../core/studyLayout";
@@ -21,7 +22,7 @@ import { insightAt, insightStart, readingPassages } from "../core/studyReader";
 import { Glyph } from "../ui/Glyph";
 import { batchCaption, studyPosition } from "../core/studyWork";
 import { StudyIndex } from "./StudyIndex";
-import { ink, heading, subtle, card } from "./StudySource";
+import { StudyProgress, ink, heading, subtle, card } from "./StudySource";
 
 type Props = { app: ApplicationState };
 const accent = "text-sm font-bold text-[#7a3028] dark:text-[#ffbc9a]";
@@ -29,7 +30,9 @@ const pane = "gap-3 p-4";
 const active = " bg-[#99432b16] border-[#b05a3f74]";
 const idle = " border-[#998e7830] hover:bg-[#998e7816]";
 
-function Directory(p: Props & { width: number; height: number }) {
+function Directory(
+  p: Props & { width: number; height: number; selected: () => void },
+) {
   const m = p.app.studio.breakdown,
     d = m.directory;
   const caption = () => batchCaption(d.next());
@@ -160,6 +163,7 @@ function Directory(p: Props & { width: number; height: number }) {
                   onPress={() => {
                     if (m.current() !== entry().row.chapter)
                       m.choose(entry().row.chapter);
+                    p.selected();
                   }}
                 >
                   <Text class={"flex-1 line-clamp-1 " + ink}>
@@ -185,7 +189,11 @@ function Directory(p: Props & { width: number; height: number }) {
                     }
                   />
                   <Text class={entry().row.error ? accent : subtle}>
-                    {entry().row.state}
+                    {entry().row.state === "拆解中" &&
+                    m.processing() &&
+                    m.processing() !== entry().row.chapter
+                      ? "排队中"
+                      : entry().row.state}
                   </Text>
                 </Button>
                 {entry().row.error ? (
@@ -291,14 +299,24 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
   const m = p.app.studio.breakdown,
     chapters = () => p.app.session.b().chapters;
   const number = () => chapters().indexOf(m.current()) + 1;
-  const split = () => windowSize().width > 1200;
-  const side = () => windowSize().width > 900;
+  const width = signal(windowSize().width - 90);
+  const split = () => width() >= 600;
+  const side = () => width() >= 840;
+  const tab = signal("正文");
+  const currentRow = () => m.directory.rows()[number() - 1];
+  const status = () =>
+    currentRow()?.error ||
+    (currentRow()?.state === "拆解中"
+      ? m.processing() === m.current()
+        ? "正在拆解本章"
+        : "已加入拆解队列"
+      : m.details());
   const height = () =>
     Math.max(
       375,
       windowSize().height -
         p.taskHeight -
-        (p.app.palette.fromHome() ? 204 : 284),
+        (p.app.palette.fromHome() ? 238 : 318),
     );
   const analysis = () => m.item()?.analysis;
   const nodes = () => analysis()?.outline ?? [];
@@ -317,6 +335,7 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
   function focus(id: number, from: "node" | "passage") {
     selection.set(id);
     if (from === "passage") {
+      if (!split()) tab.set("解析");
       revealNode.get(id)?.();
       return;
     }
@@ -324,7 +343,7 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
     if (!target) return;
     const index = rows().findIndex((row) => row.number === target);
     if (index < 0) return;
-    if (!split()) reader?.reveal({ vertical: "center", animated: false });
+    if (!split()) tab.set("正文");
     reader?.scrollToIndex({ index, viewOffset: 12, animated: false });
   }
   let previous = m.current(),
@@ -338,110 +357,177 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
   });
   return (
     <View class="gap-3">
+      <StudyProgress
+        app={p.app}
+        done={m.directory.counts()[1].total}
+        count={m.plan().count}
+        failed={m.directory.counts()[3].total}
+      />
+      {m.processing() && !m.indexing() ? (
+        <View class="flex-row items-center gap-2">
+          <Text class={"flex-1 line-clamp-1 " + accent}>
+            正在拆解 · {m.processing()?.title}
+          </Text>
+          {m.processing() !== m.current() ? (
+            <Action
+              compact
+              label="查看当前章"
+              run={() => {
+                const chapter = m.processing();
+                if (chapter) m.choose(chapter);
+                tab.set("解析");
+              }}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {m.directory.expanded() || m.directory.resumable().length ? (
         <StudyIndex app={p.app} expandedOnly />
       ) : null}
+      {!side() ? (
+        <View class="flex-row gap-2">
+          {(split() ? ["目录", "正文"] : ["目录", "正文", "解析"]).map(
+            (name) => (
+              <Action
+                compact
+                label={name}
+                tone={
+                  tab() === name ||
+                  (split() && tab() === "解析" && name === "正文")
+                    ? "primary"
+                    : undefined
+                }
+                run={() => tab.set(name)}
+              />
+            ),
+          )}
+        </View>
+      ) : null}
       <View
+        onLayout={(e) => width.set(e.bounds.size.width)}
         testID="studySplit"
         class={
           "rounded-2xl overflow-hidden border border-[#998e7840] bg-[#fbfaf6] dark:bg-[#282722]" +
           (split() ? " flex-row" : "")
         }
       >
-        <View class={(split() ? "flex-1 " : "") + (side() ? "flex-row" : "")}>
+        {side() || tab() === "目录" ? (
           <Directory
             app={p.app}
-            width={split() ? 240 : side() ? 220 : 0}
+            width={
+              side()
+                ? width() >= 1140
+                  ? 240
+                  : 200
+                : split()
+                  ? 260
+                  : width() - 2
+            }
             height={height()}
+            selected={() => tab.set("正文")}
           />
-          <View
-            class={pane + (side() ? " flex-1" : "")}
-            testID="studyReader"
-            style={{ height: height() }}
-          >
-            <View class="flex-row items-center gap-2">
-              <Text class={"flex-1 line-clamp-2 " + heading}>
-                {m.current()?.title || "暂无章节"}
-              </Text>
-              {highlight() ? (
-                <Action compact label="取消高亮" run={() => clear()} />
-              ) : null}
-            </View>
-            <Text class={subtle}>
-              已拆解节点：{nodes().length} 个
-              {chosen() ? " · " + chosen()!.title : ""}
+        ) : null}
+        <View
+          class={pane + (split() ? " flex-1" : "")}
+          testID="studyReader"
+          style={{
+            height: height(),
+            flexDirection: "column",
+            display:
+              side() || tab() === "正文" || (split() && tab() !== "目录")
+                ? undefined
+                : "none",
+          }}
+        >
+          <View class="flex-row items-center gap-2">
+            <Text class={"flex-1 line-clamp-2 " + heading}>
+              {m.current()?.title || "暂无章节"}
             </Text>
-            <Each of={[m.current()]} key={(chapter) => chapter}>
-              {() => (
-                <List
-                  class="flex-1"
-                  testID="studyParagraphs"
-                  ref={(ref) => {
-                    reader = ref;
-                  }}
-                  each={rows()}
-                  keyExtractor={(row) => row.number + "-" + row.part}
-                  estimatedItemSize={72 * fontScale()}
-                  contentStyle={{
-                    paddingHorizontal: split() ? 24 : 8,
-                    paddingVertical: 10,
-                  }}
-                  empty={() => <Text class={subtle}>本章没有正文</Text>}
-                >
-                  {(row) => (
-                    <View
-                      style={{
-                        paddingTop: row().part || row().number === 1 ? 0 : 16,
+            {highlight() ? (
+              <Action compact label="取消高亮" run={() => clear()} />
+            ) : null}
+          </View>
+          <Text class={subtle}>
+            已拆解节点：{nodes().length} 个
+            {chosen() ? " · " + chosen()!.title : ""}
+          </Text>
+          <Each of={[m.current()]} key={(chapter) => chapter}>
+            {() => (
+              <List
+                class="flex-1"
+                testID="studyParagraphs"
+                ref={(ref) => {
+                  reader = ref;
+                }}
+                each={rows()}
+                keyExtractor={(row) => row.number + "-" + row.part}
+                estimatedItemSize={72 * fontScale()}
+                contentStyle={{
+                  paddingHorizontal: split() ? 24 : 8,
+                  paddingVertical: 10,
+                }}
+                empty={() => <Text class={subtle}>本章没有正文</Text>}
+              >
+                {(row) => (
+                  <View
+                    style={{
+                      paddingTop: row().part || row().number === 1 ? 0 : 16,
+                    }}
+                  >
+                    <Button
+                      testID={"studyPassage-" + row().number + "-" + row().part}
+                      accessibilityLabel={row().text}
+                      selected={marked(row().number)}
+                      disabled={!at(row().number)}
+                      class={
+                        "border-b-2 " +
+                        (marked(row().number)
+                          ? "bg-[#99432b38] border-[#99432b] dark:bg-[#ffbc9a38] dark:border-[#ffbc9a]"
+                          : "border-[#00000000]") +
+                        feedback
+                      }
+                      onPress={() => {
+                        const node = at(row().number);
+                        if (node) focus(node.id, "passage");
                       }}
                     >
-                      <Button
-                        testID={
-                          "studyPassage-" + row().number + "-" + row().part
-                        }
-                        accessibilityLabel={row().text}
-                        selected={marked(row().number)}
-                        disabled={!at(row().number)}
-                        class={
-                          "border-b-2 " +
-                          (marked(row().number)
-                            ? "bg-[#99432b38] border-[#99432b] dark:bg-[#ffbc9a38] dark:border-[#ffbc9a]"
-                            : "border-[#00000000]") +
-                          feedback
-                        }
-                        onPress={() => {
-                          const node = at(row().number);
-                          if (node) focus(node.id, "passage");
+                      <Text
+                        class={ink}
+                        style={{
+                          fontFamily: interfaceFont,
+                          fontSize: 15,
+                          lineHeight: 27,
                         }}
                       >
-                        <Text
-                          class={ink}
-                          style={{
-                            fontFamily: interfaceFont,
-                            fontSize: 15,
-                            lineHeight: 27,
-                          }}
-                        >
-                          {(row().part ? "" : "　　") + row().text}
-                        </Text>
-                      </Button>
-                    </View>
-                  )}
-                </List>
-              )}
-            </Each>
-            <Text class={subtle + " line-clamp-2"}>
-              {m.current()
-                ? studyPosition(number(), chapters().length, m.current())
-                : "暂无章节"}
-            </Text>
-          </View>
+                        {(row().part ? "" : "　　") + row().text}
+                      </Text>
+                    </Button>
+                  </View>
+                )}
+              </List>
+            )}
+          </Each>
+          <Text class={subtle + " line-clamp-2"}>
+            {m.current()
+              ? studyPosition(number(), chapters().length, m.current())
+              : "暂无章节"}
+          </Text>
         </View>
         <View
           class={
             pane + (split() ? " border-l" : " border-t") + " border-[#998e7840]"
           }
           testID="studyInsights"
-          style={{ width: split() ? 360 : undefined, height: height() }}
+          style={{
+            width: split()
+              ? !side() && tab() === "目录"
+                ? width() - 262
+                : Math.min(360, Math.max(276, Math.round(width() * 0.32)))
+              : undefined,
+            height: height(),
+            flexDirection: "column",
+            display: split() || tab() === "解析" ? undefined : "none",
+          }}
         >
           <View class="flex-row items-center gap-2">
             <Glyph name="featherPointed" size={16} color="#aa5238" />
@@ -468,10 +554,15 @@ export function StudyColumns(p: Props & { taskHeight: number }) {
               {!analysis() ? (
                 <View class="p-3 gap-2 rounded-lg bg-[#998e7816]">
                   <Text class={accent}>剧情细纲</Text>
-                  <Text class={ink}>{m.details()}</Text>
+                  <Text class={ink}>{status()}</Text>
                   <Text class={accent}>关键节点拆解</Text>
+                  {!m.item()?.output && m.item() ? (
+                    <Text class={subtle}>
+                      拆解后可查看情节转折、人物关系和伏笔，点击节点定位原文。
+                    </Text>
+                  ) : null}
                   {m.item()?.output ? (
-                    <Text class={ink}>{m.item()?.output}</Text>
+                    <StudyText text={m.item()?.output ?? ""} />
                   ) : null}
                   {m.item() ? (
                     <Action

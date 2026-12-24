@@ -98,6 +98,7 @@ test("两卷重复章号，当前位置与选章列表区分全书顺序和原�
   await a.press("选择文件");
   await a.waitFor("项目已创建");
   await a.press("进入拆解工作台");
+  await a.press("目录");
   await a.press("id:studyChapter-6");
   const position = "全书序号 6 / 6 · 第二卷 夜雨 · 第三章 灯塔";
   expect(a.shows(position)).toBe(true);
@@ -174,6 +175,7 @@ test("取消上传不发布半本，下一次导入可立即重试，未进入�
   await cold.press("竞品拆书");
   await cold.press("拆书历史");
   await cold.press("继续拆书 · 清晨");
+  await cold.press("解析");
   await cold.waitFor("解析面板");
   expect(cold.requests().length).toBe(0);
 });

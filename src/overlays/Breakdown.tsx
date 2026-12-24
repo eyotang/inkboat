@@ -1,3 +1,5 @@
+import { StudyText } from "./StudyText";
+import { studyMaterial } from "../core/studyDisplay";
 import { groupSize, indexRounds } from "../core/indexRounds";
 import { IndexPacing } from "./IndexPacing";
 import { View, Text, Scroll, signal, cleanup, type JSX } from "nsh";
@@ -381,9 +383,7 @@ export function Breakdown(
                       }
                     />
                     {part.review ? (
-                      <Text class="text-sm dark:text-[#faf7ef]">
-                        {reportText(part.review)}
-                      </Text>
+                      <StudyText text={reportText(part.review)} />
                     ) : null}
                   </View>
                 ))}
@@ -412,6 +412,7 @@ export function Breakdown(
 
 export function ReviewBatch(p: Props) {
   const cursor = signal(0);
+  const raw = signal(false);
   const m = p.app.studio.breakdown;
   const indexPreview = () => m.preview()?.jobs[0]?.index;
   const visibleJobs = () =>
@@ -447,7 +448,7 @@ export function ReviewBatch(p: Props) {
               (isRemote(m.preview()?.model) ? 1 : indexRounds)
           : m.preview()?.jobs.length}{" "}
         次请求 · {m.preview()?.model || "请先填写模型名"}
-        。每次发送下列材料和任务指令。
+        。将发送下列材料和拆解指令。
       </Text>
       {indexPreview() && !isRemote(m.preview()?.model) ? (
         <Text class="text-xs dark:text-white">
@@ -493,20 +494,12 @@ export function ReviewBatch(p: Props) {
       <Scroll class="h-40">
         <View class="gap-2">
           {visibleJobs()?.map((j) => (
-            <Text class="text-sm dark:text-[#faf7ef]">
-              {j.index
-                ? j.text + "\n" + j.messages?.system
-                : (j.messages
-                    ? j.source
-                      ? "拆书·单章拆解"
-                      : "拆书·全书报告"
-                    : tasks[j.task]) +
-                  (j.temperature === undefined
-                    ? ""
-                    : " · 温度 " + j.temperature) +
-                  "\n" +
-                  j.text}
-            </Text>
+            <StudyText text={
+              (j.index ? "章节索引" : j.messages ? j.source ? "拆书·单章拆解" : "拆书·全书报告" : tasks[j.task]) +
+              (j.temperature === undefined ? "" : " · 温度 " + j.temperature) + "\n\n" +
+              (raw() ? (j.messages ? j.messages.system + "\n\n" + j.messages.user : j.text)
+                : studyMaterial(j.messages?.user ?? j.text))
+            } />
           ))}
         </View>
       </Scroll>
@@ -525,6 +518,7 @@ export function ReviewBatch(p: Props) {
           run={m.confirm}
         />
         <Action label="取消结构化生成" run={m.cancel} />
+        <Action compact label={raw() ? "返回材料预览" : "查看完整指令"} run={() => raw.set(!raw())} />
       </View>
     </View>
   );

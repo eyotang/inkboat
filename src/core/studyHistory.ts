@@ -10,7 +10,7 @@ export function historyProgress(
   live: readonly Book["chapters"][number][],
   elsewhere: boolean,
 ) {
-  const count = owner.chapters.length;
+  const count = plan.count;
   let done = 0,
     indexed = 0,
     failed = false,
@@ -35,7 +35,7 @@ export function historyProgress(
     (time, r) => (r.study ? Math.max(time, r.time) : time),
     Date.parse(meta?.updated || meta?.created || "") || 0,
   );
-  const percent = count ? Math.round((done * 100) / count) : 0;
+  const percent = count ? Math.floor((done * 100) / count) : 0;
   const progress = indexed
     ? "已生成 " + indexed + "/" + count + " 章的章节卡"
     : "已拆解 " + done + " / " + count + " 章 · " + percent + "%";

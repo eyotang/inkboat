@@ -54,7 +54,7 @@ export function createStudyTasks(
   session: Session,
   disk: Disk,
   run: Services["runLocal"],
-  model: (task: StudyJob["task"], index?: boolean) => string,
+  model: (task: StudyJob["task"], index?: boolean, owner?: Book) => string,
 ) {
   const { b, data, edit, repo, ready, failed } = session;
   const active = signal<Task[]>([]);
@@ -104,7 +104,7 @@ export function createStudyTasks(
     session,
     store,
     windows,
-    () => model("拆解", true),
+    (owner) => model("拆解", true, owner),
     () => !foreground() && !active().length,
     notify,
     start,
@@ -201,7 +201,7 @@ export function createStudyTasks(
         !data().books.includes(batch.owner) ||
         !ready() ||
         failed() ||
-        model(batch.jobs[0].task, !!batch.jobs[0].index) !== batch.model
+        model(batch.jobs[0].task, !!batch.jobs[0].index, batch.owner) !== batch.model
       )
         throw Error("作品、模型或存档状态已变化，请重新预览");
     };
@@ -421,7 +421,8 @@ export function createStudyTasks(
                           "》 · " +
                           (job.source
                             ? "第" + job.number + "章 " + job.source.title
-                            : "全书报告"),
+                            : "全书报告") +
+                          (correction ? " · 上次返回未通过校验，请核对重试请求" : ""),
                         verify() {
                           check();
                           verifyJob(

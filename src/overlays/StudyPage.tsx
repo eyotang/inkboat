@@ -1,11 +1,12 @@
+import { StudyText } from "./StudyText";
+import { codeOnly } from "../core/modelProfiles";
 import { StudyResults } from "./StudyResults";
 import { View, Text, signal, cleanup, windowSize } from "nsh";
 import { projectProgress } from "../core/studyWork";
 import { Glyph } from "../ui/Glyph";
 import { Action } from "../ui/Action";
-import { Field } from "../ui/Field";
+import { studyModelControl } from "./StudyModel";
 import { bookLabel } from "../core/identity";
-import { destination, isRemote } from "../core/providers";
 import type { ApplicationState } from "../state/application";
 import { StudyDrawer } from "./StudyDrawer";
 import { Compare, ReviewBatch, Breakdown } from "./Breakdown";
@@ -15,38 +16,14 @@ import { StudyReport, ReportResult } from "./StudyReport";
 import { StudySource, ink, subtle, card, heading } from "./StudySource";
 
 type Props = { app: ApplicationState };
-function StudyModel(p: Props & { index?: boolean }) {
-  const { studio, assistant, models } = p.app;
-  const slot = p.index ? models.scenes.agent_indexer : models.scenes.analysis;
-  const label = p.index ? "Agent 索引模型" : "拆书模型";
-  return slot.saved() ? (
-    <Text class={ink}>
-      {label} · {slot.resolve()}
-    </Text>
-  ) : (
-    <View class="flex-1 min-w-[220px] flex-row items-center gap-2">
-      <Text class={ink}>{label}</Text>
-      <Field
-        testID={p.index ? "studyIndexModel" : "studyModel"}
-        grow
-        placeholder="模型名，离线笔记无需填写"
-        value={assistant.model()}
-        change={(s) => {
-          assistant.model.set(s);
-          studio.cancel();
-          studio.breakdown.cancel();
-        }}
-      />
-    </View>
-  );
-}
 function PacingDrawer(p: Props) {
   const d = p.app.studio.breakdown;
+  const picker = studyModelControl(p.app, true);
   return (
     <StudyDrawer id="studyPacing" title="节奏与对比" close={d.closePacing}>
-      <View class="gap-3.5 pt-3">
+      <View ref={picker.attach} class="gap-3.5 pt-3">
         <View class="flex-row items-center flex-wrap gap-2">
-          <StudyModel app={p.app} index />
+          {picker.field()}
           {d.running() && !d.otherWindow() ? (
             <Action compact label={d.stopLabel()} run={d.cancel} />
           ) : null}
@@ -60,18 +37,19 @@ function PacingDrawer(p: Props) {
         ) : null}
         {d.preview() ? <ReviewBatch app={p.app} /> : null}
         <Compare app={p.app} workbench />
+        {picker.menu()}
       </View>
     </StudyDrawer>
   );
 }
 function Workbench(p: Props & { back: () => void }) {
   const { studio: m, session } = p.app;
+  const picker = studyModelControl(p.app);
   const d = m.breakdown,
     results = signal(false),
     indexed = () => d.ownStats().index.summary.indexedChapters,
     history = signal(false),
     limit = signal(6);
-  const preview = () => m.preview();
   const showSaveStatus = () =>
     p.app.palette.fromHome() &&
     !session.failed() &&
@@ -81,7 +59,7 @@ function Workbench(p: Props & { back: () => void }) {
   const tags = () =>
     project()?.tags.length ? project()!.tags : ["未设置标签"];
   return (
-    <View class="gap-4">
+    <View ref={picker.attach} class="gap-4">
       <View
         testID="studyHeader"
         class={
@@ -222,10 +200,10 @@ function Workbench(p: Props & { back: () => void }) {
             .map((r) => (
               <View class="gap-2 pt-3 border-t border-[#998e7838]">
                 <Text class={heading}>
-                  {r.studyPart ? "章节小结" : r.task} · {r.model}
+                  {r.studyPart ? "章节小结" : r.task} · {codeOnly(r.model)}
                 </Text>
                 <Text class={subtle}>{new Date(r.time).toLocaleString()}</Text>
-                <Text class={ink}>{m.historyText(r)}</Text>
+                <StudyText text={m.historyText(r)} original={r.output} />
                 {!r.applied ? (
                   <Action label="保存为参考卡" run={() => m.retain(r)} />
                 ) : null}
@@ -237,7 +215,7 @@ function Workbench(p: Props & { back: () => void }) {
         </View>
       ) : null}
       <Breakdown app={p.app} workbench>
-        <StudyModel app={p.app} />
+        {picker.field()}
         {showSaveStatus() ? (
           <Text class={subtle} role="status">
             {session.status()}
@@ -247,23 +225,8 @@ function Workbench(p: Props & { back: () => void }) {
       <View class={card + " p-4"}>
         <Journal app={p.app} />
         <StudyReport app={p.app} workbench />
-        {preview() && preview()?.task !== "写作对话" && !m.busy() ? (
-          <View class="gap-2">
-            <Text class={ink}>
-              确认后发送至{destination(preview()?.model)} ·{" "}
-              {preview()?.model || "尚未选择模型"}
-            </Text>
-            <Text class={ink}>{preview()?.text}</Text>
-            <Action
-              label={
-                isRemote(preview()?.model) ? "核对云端请求" : "确认本机生成"
-              }
-              run={m.confirm}
-            />
-            <Action label="取消本次生成" run={m.cancel} />
-          </View>
-        ) : null}
       </View>
+      {picker.menu()}
     </View>
   );
 }

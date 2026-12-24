@@ -1,3 +1,4 @@
+import { isRemote } from "../core/providers";
 import {submittedReferences} from "../core/agentMentions";
 import { workbenchMarkdown, reportFilename } from "../core/studyMarkdown";
 import { ChangedLibrary } from "../persistence/libraryLock";
@@ -26,7 +27,7 @@ import { IncompleteReply } from "../core/writing";
 import { createContext } from "./context";
 import { createThreads } from "./threads";
 import { tagOf } from "../core/cards";
-import { signal, effect, cleanup } from "nsh";
+import { signal, effect, cleanup, type Signal } from "nsh";
 import {
   readDocument,
   readStudyDocument,
@@ -47,13 +48,27 @@ export function createStudio(
   session: Session,
   disk: Desktop,
   run: Services["runLocal"],
-  model: (task: Mode, index?: boolean) => string,
+  defaultModel: (task: Mode, index?: boolean) => string,
   toolChat?: Services["toolChat"],
   rankings?: RankingTools,
   cover?: Services["cover"],
   writerModel?: () => string,
 ) {
   const { data, b, ready, edit, failed } = session;
+  // A background batch keeps its own book’s selection when the user switches books.
+  const overrides = new WeakMap<Book, { analysis: Signal<string | null>; index: Signal<string | null> }>();
+  function studyChoice(index = false, owner = b()) {
+    let pair = overrides.get(owner);
+    if (!pair) {
+      pair = { analysis: signal<string | null>(null), index: signal<string | null>(null) };
+      overrides.set(owner, pair);
+    }
+    return index ? pair.index : pair.analysis;
+  }
+  function model(task: Mode, index = false, owner = b()) {
+    return task === "写作对话" ? defaultModel(task) :
+      studyChoice(index, owner)() ?? defaultModel(task, index);
+  }
   const studies = createStudyTasks(session, disk, run, model);
   const opened = signal(false),
     message = signal(""),
@@ -163,7 +178,7 @@ export function createStudio(
     tasks,
     agentBatch,
     covers,
-    () => model("拆解"),
+    () => defaultModel("拆解"),
     disk.pi,
     rankings,
     cover,
@@ -639,7 +654,15 @@ export function createStudio(
     busy.set(true);
     message.set("正在生成");
     try {
-      const r = await run(p.model, p.text, p.task, signal ? { signal } : undefined);
+      const studyReview = study && isRemote(p.model) ? {
+        label: "拆书 · 《" + p.owner.name + "》 · " + (p.source?.title || p.task),
+        verify() {
+          if (p.owner !== b() || !ready() || failed() || p.model !== model(p.task) ||
+              p.text !== (p.source ? plan().left?.text : plan().summary))
+            throw Error("拆书材料已变化，请重新预览");
+        },
+      } : undefined;
+      const r = await run(p.model, p.text, p.task, signal ? { signal, studyReview } : undefined);
       signal?.throwIfAborted();
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话") {
@@ -765,6 +788,8 @@ export function createStudio(
     journal,
     report,
     breakdown,
+    studyChoice,
+    studyModel: (index = false) => model("拆解", index),
     studyLocked: studies.foreground,
     historyText,
     context,

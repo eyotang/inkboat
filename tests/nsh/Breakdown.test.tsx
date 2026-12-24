@@ -214,6 +214,7 @@ test("拆解预览与已授权请求使用相同自定义指令，两种结构�
   ]);
   await a.press("预览待拆 2 章");
   expect(a.requests().length).toBe(0);
+  await a.press("查看完整指令");
   expect(
     a.texts().some((t) => t.includes("单列开场悬念") && t.includes("温度 0")),
   ).toBe(true);

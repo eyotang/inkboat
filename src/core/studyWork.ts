@@ -118,10 +118,11 @@ export function batchCaption(rows: StudyRow[]) {
   };
 }
 export function projectProgress(rows: StudyRow[], running: boolean) {
+  rows = rows.filter((r) => r.state !== "空章");
   const done = rows.filter((r) => r.state === "已拆").length;
-  const progress = rows.length ? Math.round((done / rows.length) * 100) : 0;
+  const progress = rows.length ? Math.floor((done / rows.length) * 100) : 0;
   if (running) return "拆解中 " + progress + "%";
   if (rows.length && done === rows.length) return "已完成";
   if (rows.some((r) => r.error)) return "失败 · 已完成 " + progress + "%";
-  return "排队中";
+  return done ? "已拆解 " + progress + "%" : "待拆解";
 }
