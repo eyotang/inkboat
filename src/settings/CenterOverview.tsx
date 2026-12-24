@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { Text, View, windowSize } from "nsh";
 import { Button } from "nsh/base";
 import {
@@ -94,9 +95,9 @@ export function CenterOverview(
     </View>
   );
   const textName = (code: string) =>
-    app.models.profiles.find(code)?.name || code || "未设置";
+    codeOnly(code) || "未设置";
   const model = () =>
-    app.imageModels.find(app.imageModels.resolve())?.name || "未设置";
+    codeOnly(app.imageModels.resolve()) || "未设置";
   return (
     <View>
       <View class="flex-row flex-wrap gap-4">

@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { View, Text, windowSize, fontScale, signal } from "nsh";
 import { Select, Button } from "nsh/base";
 import { modelDetails, type Manager } from "../state/modelManager";
@@ -76,14 +77,14 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
     kind = scene === "image" ? "生图" : "文本";
   const rows = () =>
     scene === "image"
-      ? app.imageModels.configured().filter((r) => r.enabled)
-      : app.models.profiles.list().filter((r) => r.enabled);
+      ? app.imageModels.options().filter((r) => r.enabled && (r.code !== "sd-webui" || app.imageModels.configured().includes(r)))
+      : app.models.profiles.options().filter((r) => r.enabled);
   const open = signal(false);
   const actual = () => slots.resolve(id);
   const saved = () => slots.saved(id);
   const fallback = follow(id);
   const resolveName = (code: string) =>
-    rows().find((r) => r.code === code)?.name || code;
+    codeOnly(code);
   const empty = () => {
     if (id === "workflow_book") return "未设置";
     const name = resolveName(actual());
@@ -101,7 +102,7 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
         : "不指定时自动用列表里第一个启用的" + kind + "模型";
   const items = () => [
     { value: "", title: empty() },
-    ...rows().map((r) => ({ value: r.code, title: r.name + " · 自定义" })),
+    ...rows().map((r) => ({ value: r.code, title: codeOnly(r.code) })),
   ];
   const selected = () =>
     items().find((entry) => entry.value && entry.value === saved());
@@ -159,7 +160,7 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
                 class="flex-1 text-xs line-clamp-1"
                 style={{ ...serif, color: selected() ? c().ink : c().muted }}
               >
-                {selected()?.title || "请选择"}
+                {selected()?.title || empty()}
               </Text>
               <Glyph
                 name={open() ? "up" : "angleDown"}

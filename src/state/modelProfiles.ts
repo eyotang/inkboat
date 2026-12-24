@@ -4,9 +4,11 @@ import {
   DeclinedRequest,
   validApiKey,
 } from "../core/providers";
-import { signal, cleanup } from "nsh";
+import type { ProviderCatalog } from "./providerCatalog";
+import { computed, signal, cleanup } from "nsh";
 import {
   canonicalModel,
+  codeOnly,
   modelProbe,
   profileError,
   readProfiles,
@@ -28,6 +30,7 @@ export function createModelProfiles(
   ports: Services,
   authorize?: Authorization,
   diagnostic?: Authorization,
+  catalog?: ProviderCatalog,
 ) {
   const key = "model.local.profiles.v1";
   let before: string | null = null;
@@ -76,14 +79,26 @@ export function createModelProfiles(
     })
     .finally(() => loading.set(false));
 
+  const options = computed(() => {
+    const rows = new Map(list().map((row) => [row.code, row]));
+    for (const [code, source] of catalog?.sources() ?? []) {
+      if (rows.has(code)) continue;
+      const owner = rows.get(source);
+      rows.set(code, {
+        code, name: codeOnly(code), enabled: true,
+        parameters: owner?.parameters ?? {}, wait: owner?.wait ?? 120,
+      });
+    }
+    return [...rows.values()];
+  });
   function find(code: string) {
     const key = canonicalModel(code);
-    return list().find((row) => row.code === key);
+    return options().find((row) => row.code === key);
   }
   const enabled = (code: string) =>
     !locked() && (!code || validModel(code)) && find(code)?.enabled !== false;
 
-  async function save(row: ModelProfile | null, original?: ModelProfile) {
+  async function save(row: ModelProfile | null, original?: ModelProfile, edits: ModelEdit[] = []) {
     if (saving() || loading() || locked() || (!row && !original)) return false;
     if (original && !list().includes(original)) {
       message.set("模型已发生变化，请重新打开");
@@ -118,6 +133,7 @@ export function createModelProfiles(
     // use this method and neither should have to repair bindings afterwards.
     const error = await savePreferences(disk.storage, [
       ...(references?.edits ?? []),
+      ...edits,
       {
         key,
         before,
@@ -374,6 +390,7 @@ export function createModelProfiles(
     probe: (row: ModelProfile, signal?: AbortSignal, key?: string) =>
       test(row, signal, key, true),
     list,
+    options,
     message,
     locked,
     loading,

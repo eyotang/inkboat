@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { interfaceFont } from "../ui/typography";
 import { Text, View, signal } from "nsh";
 import { Input, Select } from "nsh/base";
@@ -57,7 +58,7 @@ export function Choice(p: {
             [
               ...models.rows(),
               ...models.profiles
-                .list()
+                .options()
                 .filter((row) => row.enabled)
                 .map((row) => row.code),
             ].filter((code) => models.profiles.enabled(code)),
@@ -135,7 +136,7 @@ export function Choice(p: {
           <Select
             testID={"plan-pick-" + key}
             accessibilityLabel={"选择" + fields[key]}
-            items={options().map((title) => ({ value: title, title }))}
+            items={options().map((title) => ({ value: title, title: key === "model" ? codeOnly(title) : title }))}
             value={key === "tags" ? null : value()}
             onChange={(e) => {
               if (e.value)

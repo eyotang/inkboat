@@ -1,3 +1,5 @@
+import { createProviderCatalog } from "./providerCatalog";
+import { savePreferences, type ModelEdit } from "./modelPreference";
 import { imageListUrl, remoteImageTarget } from "../core/imageModels";
 import { cleanup, signal } from "nsh";
 import {
@@ -27,6 +29,7 @@ export function createRemote(
   credentials?: import("../persistence/ports").StoragePort,
   warn: (message: string) => void = () => {},
 ) {
+  const catalog = createProviderCatalog(credentials);
   const pending = signal<Review | null>(null);
   const queue: Review[] = [];
   const waiting = signal(0);
@@ -52,6 +55,10 @@ export function createRemote(
   const keys = new Map<string, string>();
   const saved = new Map<string, string>();
 
+  function tokenFor(code: string) {
+    const source = catalog.sources().get(code);
+    return keys.get(code) ?? (source ? saved.get(source) : undefined);
+  }
   function reset() {
     dismiss();
     clearTimeout(timer);
@@ -69,26 +76,62 @@ export function createRemote(
         const token = await credentials.getItem(code);
         if (token && remember(code, token)) saved.set(code, token);
       }
+      await catalog.load();
     } catch {
       warn("读取模型密钥失败，请检查配置数据库");
     }
   }
   async function clear() {
     reset();
-    if (!credentials?.keys) return;
     try {
+      await catalog.remove();
+      if (!credentials?.keys) return;
       for (const code of await credentials.keys())
         if (remoteTarget(code)) await credentials.removeItem(code);
     } catch {
       warn("未能清除全部模型密钥，请重试");
     }
   }
+  // Only keys explicitly saved in model settings may be reused. A temporary
+  // authorization from the send dialog must never become a provider default.
+  function connectionKey(code: string, allowShared: boolean) {
+    const provider = remoteListTarget(code)?.provider;
+    if (!provider) return;
+    if (saved.has(code)) return saved.get(code);
+    if (!allowShared) return;
+    const candidates = new Set<string>();
+    for (const [id, token] of saved)
+      if (remoteTarget(id)?.provider === provider) candidates.add(token);
+    return candidates.size === 1 ? [...candidates][0] : undefined;
+  }
+  function hasSavedProvider(code: string) {
+    const provider = remoteListTarget(code)?.provider;
+    return !!provider && [...saved.keys()].some((id) => remoteTarget(id)?.provider === provider);
+  }
+  function prepareKeys(codes: string[], token: string): ModelEdit[] {
+    const provider = remoteTarget(codes[0])?.provider;
+    if (!provider || !validApiKey(token) ||
+        codes.some((code) => remoteTarget(code)?.provider !== provider))
+      throw Error("请核对供应商与密钥");
+    return codes.map((code) => ({
+      store: credentials ?? null,
+      key: code,
+      before: saved.get(code) ?? null,
+      next: token,
+      busy() {},
+      lock() { warn("密钥保存未确认，请重启核对"); },
+      commit() {
+        saved.set(code, token);
+        remember(code, token);
+      },
+    }));
+  }
   async function saveKey(code: string, value: string) {
     const token = value.trim();
     if (!remoteTarget(code) || code.trim() !== code || !validApiKey(token))
       throw Error("模型密钥无效");
     await credentials?.setItem(code, token);
-    if (credentials) saved.set(code, token);
+    saved.set(code, token);
     remember(code, token);
   }
   function remember(code: string, apiKey: string) {
@@ -102,6 +145,7 @@ export function createRemote(
   }
   async function forget(code: string) {
     await credentials?.removeItem(code);
+    await catalog.remove(code);
     dismiss(code);
     saved.delete(code);
     keys.delete(code);
@@ -161,7 +205,7 @@ export function createRemote(
         waiting,
         present() {
           if (!valid()) return;
-          review.saved = !temp && keys.has(code);
+          review.saved = !temp && !!tokenFor(code);
           pending.set(review);
         },
         code,
@@ -175,7 +219,7 @@ export function createRemote(
         cancel,
         send(key, remember) {
           if (pending() !== review || !valid()) return;
-          const token = key.trim() || temp || keys.get(code);
+          const token = key.trim() || temp || tokenFor(code);
           if (!validApiKey(token)) return;
           if (remember && review.canRemember) keys.set(code, token);
           else if (!temp) {
@@ -213,7 +257,7 @@ export function createRemote(
           : !endpoint
             ? remoteTarget(code)
             : undefined;
-    const token = temporaryKey?.trim() || keys.get(code);
+    const token = temporaryKey?.trim() || tokenFor(code);
     if (!target || study || !validApiKey(token)) throw new DeclinedRequest();
     return token;
   };
@@ -222,6 +266,16 @@ export function createRemote(
     remembered,
     restore,
     saveKey,
+    catalog,
+    async refreshCatalog(code: string, ids: string[], token: string) {
+      if (saved.get(code) !== token) return false;
+      const edit = catalog.edit(code, ids);
+      if (!credentials) { edit.commit(); return true; }
+      return !(await savePreferences(credentials, [edit]));
+    },
+    connectionKey,
+    hasSavedProvider,
+    prepareKeys,
     remember,
     forget,
     clear,

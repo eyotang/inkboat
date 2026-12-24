@@ -1,7 +1,10 @@
-import { signal } from "nsh";
+import type { ProviderCatalog } from "./providerCatalog";
+import { codeOnly } from "../core/modelProfiles";
+import { computed, signal } from "nsh";
 import { savePreferences, type ModelEdit } from "./modelPreference";
 import {
   initialImages,
+  imageTarget,
   readImageSettings,
   sdCode,
   type ImageProfile,
@@ -10,7 +13,7 @@ import {
 import type { Disk } from "../persistence/ports";
 import type { Services } from "./ports";
 
-export function createImageModels(disk: Disk, services: Services) {
+export function createImageModels(disk: Disk, services: Services, catalog?: ProviderCatalog) {
   const key = "model.image.profiles.v1";
   const state = signal(initialImages()),
     visible = signal(false),
@@ -25,7 +28,7 @@ export function createImageModels(disk: Disk, services: Services) {
     try {
       const raw = await disk.storage.getItem(key);
       if (refresh && raw == null && before != null) throw Error();
-      const value = readImageSettings(raw);
+      const value = readImageSettings(raw, true);
       before = raw ?? null;
       state.set(value);
       message.set("");
@@ -42,7 +45,15 @@ export function createImageModels(disk: Disk, services: Services) {
   const ready = load().then(() => {});
   const reload = () => load(true);
   const list = () => state().profiles;
-  const find = (code: string) => list().find((p) => p.code === code);
+  const options = computed(() => {
+    const rows = new Map(list().map((row) => [row.code, row]));
+    for (const code of catalog?.sources().keys() ?? []) {
+      if (!rows.has(code) && imageTarget(code))
+        rows.set(code, { code, name: codeOnly(code), enabled: true });
+    }
+    return [...rows.values()];
+  });
+  const find = (code: string) => options().find((p) => p.code === code);
   const selected = () => state().selected;
   // V1 always carried a WebUI row for manual use, even on a new device.
   const storedSD = () =>
@@ -58,16 +69,17 @@ export function createImageModels(disk: Disk, services: Services) {
     return !locked() && !loading() && find(code)?.enabled ? code : "";
   };
   const busy = () => locked() || loading() || saving();
-  async function save(next: ImageSettings) {
+  async function save(next: ImageSettings, edits: ModelEdit[] = []) {
     if (busy()) return false;
     const raw = JSON.stringify(next);
     try {
-      readImageSettings(raw);
+      readImageSettings(raw, true);
     } catch (e) {
       message.set(e instanceof Error ? e.message : "请核对图片模型配置");
       return false;
     }
     const error = await savePreferences(disk.storage, [
+      ...edits,
       {
         key,
         before,
@@ -87,6 +99,7 @@ export function createImageModels(disk: Disk, services: Services) {
     profile: ImageProfile | null,
     original?: ImageProfile,
     chooseFirst = true,
+    edits: ModelEdit[] = [],
   ) {
     if (original && !list().includes(original)) return Promise.resolve(false);
     if (profile && original?.ewId)
@@ -110,9 +123,10 @@ export function createImageModels(disk: Disk, services: Services) {
     } else return Promise.resolve(false);
     const sdConfigured = next.some((p) => p.code === sdCode);
     if (!sdConfigured) next.unshift(initialImages().profiles[0]);
-    return save({ profiles: next, selected: choice, sdConfigured });
+    return save({ profiles: next, selected: choice, sdConfigured }, edits);
   }
   function choose(code: string) {
+    if (code && !find(code)?.enabled) return Promise.resolve(false);
     if (code === sdCode && !storedSD())
       return save({
         profiles: [...configured(), find(sdCode)!],
@@ -139,12 +153,20 @@ export function createImageModels(disk: Disk, services: Services) {
     };
   }
   return {
-    snapshot: state,
+    snapshot() {
+      const value = state();
+      if (!value.selected || list().some((r) => r.code === value.selected)) return value;
+      const chosen = find(value.selected);
+      return chosen && list().length < 100
+        ? { ...value, profiles: [...list(), { ...chosen, name: chosen.name.slice(0, 80) }] }
+        : { ...value, selected: "" };
+    },
     prepareRestore,
     ready,
     reload,
     visible,
     list,
+    options,
     configured,
     selected,
     resolve,

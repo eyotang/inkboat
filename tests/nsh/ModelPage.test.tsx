@@ -111,7 +111,7 @@ test("OpenAI 兼容列表、场景、搜索和删除，不重复列出其他接�
   expect(JSON.parse(app.storage()[profiles])[0].code).toBe("[v1] fixture");
   expect(app.requests().length).toBe(1);
   await app.press("作品简介");
-  await app.press("兼容样例 · [v1] fixture");
+  await app.press("id:scene-option-[v1] fixture");
   await app.waitFor("作品简介 · [v1] fixture 已记住");
   await app.press("测试");
   await app.wait(150);
@@ -201,7 +201,7 @@ test("切换兼容接口与场景绑定后，作品简介优先使用场景温�
   await a.press("保存模型");
   await a.waitFor("模型已保存");
   await a.press("作品简介");
-  await a.press("scene · [v1] scene");
+  await a.press("id:scene-option-[v1] scene");
   await a.waitFor("作品简介 · [v1] scene 已记住");
   await a.press("Ollama");
   expect(a.value("id:localModel")).toBe("scene");

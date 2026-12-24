@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { refreshConnection } from "../state/modelManager";
 import { Providers } from "./Providers";
 import { isRemote, destination } from "../core/providers";
@@ -88,14 +89,14 @@ export function ModelPage(p: Props) {
     [
       ...new Set([
         canonicalModel(current()),
-        ...profiles.list().map((row) => row.code),
+        ...profiles.options().map((row) => row.code),
         ...m.rows(),
         m.remembered(),
         ...scenes.map(([, , scene]) => scene.saved()),
       ]),
     ].filter((c) => c && profiles.enabled(c)),
   );
-  const name = (code: string) => profiles.find(code)?.name || code;
+  const name = (code: string) => codeOnly(code);
   const inUse = (code: string) =>
     Object.values(m.scenes).some((item) => item.saved() === code);
   const slotButton = (
@@ -199,7 +200,7 @@ export function ModelPage(p: Props) {
               {slotButton(
                 "图像生成",
                 "画师与作品封面",
-                app.imageModels.find(app.imageModels.resolve())?.name ||
+                codeOnly(app.imageModels.resolve()) ||
                   "未设置",
                 "",
               )}
@@ -223,7 +224,8 @@ export function ModelPage(p: Props) {
                   />
                   {codes().map((code) => (
                     <Action
-                      label={name(code) + " · " + code}
+                      testID={"scene-option-" + code}
+                      label={name(code)}
                       compact
                       disabled={chooseDisabled()}
                       run={() => choose(code)}

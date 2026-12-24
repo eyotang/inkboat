@@ -83,6 +83,31 @@ export async function refreshConnection(
   );
 }
 
+export function providerConnections(app: ApplicationState) {
+  return [...new Set([
+    ...app.models.profiles.list(),
+    ...app.imageModels.configured(),
+  ].filter((p) => p.enabled && remoteTarget(p.code)).map((p) => p.code))];
+}
+
+export async function refreshProviders(app: ApplicationState, signal: AbortSignal) {
+  let failed = 0;
+  for (const code of providerConnections(app)) {
+    if (signal.aborted) break;
+    const token = app.remote.connectionKey(code, false);
+    if (!token) continue;
+    try {
+      const list = await app.models.profiles.discover(code, signal, token);
+      if (signal.aborted) break;
+      if (!list.length || !(await app.remote.refreshCatalog(code, list, token)))
+        failed++;
+    } catch {
+      failed++;
+    }
+  }
+  return failed;
+}
+
 export function createModelManager(app: ApplicationState) {
   const { profiles, slots } = app.models,
     images = app.imageModels;
@@ -174,7 +199,12 @@ export function createModelManager(app: ApplicationState) {
       const result = await Promise.all([profiles.reload(), images.reload()]);
       if (result.every(Boolean)) {
         tests.set(new Map());
-        message("模型列表已刷新");
+        controller = new AbortController();
+        const failed = await refreshProviders(app, controller.signal);
+        controller = undefined;
+        if (disposed) return;
+        if (failed) fail("部分供应商拉取失败，已保留上次的模型列表");
+        else message("模型列表已刷新");
       } else fail("部分模型读取失败，已保留原配置");
     });
   }

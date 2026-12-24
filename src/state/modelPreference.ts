@@ -2,6 +2,7 @@ import { batch } from "nsh";
 import type { Disk } from "../persistence/ports";
 
 export type ModelEdit = {
+  store?: Disk["credentials"] | null;
   key: string;
   before: string | null;
   next: string | null;
@@ -25,23 +26,26 @@ export async function savePreferences(
   edits: ModelEdit[],
 ) {
   const attempted: ModelEdit[] = [];
-  const read = async (key: string) => (await storage.getItem(key)) ?? null;
-  async function write(key: string, value: string | null) {
-    if (value === null) await storage.removeItem(key);
-    else await storage.setItem(key, value);
-    if ((await read(key)) !== value) throw Error();
+  const read = async (edit: ModelEdit) =>
+    (await (edit.store ?? storage).getItem(edit.key)) ?? null;
+  async function write(edit: ModelEdit, value: string | null) {
+    const store = edit.store ?? storage;
+    if (value === null) await store.removeItem(edit.key);
+    else await store.setItem(edit.key, value);
+    if ((await read(edit)) !== value) throw Error();
   }
   for (const edit of edits) edit.busy(true);
   let conflict = false;
   try {
     for (const edit of edits) {
+      if (edit.store === null) continue;
       // A failed read provides no evidence that our in-memory snapshot still
       // matches disk. Keep these controls locked until a fresh successful read.
       conflict = true;
-      if ((await read(edit.key)) !== edit.before) throw Error();
+      if ((await read(edit)) !== edit.before) throw Error();
       conflict = false;
       attempted.push(edit);
-      await write(edit.key, edit.next);
+      await write(edit, edit.next);
     }
     batch(() => {
       for (const edit of edits) edit.commit();
@@ -50,10 +54,10 @@ export async function savePreferences(
   } catch {
     for (const edit of attempted.reverse()) {
       try {
-        const current = await read(edit.key);
+        const current = await read(edit);
         if (current === edit.before) continue;
         if (current !== edit.next) throw Error();
-        await write(edit.key, edit.before);
+        await write(edit, edit.before);
       } catch {
         conflict = true;
       }

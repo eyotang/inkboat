@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { imageTarget, sdCode } from "../core/imageModels";
 import { isRemote } from "../core/providers";
 import { View, Text, signal } from "nsh";
@@ -142,7 +143,7 @@ export function GenerationFields(p: Props) {
   const hasBrief = () => !!m.target()?.profile;
   const expanded = signal(false);
   const models = app.imageModels;
-  const label = () => m.imageModel()?.name || "未设置";
+  const label = () => codeOnly(m.imageCode()) || "未设置";
   const remote = () => isRemote(m.imageCode());
   function select(code: string) {
     m.change();
@@ -217,11 +218,11 @@ export function GenerationFields(p: Props) {
               selected={!m.override()}
               run={() => select("")}
             />
-            {models.list().map((item) => (
+            {models.options().map((item) => (
               <Action
                 compact
                 testID={"cover-model-" + item.code}
-                label={item.name}
+                label={codeOnly(item.code)}
                 selected={m.override() === item.code}
                 disabled={!item.enabled}
                 run={() => select(item.code)}

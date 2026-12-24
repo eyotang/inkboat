@@ -386,3 +386,42 @@ test("技能候选与暂停记录不会经正文工具的普通回复入口追�
   expect(a.value("id:draft")).toBe("正文");
   expect(a.requests().length).toBe(0);
 });
+
+test("模型菜单跟随输入框宽度，选项与选中值使用模型 ID", async () => {
+  const profiles = ["开篇助手", "长篇校对"].map((name, i) => ({
+    code: "fixture-model-" + i,
+    name,
+    enabled: true,
+    parameters: {},
+    wait: 300,
+  }));
+  for (const width of [1150, 530]) {
+    const a = await open("../../App.tsx", {
+      ...base,
+      width,
+      storage: {
+        "model.local.profiles.v1": JSON.stringify(profiles),
+        "model.local.scene.agent_planner": width === 1150 ? profiles[0].code : "",
+      },
+    });
+    await a.waitFor("尚未写入");
+    await a.press("Agent 写作");
+    if (width === 1150) await a.waitFor("fixture-model-0");
+    const field = a.layout("id:agentModelAnchor")!;
+    await a.press("切换对话模型");
+    await a.waitFor("id:agentModelPicker");
+    const menu = a.layout("id:agentModelPicker")!;
+    expect(menu.width).toBe(field.width);
+    expect(Math.abs(menu.x - field.x) < 1).toBe(true);
+    expect(a.shows("长篇校对")).toBe(false);
+    expect(a.shows("读取本机可用模型")).toBe(false);
+    await a.type("id:agentModelSearch", "MODEL-1");
+    expect(a.shows("id:agent-option-fixture-model-0")).toBe(false);
+    await a.press("fixture-model-1");
+    await a.waitFor("fixture-model-1");
+    expect(a.shows("id:agentModelPicker")).toBe(false);
+    if (width === 1150)
+      expect(a.storage()["model.local.scene.agent_planner"]).toBe(profiles[1].code);
+    expect(a.requests().length).toBe(0);
+  }
+});

@@ -122,7 +122,7 @@ test("模型页内配置六列供应商、选择预设、未授权地址和窄�
   expect(a.layout("id:model-name")!.y).toBe(a.layout("id:model-code")!.y);
   expect(a.value("id:model-url")).toBe(openai);
   await a.press("id:model-save");
-  await a.waitFor("请填写模型名称");
+  await a.waitFor("请填写模型代码");
   assertToast(a);
   await fill(a, "name", "合成文字");
   await fill(a, "key", synthetic);
@@ -386,4 +386,91 @@ test("Escape 先收起选项，再返回模型列表", async () => {
   expect(a.value("id:model-key")).toBe("");
   expect(a.requests().length).toBe(0);
   expect(JSON.stringify(a.storage()).includes(synthetic)).toBe(false);
+});
+
+test("只填 API Key 保存整个供应商，所有用途和 Agent 都能选择非默认模型 ID", async () => {
+  const a = await start();
+  await add(a);
+  await fill(a, "name", "我的连接");
+  await fill(a, "key", synthetic);
+  await save(a);
+  expect(profiles(a).length).toBe(1);
+  expect(profiles(a)[0].code).toBe("[远程:openai] fixture-alt");
+  expect(a.requests().length).toBe(1);
+  privateProbe(a);
+  for (const slot of [
+    "text_assist", "workflow_book", "agent_writer", "agent_critic",
+    "agent_indexer", "background", "weixin", "image_generation", "agent_planner",
+  ]) {
+    await a.press("id:models-default-" + slot);
+    await a.waitFor("fixture-text");
+    expect(a.shows("我的连接 · 自定义")).toBe(false);
+    await a.press("id:models-option-" + slot + "-[远程:openai] fixture-text");
+    await a.waitFor("默认模型已更新");
+  }
+  expect(a.storage()["model.local.scene.agent_planner"]).toBe("[远程:openai] fixture-text");
+  expect(JSON.parse(a.storage()[imageKey]).selected).toBe("[远程:openai] fixture-text");
+  await a.press("id:rail-Agent 写作");
+  await a.waitFor("fixture-text");
+  await a.press("切换对话模型");
+  await a.waitFor("id:agent-option-[远程:openai] fixture-alt");
+  await a.press("id:agent-option-[远程:openai] fixture-alt");
+  await a.waitFor("fixture-alt");
+  expect(a.requests().length).toBe(1);
+  privateProbe(a);
+});
+
+test("手填默认 ID 仍拉取列表，Agent 选用其他 ID 经确认发送到同一供应商", async () => {
+  const a = await start();
+  await add(a);
+  await fill(a, "name", "工作账号");
+  await fill(a, "code", "fixture-alt");
+  await fill(a, "key", synthetic);
+  await save(a);
+  await a.press("id:rail-Agent 写作");
+  await a.press("切换对话模型");
+  await a.press("id:agent-option-[远程:openai] fixture-text");
+  await a.type("id:studioQuestion", "写一句合成示例");
+  await a.press("预览本书工具对话");
+  await a.press("确认请求工具对话");
+  await a.waitFor("核对云端请求 · OpenAI");
+  expect(a.requests().length).toBe(1);
+  await a.press("确认发送这一次");
+  await a.waitUntil(() => a.requests().length === 2);
+  const sent = a.requests()[1];
+  expect(sent.url).toBe(openai + "/chat/completions");
+  expect(sent.headers.authorization).toBe("Bearer " + synthetic);
+  expect(JSON.parse(sent.body!).model).toBe("fixture-text");
+});
+
+test("刷新时更新供应商模型目录，接口异常保留上次结果", async () => {
+  let ids = ["first", "second"];
+  const a = await open("../../App.tsx", {
+    ...options,
+    storage: seed(),
+    network: {
+      ["GET " + openai + "/models"]: () => ({
+        body: ids.length ? { data: ids.map((id) => ({ id })) } : { error: "offline" },
+      }),
+    },
+  });
+  await a.waitFor("已保存");
+  await a.press("模型管理");
+  await add(a);
+  await fill(a, "key", synthetic);
+  await save(a);
+  ids = ["first", "third"];
+  await a.press("id:models-refresh");
+  await a.waitFor("模型列表已刷新");
+  await a.press("id:models-default-workflow_book");
+  await a.waitFor("third");
+  expect(a.shows("second")).toBe(false);
+  await a.keyboard.press("escape");
+  ids = [];
+  await a.press("id:models-refresh");
+  await a.waitFor("部分供应商拉取失败，已保留上次的模型列表");
+  await a.press("id:models-default-workflow_book");
+  await a.waitFor("third");
+  expect(a.requests().length).toBe(3);
+  privateProbe(a);
 });

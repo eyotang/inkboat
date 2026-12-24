@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import type { ApplicationState } from "../state/application";
 import { Text, View, signal } from "nsh";
 import { Action } from "../ui/Action";
@@ -60,9 +61,9 @@ export function Models(p: { app: ApplicationState }) {
         </View>
       ) : null}
       <View class="flex-row flex-wrap gap-2">
-        {m.rows().map((name) => (
+        {[...new Set([...m.profiles.options().map((row) => row.code), ...m.rows()])].map((name) => (
           <Action
-            label={name}
+            label={codeOnly(name)}
             disabled={!m.profiles.enabled(name)}
             run={() => p.app.assistant.model.set(name)}
           />

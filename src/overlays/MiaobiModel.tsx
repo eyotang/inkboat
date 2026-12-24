@@ -1,3 +1,5 @@
+import { codeOnly } from "../core/modelProfiles";
+import { interfaceLabel } from "../core/modelProfiles";
 import { interfaceFont } from "../ui/typography";
 import { Overlay, Scroll, Text, View, type ViewRef, windowSize } from "nsh";
 import { Button, Tooltip } from "nsh/base";
@@ -18,10 +20,9 @@ export function MiaobiModel(p: {
     m = app.miaobi;
   const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const rows = () =>
-    profiles.list().filter((r) => r.enabled && !profiles.locked());
+    profiles.options().filter((r) => r.enabled && !profiles.locked());
   const name = (code: string) => {
-    const r = profiles.find(code);
-    return r ? (r.name || code) + " · 自定义" : code || "未设置";
+    return codeOnly(code) || "未设置";
   };
   const follow = () => "跟随默认 · " + name(slots.resolve("text_assist"));
   const label = () =>
@@ -113,7 +114,7 @@ export function MiaobiModel(p: {
           style={{ color: theme().secondary, fontFamily: interfaceFont }}
         >
           {(m.override() ? "本次使用 · " : "跟随默认 · ") +
-            (profiles.find(m.model())?.name || m.model() || "未设置")}
+            name(m.model())}
         </Text>
         {app.writingPanels.expandedChat() || !m.model()
           ? tag(!!m.override())
@@ -153,7 +154,7 @@ export function MiaobiModel(p: {
                 option(
                   r.code,
                   name(r.code),
-                  "BYOK" +
+                  interfaceLabel(r.code) +
                     (r.parameters.context
                       ? " · " +
                         Math.round(r.parameters.context / 1000) +

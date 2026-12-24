@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { Scroll, Text, View } from "nsh";
 import { Input, Select } from "nsh/base";
 import { planChoices } from "../core/plans";
@@ -92,7 +93,7 @@ function Choice(
           <Select
             testID={id(key) + "Select"}
             accessibilityLabel={"选择" + labels[key]}
-            items={p.options.map((title) => ({ value: title, title }))}
+            items={p.options.map((title) => ({ value: title, title: key === "model" ? codeOnly(title) : title }))}
             value={d.value(key)}
             onChange={(e) => {
               if (e.value) d.change(key, e.value);
@@ -225,7 +226,7 @@ function WorkflowWorkPanel(p: FlowProps) {
     Array.from(
       new Set([
         ...app.models.profiles
-          .list()
+          .options()
           .filter((m) => m.enabled)
           .map((m) => m.code),
         ...app.models

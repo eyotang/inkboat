@@ -306,6 +306,16 @@ export function ImageModels(p: { app: ApplicationState }) {
                 仅在本机保存配置。画师里可以临时切换模型，历史图库按作品保存。
               </Text>
               {m.list().map(row)}
+              {m.options().filter((item) => !m.list().includes(item)).map((item) => (
+                <Action
+                  compact
+                  testID={"image-default-" + item.code}
+                  label={item.name}
+                  selected={m.selected() === item.code}
+                  disabled={m.busy()}
+                  run={() => void m.choose(item.code)}
+                />
+              ))}
               {m.selected() ? (
                 <Action
                   compact

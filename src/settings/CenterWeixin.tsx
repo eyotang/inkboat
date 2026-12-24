@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { cleanup, Clipboard, Scroll, signal, Text, View } from "nsh";
 import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -204,7 +205,7 @@ function AnswerModel(p: Props) {
     if (!code) return "未配置，请先到「模型管理」添加文本模型";
     return (
       (slots.saved("weixin") ? "" : "跟随写作助手 · ") +
-      (profiles.find(code)?.name || code) +
+      codeOnly(code) +
       (profiles.enabled(code) ? "" : "（已禁用）")
     );
   }

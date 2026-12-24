@@ -1,9 +1,14 @@
+import { codeOnly } from "../core/modelProfiles";
+import { AgentModelPicker } from "./AgentModelPicker";
+import { providerConnections, refreshProviders } from "../state/modelManager";
 import { interfaceFont } from "../ui/typography";
 import { mentionEditing } from "./AgentMentionEditing";
 import { AgentMenu, AgentSelections, MentionMarks } from "./AgentMenu";
 import { AgentAttachments } from "./AgentAttachments";
 import { Context } from "./Context";
-import { signal, Scroll, Text, View, windowSize, type JSX } from "nsh";
+import {
+  computed, cleanup, effect, keymap, type ViewRef, signal, Scroll, Text, View, windowSize, type JSX,
+} from "nsh";
 import { Button, Input, Tooltip } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { Action, dark, feedback } from "../ui/Action";
@@ -41,6 +46,7 @@ export function AgentComposer(p: Props) {
     model = app.assistant.model;
   const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const editing = mentionEditing(m);
+  const small = () => p.split || windowSize().width < 630;
   const contentHeight = signal(0);
   const fieldHeight = () =>
     m.context.mentions.picks().length && m.question().includes("\n")
@@ -51,6 +57,60 @@ export function AgentComposer(p: Props) {
         ? 62
         : 56;
   const popup = signal<"" | "book" | "model" | "more">("");
+  let modelAnchor: ViewRef | undefined;
+  let container: ViewRef | undefined;
+  const anchor = signal<{left: number; bottom: number; width: number; height: number} | null>(null);
+  const refreshing = signal(false);
+  const controller = new AbortController();
+  cleanup(() => controller.abort());
+  async function refresh() {
+    if (refreshing()) return;
+    if (!providerConnections(app).some((code) => app.remote.connectionKey(code, false))) {
+      app.toast.show("agentModels", "请先到模型管理保存供应商密钥", "warning");
+      return;
+    }
+    refreshing.set(true);
+    try {
+      const failed = await refreshProviders(app, controller.signal);
+      if (!controller.signal.aborted)
+        app.toast.show("agentModels", failed ? "部分供应商拉取失败，已保留上次的模型列表" : "模型列表已刷新", failed ? "warning" : "success");
+    } finally {
+      refreshing.set(false);
+    }
+  }
+  effect(() => {
+    if (popup() !== "model" || !container || !modelAnchor) return;
+    windowSize();
+    let live = true;
+    const unbind = keymap.bind("escape", () => popup.set(""), { when: "always", overFocused: true });
+    void Promise.all([container.measure(), modelAnchor.measure()]).then(([root, field]) => {
+      if (!live || !root || !field) return;
+      const y = field.pagePosition.y - root.pagePosition.y;
+      anchor.set({
+        left: field.pagePosition.x - root.pagePosition.x,
+        width: field.bounds.size.width,
+        bottom: root.bounds.size.height - y + 4,
+        height: Math.min(312, Math.max(48, y - 20)),
+      });
+    });
+    return () => { live = false; unbind(); anchor.set(null); };
+  });
+  const modelWidth = () => (small() ? 140 : 176);
+  const typingModel = signal(false);
+  const selectedCode = () => chat.saved() || model();
+  const profile = () => app.models.profiles.find(selectedCode());
+  const showName = computed<boolean>(
+    () => !!chat.saved() || (!typingModel() && !!profile()),
+  );
+  function chooseModel(code: string) {
+    m.cancel();
+    if (chat.saved()) {
+      void chat.save(!code, code).then((ok) => {
+        if (!ok) app.toast.show("agentModel", "切换模型失败，请重试", "warning");
+      });
+    } else model.set(code);
+    popup.set("");
+  }
   const attachments = m.attachments;
   const otherAttachments = () =>
     app.session
@@ -100,7 +160,6 @@ export function AgentComposer(p: Props) {
     popup.set("");
     m.chooseOwner(book);
   }
-  const small = () => p.split || windowSize().width < 630;
   const icon = (name: IconName, label: string, run: () => void) => (
     <Button
       class={"p-2 rounded hover:bg-[#88775b1c]" + feedback}
@@ -124,7 +183,7 @@ export function AgentComposer(p: Props) {
     m.previewTools(m.agent.hasPi);
   };
   return (
-    <View class="flex-1">
+    <View class="flex-1" ref={(r) => { container = r; }}>
       {p.children}
       {p.welcome ? (
         <Scroll class="flex-1">
@@ -283,19 +342,29 @@ export function AgentComposer(p: Props) {
                 <Glyph name="down" size={11} color={tint()} />
               </Button>
               <View
-                class={line + " px-1 h-9"}
-                style={{ width: small() ? 140 : 176 }}
+                testID="agentModelAnchor"
+                ref={(r) => {
+                  modelAnchor = r;
+                }}
+                class="rounded-lg border border-[#947d604a] gap-1 flex-row items-center px-1 h-9"
+                style={{ width: modelWidth() }}
               >
                 {icon("sliders", "选择模型", () => toggle("model"))}
-                {chat.saved() ? (
-                  <Button class="flex-1" onPress={() => toggle("model")}>
-                    <Text class={"line-clamp-1 text-sm " + ink}>
-                      {chat.saved()}
+                {showName() ? (
+                  <Button
+                    class="flex-1"
+                    tooltip={<Tooltip>{codeOnly(selectedCode())}</Tooltip>}
+                    onPress={() => toggle("model")}
+                  >
+                    <Text class={"line-clamp-1 text-xs " + ink}>
+                      {codeOnly(selectedCode())}
                     </Text>
                   </Button>
                 ) : (
                   <Input
                     testID="agentModel"
+                    onFocus={() => typingModel.set(true)}
+                    onBlur={() => typingModel.set(false)}
                     class={"flex-1 text-sm " + ink}
                     style={{ ...font, placeholderColor: tint() }}
                     placeholder="选择模型"
@@ -411,58 +480,23 @@ export function AgentComposer(p: Props) {
                 )}
               </View>
             ) : null}
-            {popup() === "model" ? (
-              <View class="gap-2">
-                <Text class={"text-sm " + caption}>
-                  选择已启用的模型，或直接填写本机模型名。对话专用模型优先。
-                </Text>
-                {chat.saved() ? (
-                  <Action
-                    label="改用当前通用模型"
-                    run={() => {
-                      m.cancel();
-                      void chat.save(true);
-                    }}
-                  />
-                ) : null}
-                {app.models.profiles
-                  .list()
-                  .filter((row) => row.enabled)
-                  .map((row) => (
-                    <Action
-                      label={row.name + " · " + row.code}
-                      run={() => {
-                        m.cancel();
-                        if (chat.saved()) void chat.save(false, row.code);
-                        else model.set(row.code);
-                        popup.set("");
-                      }}
-                    />
-                  ))}
-                <Action
-                  label="读取本机可用模型"
-                  run={() => app.models.refresh()}
-                />
-                <Text class={caption}>
-                  {app.models.message() || chat.message()}
-                </Text>
-                {app.models.rows().map((code) => (
-                  <Action
-                    label={code}
-                    run={() => {
-                      m.cancel();
-                      if (chat.saved()) void chat.save(false, code);
-                      else model.set(code);
-                      popup.set("");
-                    }}
-                  />
-                ))}
-              </View>
-            ) : null}
             {popup() === "more" ? <Context app={app} /> : null}
           </View>
         </View>
       </Scroll>
+      {popup() === "model" && anchor() ? (
+        <View class="absolute inset-0">
+          <Button class="absolute inset-0" accessibilityLabel="关闭模型列表" onPress={() => popup.set("")} />
+          <AgentModelPicker
+            app={app}
+            anchor={anchor()!}
+            selected={selectedCode}
+            choose={chooseModel}
+            refresh={refresh}
+            refreshing={refreshing}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

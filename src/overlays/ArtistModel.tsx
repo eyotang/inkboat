@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { Scroll, Text, View, signal, type ViewRef, windowSize } from "nsh";
 import { Button, Dialog } from "nsh/base";
 import { dark, feedback } from "../ui/Action";
@@ -24,7 +25,7 @@ export function ArtistModel(
     height: number;
   } | null>(null);
   const modelName = (code: string) =>
-    models.list().find((v) => v.code === code)?.name || code || "未设置";
+    codeOnly(code) || "未设置";
   const follow = () => "跟随默认 · " + modelName(models.resolve());
   const label = () =>
     m.model() ? "本次使用 · " + modelName(m.model()) : follow();
@@ -47,7 +48,7 @@ export function ArtistModel(
   }
   const width = () => Math.min(windowSize().width - 24, popup()?.width ?? 300);
   const height = () =>
-    Math.min(374, windowSize().height - 24, 122 + models.list().length * 60);
+    Math.min(374, windowSize().height - 24, 122 + models.options().length * 60);
   const top = () => {
     const r = popup();
     if (!r) return 12;
@@ -170,11 +171,11 @@ export function ArtistModel(
           <Scroll class="flex-1">
             {row("", follow(), "使用「AI 模型」页设置的默认模型", "默认")}
             {models
-              .list()
+              .options()
               .map((opt) =>
                 row(
                   opt.code,
-                  opt.name,
+                  modelName(opt.code),
                   opt.code === "sd-webui"
                     ? "本机 Stable Diffusion WebUI"
                     : opt.code,

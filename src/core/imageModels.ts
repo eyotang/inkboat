@@ -43,6 +43,7 @@ export const initialImages = (): ImageSettings => ({
 });
 export function readImageSettings(
   raw: string | null | undefined,
+  deviceCatalog = false,
 ): ImageSettings {
   if (raw == null) return initialImages();
   const data: ImageSettings = JSON.parse(raw);
@@ -86,6 +87,7 @@ export function readImageSettings(
   if (
     !codes.has(sdCode) ||
     (data.selected &&
+      !(deviceCatalog && remoteImageTarget(data.selected) && !codes.has(data.selected)) &&
       !data.profiles.some((p) => p.code === data.selected && p.enabled))
   )
     throw Error("所选图片模型不可用");

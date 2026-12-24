@@ -307,7 +307,7 @@ export function ModelEditor(p: ComposerProps & { width: number }) {
             <View class="gap-2.5">
               {section(
                 "连接信息",
-                "支持预设地址与本机接口，API Key 保存在本机",
+                "连接名称仅用于管理，选择模型时显示供应商返回的模型 ID",
               )}
               <ModelDialogFields m={m} width={p.width - 30} />
               {m.result()?.kind === "ok" ? (

@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { Scroll, Text, View, computed, signal } from "nsh";
 import { Button, Input } from "nsh/base";
 import { Action, feedback } from "../ui/Action";
@@ -128,8 +129,7 @@ function Status(p: FlowProps) {
         <Meta
           label="当前模型"
           value={
-            f.app.models.profiles.find(model())?.name ||
-            model() ||
+            codeOnly(model()) ||
             "跟随正文模型"
           }
         />

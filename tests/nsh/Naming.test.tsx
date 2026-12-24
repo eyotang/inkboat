@@ -209,7 +209,7 @@ test("可改取名提示词与温度，遵守模型禁用并按本次选择调�
   await a.waitFor("模型代码无效或已禁用");
   expect(a.requests().length).toBe(0);
   await a.press("id:namingModels");
-  await a.press("兼容模型");
+  await a.press("selected");
   await a.clear("id:namingSystem");
   await a.type("id:namingSystem", "只输出名字");
   await a.clear("id:namingTemperature");

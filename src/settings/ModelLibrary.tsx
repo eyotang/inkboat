@@ -71,8 +71,7 @@ function Filters(p: ModelProps) {
           class="text-xs leading-[19px]"
           style={{ ...serif, color: c().muted }}
         >
-          {m.filtered().length} 个模型 ·
-          在这里接入供应商，上面的默认模型从这里选
+          {m.filtered().length} 条配置 · 点击刷新可更新供应商模型列表
         </Text>
       </View>
       <View
@@ -158,8 +157,8 @@ function Filters(p: ModelProps) {
   );
 }
 const columns = [
-  ["模型名称", 117],
-  ["模型代码", 187],
+  ["配置名称", 117],
+  ["默认模型 ID", 187],
   ["场景", 73],
   ["状态", 124],
   ["测试", 124],
@@ -242,6 +241,9 @@ function ModelLine(p: ModelProps & { row: ModelRow; wide: boolean }) {
             style={{ ...serif, color: c().muted }}
           >
             {details().name}
+            {p.app.remote.catalog.ids(profile().code).length
+              ? " · " + p.app.remote.catalog.ids(profile().code).length + " 个模型"
+              : ""}
           </Text>
         </View>,
       )}

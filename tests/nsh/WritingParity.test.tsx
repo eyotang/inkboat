@@ -153,15 +153,15 @@ test("补全覆盖保留到退出写作，不改全局默认，禁用项不可�
   await a.waitFor("已保存");
   await a.press("继续写作");
   await a.press("AI 助手已开");
-  await a.waitFor("跟随默认 · 默认通用");
+  await a.waitFor("跟随默认 · alpha");
   await a.press("选择模型");
   expect(a.enabled("补全模型 · inactive")).toBe(false);
   expect(a.layout("补全模型 · fiction")?.clipped).toBe(false);
   await a.press("补全模型 · fiction");
-  await a.waitFor("补全专用");
+  await a.waitFor("fiction");
   await a.keyboard.press("escape");
   await a.press("AI 助手已开");
-  await a.waitFor("补全专用");
+  await a.waitFor("fiction");
   await a.keyboard.press("escape");
   expect(a.requests().length).toBe(0);
   const body = "江面上还留着三只木筏，桥下已经看不见船夫。";
@@ -177,7 +177,7 @@ test("补全覆盖保留到退出写作，不改全局默认，禁用项不可�
   await a.keyboard.press("escape");
   await a.press("id:chapter-1");
   await a.press("id:completionStatus");
-  await a.waitFor("补全专用");
+  await a.waitFor("fiction");
   await a.keyboard.press("escape");
   await a.press("退出");
   await a.press("退出书籍");
@@ -186,7 +186,7 @@ test("补全覆盖保留到退出写作，不改全局默认，禁用项不可�
   await a.waitFor("继续写作");
   await a.press("继续写作");
   await a.press("id:completionStatus");
-  await a.waitFor("跟随默认 · 默认通用");
+  await a.waitFor("跟随默认 · alpha");
   await a.keyboard.press("escape");
   await a.press("工具");
   expect(a.value("id:localModel")).toBe("alpha");

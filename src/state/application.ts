@@ -81,6 +81,7 @@ export function createApplication(
     records.services,
     remote.authorize,
     diagnostic,
+    remote.catalog,
   );
   const services = profiles.services;
   const win = disk.window();
@@ -89,7 +90,12 @@ export function createApplication(
   const snapshots = createChapterSnapshots(session, archives);
   const backups = createBackups(session, navigation, archives, snapshots);
   const assistant = createAssistant(session, navigation, services.runLocal);
-  const imageModels = createImageModels(disk, services);
+  const imageModels = createImageModels(disk, services, remote.catalog);
+  remote.catalog.bind((source) =>
+    remote.remembered().includes(source) &&
+    (profiles.list().some((r) => r.code === source && r.enabled) ||
+      imageModels.list().some((r) => r.code === source && r.enabled)),
+  );
   const models = createModels(
     disk,
     services.models,

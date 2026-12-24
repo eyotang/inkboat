@@ -22,7 +22,7 @@ export function createModels(
   // local model if a later preference write fails. Keep old manual IDs valid.
   const known = new Set<string>();
   effect(() => {
-    for (const row of profiles.list()) known.add(row.code);
+    for (const row of profiles.options()) known.add(row.code);
   });
   const scenes = sceneModels(
     disk,

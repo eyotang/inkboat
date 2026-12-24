@@ -153,7 +153,7 @@ export function createModelComposer(p: ComposerProps) {
   const result = signal<Outcome | undefined>(undefined),
     job = signal<"" | "test" | "list">(""),
     saving = signal(false);
-  const codes = signal<string[]>([]),
+  const codes = signal<string[]>(original ? remote.catalog.ids(original.code) : []),
     expanded = signal(false),
     composing = signal(false);
   let pending: AbortController | undefined,
@@ -173,6 +173,14 @@ export function createModelComposer(p: ComposerProps) {
     return (base() === compatible ? compatiblePrefix : "") + model;
   };
   const remembered = () => remote.remembered().includes(modelCode());
+  function connectionKey() {
+    const provider = host();
+    if (!provider) return;
+    const token = remote.connectionKey(modelCode(), !original);
+    if (token || !original || remoteTarget(original.code)?.provider !== provider)
+      return token;
+    return remote.connectionKey(original.code, false);
+  }
   function wipe() {
     key.set("");
     reveal.set(false);
@@ -292,7 +300,7 @@ export function createModelComposer(p: ComposerProps) {
   }
   function build(): ModelProfile | ImageProfile | undefined {
     const d = draft(),
-      name = d.name.trim(),
+      name = d.name.trim() || (host() ? host()!.name : ""),
       model = d.model.trim(),
       code = modelCode();
     if (!name) return error("请填写模型名称");
@@ -305,7 +313,7 @@ export function createModelComposer(p: ComposerProps) {
       (isSD() && model !== sdCode)
     )
       return error("请填写不带供应商前缀的模型代码");
-    const token = key().trim();
+    const token = key().trim() || connectionKey() || "";
     if (
       token.length >= 6 &&
       [name, model, d.extra].some((value) => value.includes(token))
@@ -336,6 +344,16 @@ export function createModelComposer(p: ComposerProps) {
   }
   async function save() {
     if (!live || saving() || job() || composing() || remote.pending()) return;
+    const access = key().trim() || connectionKey();
+    if (host() && access && draft().enabled && !codes().length) {
+      const issue = routeError();
+      if (issue) return error(issue);
+      if (draft().model.trim() && !build()) return;
+      const fetched = await run("list", true);
+      if (!live || !fetched || saving() || job()) return;
+    }
+    if (host() && !draft().model.trim() && codes().length)
+      change({ model: codes()[0] });
     const row = build();
     if (!row) return;
     const store = isImage() ? images : m;
@@ -343,31 +361,40 @@ export function createModelComposer(p: ComposerProps) {
       return error(
         store.locked() ? store.message() : "模型列表正在更新，请稍后再试",
       );
-    const duplicate = store.find(row.code);
+    const duplicate = store.list().find((r) => r.code === row.code);
     if (
       duplicate &&
       duplicate !== original &&
       (!isSD() || images.configured().includes(duplicate))
     )
       return error("该接口已有同名模型代码，请编辑已有记录");
+    const token = key().trim() || connectionKey();
+    if (host() && !original && !token && remote.hasSavedProvider(row.code))
+      return error("该供应商有多把密钥，请填写本次使用的 API Key");
     const scene = draft().scene;
     saving.set(true);
     try {
+      const edits = host() && row.enabled && token
+        ? [
+            ...remote.prepareKeys([row.code], token),
+            remote.catalog.edit(row.code, codes(), original?.code),
+          ]
+        : [];
       const ok = isText(row)
         ? await m.save(
             row,
             original && "parameters" in original ? original : undefined,
+            edits,
           )
-        : await images.update(row, original, false);
+        : await images.update(row, original, false, edits);
       if (!live) return;
       if (!ok) return error(store.message() || "保存失败，请重新打开模型列表");
       if (!row.enabled) await remote.forget(row.code);
-      else if (host() && key().trim()) await remote.saveKey(row.code, key().trim());
       if (
         original &&
         original.code !== row.code &&
-        !m.find(original.code) &&
-        !images.find(original.code)
+        !m.list().some((r) => r.code === original.code) &&
+        !images.list().some((r) => r.code === original.code)
       )
         await remote.forget(original.code);
       const last = result();
@@ -391,9 +418,14 @@ export function createModelComposer(p: ComposerProps) {
       saving.set(false);
     }
   }
-  async function run(kind: "list" | "test") {
+  async function run(kind: "list" | "test", savingConnection = false) {
     if (!live || saving() || job() || composing() || remote.pending()) return;
-    reset(kind === "list");
+    if (kind === "test" && host() && !draft().model.trim()) {
+      if (!codes().length && !(await run("list", true))) return;
+      if (!live || !codes().length || saving() || job()) return;
+      change({ model: codes()[0] });
+    }
+    reset();
     const reason = routeError();
     if (reason) return error(reason);
     if (isSD())
@@ -412,7 +444,8 @@ export function createModelComposer(p: ComposerProps) {
         : base() === compatible
           ? compatiblePrefix + (isImage() ? "models" : "")
           : "");
-    if (host() && !key().trim() && !remote.remembered().includes(code))
+    const token = key().trim() || connectionKey();
+    if (host() && !token && !remote.remembered().includes(code))
       return error("请填写 API Key 后重试");
     const request = (pending = new AbortController()),
       start = Date.now();
@@ -448,7 +481,7 @@ export function createModelComposer(p: ComposerProps) {
         const test = await m.probe(
           row,
           request.signal,
-          key().trim() || undefined,
+          token,
         );
         if (!current()) return;
         if (!test) return error("当前测试不可用，请稍后再试");
@@ -489,11 +522,16 @@ export function createModelComposer(p: ComposerProps) {
         const list = await m.discover(
           code,
           request.signal,
-          key().trim() || undefined,
+          token,
           isImage(),
         );
         if (!current()) return;
-        codes.set(list);
+        if (list.length) codes.set(list);
+        if (savingConnection) {
+          if (!list.length && !draft().model.trim())
+            return error("未返回可用模型，请手动填写模型 ID");
+          return true;
+        }
         if (!row) {
           expanded.set(!!list.length);
           summary({
@@ -514,6 +552,8 @@ export function createModelComposer(p: ComposerProps) {
       }
     } catch (e) {
       if (!current()) return;
+      if (savingConnection && draft().model.trim() && !(e instanceof DeclinedRequest))
+        return true;
       if (e instanceof DeclinedRequest) cancel();
       else
         summary({
@@ -548,6 +588,7 @@ export function createModelComposer(p: ComposerProps) {
     isImage,
     isSD,
     remembered,
+    reuse: () => !remembered() && !!connectionKey(),
     change,
     selectProvider,
     selectScene,

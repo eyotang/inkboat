@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { Scroll, Text, View } from "nsh";
 import { Button, Input, Select, Slider } from "nsh/base";
 import type { ApplicationState } from "../state/application";
@@ -248,7 +249,7 @@ export function NamingSettings(p: NamingProps) {
       .options()
       .map((code) => ({
         value: "model-" + code,
-        title: app.models.profiles.find(code)?.name || code,
+        title: codeOnly(code),
       })),
   ];
   const selected = () =>

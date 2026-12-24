@@ -97,8 +97,8 @@ test("九个用途可独立指定，重开和改名保留，停用清掉文本�
   const a = await start(storage);
   await a.press(button("default-workflow_book"));
   await a.waitFor("未设置");
-  expect(a.shows("云舟画师 · 自定义")).toBe(false);
-  await a.press("云舟写作 · 自定义");
+  expect(a.shows(button("option-workflow_book-" + picture.code))).toBe(false);
+  await a.press(button("option-workflow_book-" + profile.code));
   await a.waitUntil(() => a.storage()[planKey] === profile.code);
   for (const slot of slots)
     if (slot !== "workflow_book")
@@ -112,7 +112,7 @@ test("九个用途可独立指定，重开和改名保留，停用清掉文本�
   expect(saved["model.local.remembered"]).toBe(profile.code);
   expect(saved["model.local.scene.agent_writer"]).toBe(profile.code);
   const b = await start(saved);
-  await b.waitFor("云舟写作 · 自定义");
+  await b.waitFor("yunzhou-text");
   await select(b, "agent_planner", "auto");
   await b.press(button("edit-text-0"));
   await b.clear("id:model-code");

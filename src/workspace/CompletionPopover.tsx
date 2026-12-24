@@ -1,3 +1,4 @@
+import { codeOnly } from "../core/modelProfiles";
 import { interfaceFont } from "../ui/typography";
 import { View, Text, Scroll, signal, windowSize, platform } from "nsh";
 import { Button } from "nsh/base";
@@ -24,7 +25,7 @@ export function CompletionPopover(p: {
   const selected = () => copilot.chapterModel() || completion.override();
   const automatic = () => copilot.enabled() || completion.enabled();
   const name = (code: string) =>
-    models.profiles.find(code)?.name || code || "未设置";
+    codeOnly(code) || "未设置";
   const label = (code: string) =>
     code ? name(code) : "跟随默认 · " + name(completion.base());
   const tip = () =>
@@ -252,14 +253,14 @@ export function CompletionPopover(p: {
             <Scroll
               style={{
                 height: Math.min(
-                  59 * (1 + models.profiles.list().length),
+                  59 * (1 + models.profiles.options().length),
                   windowSize().height - 265,
                   295,
                 ),
               }}
             >
               {option("")}
-              {models.profiles.list().map((row) => option(row.code))}
+              {models.profiles.options().map((row) => option(row.code))}
             </Scroll>
             <View
               class="h-px my-1"

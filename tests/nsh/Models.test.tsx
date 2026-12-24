@@ -72,10 +72,10 @@ test("本机兼容接口主动读取、选用、记住和恢复，无静默回�
   await a.press("工具");
   expect(a.requests().length).toBe(0);
   await a.press("读取本机兼容模型");
-  await a.waitFor("[v1] 合成模型");
-  expect(a.shows("[v1] cloud-only")).toBe(false);
-  expect(a.shows("[v1] remote")).toBe(false);
-  await a.press("[v1] 合成模型");
+  await a.waitFor("合成模型");
+  expect(a.shows("cloud-only")).toBe(false);
+  expect(a.shows("remote")).toBe(false);
+  await a.press("合成模型");
   await a.press("记住此模型");
   await a.waitFor("已在此设备记住模型名");
   await a.press("拆解与写作对话");

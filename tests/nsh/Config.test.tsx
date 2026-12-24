@@ -1,3 +1,4 @@
+import { savePreferences, rolledBack } from "../../src/state/modelPreference";
 import { createRemote } from "../../src/state/remote";
 import { expect, test } from "nsh/test";
 import {
@@ -123,4 +124,77 @@ test("模型配置中保存的密钥重启后可用，临时密钥不持久化",
   const third = createRemote(d.open().credentials);
   await third.restore();
   expect(third.remembered().length).toBe(0);
+});
+
+test("同一供应商的模型独立授权，临时密钥和其他供应商不能复用", async () => {
+  const d = device();
+  const a = "[远程:deepseek] a", b = "[远程:deepseek] b";
+  const first = createRemote(d.open().credentials);
+  first.remember(a, "only-this-session");
+  expect(first.connectionKey(b, true)).toBe(undefined);
+  await first.saveKey(a, "saved-token");
+  expect(first.connectionKey(b, true)).toBe("saved-token");
+  expect(first.connectionKey("[远程:openai] b", true)).toBe(undefined);
+  await first.saveKey(b, "second-token");
+  expect(first.connectionKey("[远程:deepseek] c", true)).toBe(undefined);
+  await first.forget(a);
+  const second = createRemote(d.open().credentials);
+  await second.restore();
+  expect(second.connectionKey(a, false)).toBe(undefined);
+  expect(second.connectionKey(b, false)).toBe("second-token");
+});
+
+test("批量写入失败恢复 SQLite 密钥，重试成功后两项可独立使用", async () => {
+  const d = device();
+  const db = d.open();
+  const remote = createRemote(db.credentials);
+  const codes = ["[远程:openai] a", "[远程:openai] b"];
+  const token = "batch-test-token";
+  const edits = remote.prepareKeys(codes, token);
+  const failed = await savePreferences(db.storage, [
+    ...edits,
+    {
+      ...edits[0],
+      store: {
+        ...db.storage,
+        async setItem() { throw Error("模拟写入失败"); },
+      },
+      key: "model.local.profiles.v1",
+      next: "[]",
+    },
+  ]);
+  expect(failed).toBe(rolledBack);
+  expect(remote.remembered().length).toBe(0);
+  for (const code of codes) {
+    expect(await db.credentials.getItem(code)).toBe(null);
+    expect(await db.storage.getItem(code)).toBe(null);
+  }
+  expect(await savePreferences(db.storage, edits)).toBe("");
+  const next = createRemote(d.open().credentials);
+  await next.restore();
+  await next.forget(codes[0]);
+  expect(next.connectionKey(codes[0], false)).toBe(undefined);
+  expect(next.connectionKey(codes[1], false)).toBe(token);
+});
+
+test("模型目录随 SQLite 恢复，未登记的模型和其他供应商不能借用授权", async () => {
+  const db = device();
+  const first = createRemote(db.open().credentials);
+  const code = "[远程:openai] primary", alt = "[远程:openai] another";
+  await first.saveKey(code, "fixture-saved");
+  await first.refreshCatalog(code, ["primary", "another", "another"], "fixture-saved");
+  const r = createRemote(db.open().credentials);
+  r.catalog.bind((id) => id === code && r.remembered().includes(id));
+  await r.restore();
+  expect(r.catalog.sources().size).toBe(2);
+  expect(await r.diagnostic(alt, "")).toBe("fixture-saved");
+  for (const unknown of ["[远程:deepseek] another", "[远程:openai] hidden"]) {
+    expect(await r.diagnostic(unknown, "").catch(() => "denied")).toBe("denied");
+  }
+  const pending = r.authorize(alt, "{}");
+  expect(r.pending()?.saved).toBe(true);
+  r.pending()?.send("", false);
+  expect(await pending).toBe("fixture-saved");
+  await r.forget(code);
+  expect(r.catalog.sources().size).toBe(0);
 });

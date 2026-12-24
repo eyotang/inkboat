@@ -51,7 +51,7 @@ async function local(a: Desk) {
   await a.press("id:artist-model");
   await a.waitFor("修改默认模型");
   await a.press("id:artist-model-sd-webui");
-  await a.waitFor("本次使用 · Stable Diffusion WebUI");
+  await a.waitFor("本次使用 · sd-webui");
 }
 
 test("创作中心原尺寸双栏、空图库、主次页签、示例保留输入，选择默认项前不发送", async () => {
@@ -216,7 +216,7 @@ test("修改默认模型返回画师保留描述，并按新默认模拟生成",
   await a.press("id:image-default-sd-webui");
   await a.waitFor("已设为默认");
   await a.press("id:image-close");
-  await a.waitFor("跟随默认 · Stable Diffusion WebUI");
+  await a.waitFor("跟随默认 · sd-webui");
   expect(a.value("id:artist-prompt")).toBe("白衣行者");
   await a.press("id:artist-generate");
   await a.waitFor("已生成");

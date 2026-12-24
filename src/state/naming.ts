@@ -51,7 +51,7 @@ export function createNaming(
       new Set([
         preferred(),
         models.remembered(),
-        ...models.profiles.list().map((p) => p.code),
+        ...models.profiles.options().map((p) => p.code),
         ...models.rows(),
       ]),
     ).filter((code) => validModel(code) && models.profiles.enabled(code)),

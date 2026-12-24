@@ -330,7 +330,7 @@ export function ModelDialogFields(p: Props) {
           m.fixedSD,
         )}
         {fields(
-          "模型名称",
+          m.host() ? "连接名称" : "模型名称",
           <TextField
             m={m}
             width={half()}
@@ -340,7 +340,7 @@ export function ModelDialogFields(p: Props) {
           />,
         )}
         {fields(
-          "模型代码",
+          m.host() ? "默认模型 ID" : "模型代码",
           <View class="flex-row items-center gap-2">
             <View class="flex-1">
               <TextField
@@ -349,7 +349,7 @@ export function ModelDialogFields(p: Props) {
                 name="model"
                 id="code"
                 label="模型代码"
-                placeholder="deepseek-chat"
+                placeholder={m.host() ? "留空自动拉取，或手动填写模型 ID" : "模型代码"}
                 readonly={m.isSD()}
               />
             </View>
@@ -374,6 +374,13 @@ export function ModelDialogFields(p: Props) {
             </Button>
           </View>,
         )}
+        {m.host() ? (
+          <Text class="text-xs" style={{ color: c().muted, width: p.width }}>
+            {m.codes().length
+              ? "已拉取 " + m.codes().length + " 个模型，保存后可在各功能中按模型 ID 选择。"
+              : "保存时会用 API Key 拉取模型列表。若接口不支持拉取，请手动填写模型 ID。"}
+          </Text>
+        ) : null}
         {fields(
           "Base URL",
           <View class="flex-row gap-2 items-center">
@@ -426,9 +433,11 @@ export function ModelDialogFields(p: Props) {
             placeholder={
               m.remembered()
                 ? "已记住，留空则不修改"
-                : m.original
-                  ? "留空则不修改"
-                  : "请输入 API Key"
+                : m.reuse()
+                  ? "留空复用此供应商已保存的 API Key"
+                  : m.original
+                    ? "留空则不修改"
+                    : "请输入 API Key"
             }
             readonly={!m.host()}
           />,
