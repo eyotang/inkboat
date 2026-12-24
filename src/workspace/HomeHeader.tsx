@@ -6,7 +6,7 @@ import { greeting, poems } from "../core/home";
 import type { ApplicationState } from "../state/application";
 import { launch } from "../state/commands";
 import { Glyph, type IconName } from "../ui/Glyph";
-import { activePage, rail, RailToggle, short } from "./HomeRail";
+import { activePage, rail, short } from "./HomeRail";
 import { colors, currentThemeIcon } from "./Skin";
 import brush from "../../assets/desk/MaShanZheng.ttf";
 
@@ -66,9 +66,6 @@ export function HomeHeader(p: {
         gap: short() ? 8 : rail(p.app) ? 16 : 12,
       }}
     >
-      {rail(app) && app.navigation.railCollapsed() ? (
-        <RailToggle app={app} />
-      ) : null}
       {!rail(p.app) ? (
         <Button
           testID="打开导航"
@@ -138,8 +135,7 @@ export function HomeHeader(p: {
           <Action compact label="设置" run={() => launch(app, "设置", true)} />
         ) : null}
       </View>
-      {(!rail(app) || app.navigation.railCollapsed()) &&
-      (!page() || windowSize().width >= 680)
+      {!rail(app) && (!page() || windowSize().width >= 680)
         ? circle("搜索作品或功能", "search", app.palette.toggleSearch)
         : null}
       {!page() || windowSize().width >= 680 ? (

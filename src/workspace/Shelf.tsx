@@ -15,7 +15,6 @@ import { Button, Tooltip, Sheet } from "nsh/base";
 import { QuickTools, HomePanel, card, createFirstBook } from "./Home";
 import {
   HomeRail,
-  RailToggle,
   rail,
   short,
   columns,
@@ -443,18 +442,12 @@ export function Shelf(p: Props) {
         <ListenPage app={app} />
       ) : homeDetail(app) && app.palette.detail() === "Agent 写作" ? (
         <View class="flex-1 flex-row">
-          {rail(app) && !app.navigation.railCollapsed() ? (
-            <HomeRail app={app} />
-          ) : null}
-          <AgentPage app={app}>
-            {rail(app) && app.navigation.railCollapsed() ? (
-              <RailToggle app={app} />
-            ) : null}
-          </AgentPage>
+          {rail(app) ? <HomeRail app={app} /> : null}
+          <AgentPage app={app} />
         </View>
       ) : (
         <View class="flex-1 flex-row">
-          {!workbench() && rail(app) && !app.navigation.railCollapsed() ? (
+          {!workbench() && rail(app) ? (
             <HomeRail app={app} />
           ) : null}
           <View

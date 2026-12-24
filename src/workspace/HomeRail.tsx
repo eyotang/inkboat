@@ -14,7 +14,7 @@ import { AgentLogo } from "../ui/AgentLogo";
 export const rail = (app: ApplicationState) =>
   app.layout === "desktop" || windowSize().width > 1024;
 export const railWidth = (app: ApplicationState) =>
-  rail(app) && !app.navigation.railCollapsed() ? 56 : 0;
+  rail(app) ? 56 : 0;
 
 const iconButton =
   "w-9 h-9 items-center justify-center rounded-lg hover:bg-[#80786e20] dark:hover:bg-[#e2d7c51f]" +
@@ -35,20 +35,6 @@ function hint(label: string) {
   );
 }
 
-export function RailToggle(p: { app: ApplicationState }) {
-  const nav = p.app.navigation;
-  return (
-    <Button
-      testID="home-rail-toggle"
-      accessibilityLabel={nav.railCollapsed() ? "展开侧栏" : "收起侧栏"}
-      tooltip={hint(nav.railCollapsed() ? "展开侧栏" : "收起侧栏")}
-      onPress={nav.toggleRail}
-      class={iconButton}
-    >
-      <Glyph name="sidebar" size={21} color={colors(p.app).secondary} />
-    </Button>
-  );
-}
 export const short = () => windowSize().height < 570;
 export const inset = (app: ApplicationState) =>
   app.layout === "desktop"
@@ -189,7 +175,6 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
       {separator()}
       <View class="items-center gap-1">
         {sideFooter.filter(shown).map(tool)}
-        <RailToggle app={app} />
       </View>
     </View>
   ) : p.close ? (

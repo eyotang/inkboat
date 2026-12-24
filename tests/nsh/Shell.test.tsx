@@ -105,8 +105,15 @@ test("Agent 共用导航和创作建议不自动请求模型", async () => {
     await a.press("返回对话");
     expect(a.value("id:studioQuestion")).toBe(draft);
   }
+  const toggle = a.layout("id:agent-sidebar-toggle")!;
   await a.press("收起对话列表");
+  await a.waitFor("展开对话列表");
+  expect(a.layout("id:agent-sidebar-toggle")!.x).toBe(toggle.x);
+  expect(a.layout("id:agent-sidebar-toggle")!.y).toBe(toggle.y);
+  expect(a.layout("id:homeRail")!.width).toBe(56);
   await a.press("展开对话列表");
+  await a.waitFor("收起对话列表");
+  expect(a.value("id:studioQuestion")).toBe(draft);
   await a.press("返回首页");
   await a.waitFor("我的书架");
   expect(a.requests().length).toBe(0);

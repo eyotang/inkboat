@@ -709,6 +709,7 @@ export function MyBooks(p: { app: ApplicationState }) {
                               <Text class={body}>编辑作品</Text>
                             </MenuItem>
                             <MenuItem
+                              testID={"workListen-" + item.localBookId}
                               class={row}
                               onSelect={() => navigate(item, "listen")}
                             >

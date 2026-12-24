@@ -183,7 +183,7 @@ test("新章单独生成，前文只带本卷末两章与核准资料，采用�
 
 test("候选后作者自行写入首章，重开后只能放弃，旧文与章节数不变", async () => {
   const a = await simple();
-  await a.press("返回工作台");
+  await a.press("返回首页");
   await a.press("继续写作");
   await a.press("工具");
   expect(a.texts().some((t) => t.startsWith("写作对话 · fixture"))).toBe(false);

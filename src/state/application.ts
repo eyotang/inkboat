@@ -84,9 +84,7 @@ export function createApplication(
   );
   const services = profiles.services;
   const win = disk.window();
-  const navigation = createNavigation(session, disk.storage, () =>
-    toast.show("sidebar", "侧栏状态未能保存", "warning"),
-  );
+  const navigation = createNavigation(session);
   const archives = backupDisk(disk);
   const snapshots = createChapterSnapshots(session, archives);
   const backups = createBackups(session, navigation, archives, snapshots);

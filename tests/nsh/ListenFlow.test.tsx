@@ -77,7 +77,7 @@ test("两部同名作品轮流听，各自的章和标题断点独立恢复，�
   await a.type("id:findBooks", "北岛");
   await a.waitFor("找到 1 部作品");
   await a.press("更多 ···");
-  await a.press("text:听书 >> nth=1");
+  await a.press("id:workListen-2");
   await a.waitFor("另一部。");
   await a.press("书架");
   await a.wait(500);

@@ -16,7 +16,7 @@ function storage(step = 3, model = "fixture") {
   return { "library.v1": JSON.stringify(library) };
 }
 test("宽窄窗口的方向栏、写作参数与固定底栏；灵感修改保留独立创作重点", async () => {
-  for (const width of [1512, 1216]) {
+  for (const width of [1512, 900]) {
     const a = await open("../../App.tsx", {
       ...options,
       width,
@@ -30,7 +30,7 @@ test("宽窄窗口的方向栏、写作参数与固定底栏；灵感修改保�
       next = a.layout("下一步")!;
     expect(width === 1512 ? first.y === tags.y : tags.y > first.y).toBe(true);
     expect(next.clipped).toBe(false);
-    expect(a.layout("历史记录")!.y < first.y).toBe(true);
+    expect(a.layout("查看工作流历史")!.y < first.y).toBe(true);
     await a.type("id:plan-idea", "旧港");
     await a.press("下一步");
     expect(a.value("id:plan-sellingPoint")).toBe("旧港");

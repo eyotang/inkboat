@@ -4,7 +4,6 @@ import { threadEvent } from "../core/threadGroups";
 import { PendingThreads } from "./PendingThreads";
 import {
   cleanup,
-  type JSX,
   keymap,
   Scroll,
   signal,
@@ -24,7 +23,7 @@ import { ThreadSidebar } from "./ThreadSidebar";
 import { Skills } from "./Skills";
 import { AgentChat } from "./AgentChat";
 import { StoryLedgerPane } from "./StoryLedgerPane";
-type Props = { app: ApplicationState; children?: JSX.Element };
+type Props = { app: ApplicationState };
 const ink = "text-[#332c26] dark:text-[#f2eee7]";
 const caption = "text-xs text-[#6b6156] dark:text-[#cec6bc]";
 const compact = () => windowSize().width < 840;
@@ -156,14 +155,14 @@ export function AgentPage(p: Props) {
     <View class="flex-1 flex-row">
       {sidebar() ? (
         <View
-          class="border-r border-[#9c8c7045] px-3.5 py-4"
+          class="border-r border-[#9c8c7045] px-3.5 pt-3 pb-4"
           style={{
             width: compact() ? "100%" : 224,
             backgroundColor: theme().paper + "99",
           }}
         >
           <View
-            class="flex-row items-center gap-3 px-2 mb-3"
+            class="flex-row items-center pl-11 pr-2 mb-4"
             style={{ height: 36 }}
           >
             <Text
@@ -172,15 +171,6 @@ export function AgentPage(p: Props) {
             >
               Agent 写作
             </Text>
-            <Button
-              accessibilityLabel="收起对话列表"
-              class={
-                "items-center rounded-md px-2 hover:bg-[#90795a12]" + feedback
-              }
-              onPress={toggle}
-            >
-              <Glyph name="sidebar" size={18} color={theme().secondary} />
-            </Button>
           </View>
           <Scroll class="flex-1">
             <View class="gap-1">
@@ -243,18 +233,8 @@ export function AgentPage(p: Props) {
       >
         <View
           class="flex-row items-center gap-2 border-b border-[#997c573b] px-4"
-          style={{ height: 60 }}
+          style={{ height: 60, paddingLeft: sidebar() ? 16 : 58 }}
         >
-          {p.children}
-          {!sidebar() ? (
-            <Button
-              accessibilityLabel="展开对话列表"
-              onPress={toggle}
-              class={"p-2 rounded-md hover:bg-[#9974511f]" + feedback}
-            >
-              <Glyph name="menuBars" size={17} color={theme().secondary} />
-            </Button>
-          ) : null}
           <Text
             style={{ ...font, fontSize: 21 }}
             class={"flex-1 font-bold line-clamp-1 " + ink}
@@ -329,6 +309,17 @@ export function AgentPage(p: Props) {
           ) : null}
         </View>
       </View>
+      <Button
+        testID="agent-sidebar-toggle"
+        accessibilityLabel={sidebar() ? "收起对话列表" : "展开对话列表"}
+        onPress={toggle}
+        class={
+          "absolute left-4 top-3 w-9 h-9 items-center justify-center rounded-md hover:bg-[#90795a12]" +
+          feedback
+        }
+      >
+        <Glyph name="sidebar" size={18} color={theme().secondary} />
+      </Button>
     </View>
   );
 }

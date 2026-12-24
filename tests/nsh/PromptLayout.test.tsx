@@ -50,7 +50,7 @@ for (const large of [false, true])
       const before = a.storage()["library.v1"];
       const heading = a.layout("id:sceneGroup-写作台")!;
       if (!large) {
-        expect(Math.abs(heading.x - 284) < 2).toBe(true);
+        expect(Math.abs(heading.x - (a.layout("id:homeRail")!.width + 44)) < 2).toBe(true);
         expect(Math.abs(heading.height - 592.5) < 10).toBe(true);
       } else expect(heading.height > 600).toBe(true);
       await a.press("id:scene-editor-autocomplete");

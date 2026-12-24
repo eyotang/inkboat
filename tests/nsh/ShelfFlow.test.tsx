@@ -41,7 +41,7 @@ async function visit() {
   await a.type("id:findBooks", "北岛");
   await a.waitFor("找到 1 部作品");
   await a.press("更多 ···");
-  await a.press("text:听书 >> nth=1");
+  await a.press("id:workListen-2");
   await a.waitFor("从头朗读本章");
   await a.waitFor("续集。");
   return a;

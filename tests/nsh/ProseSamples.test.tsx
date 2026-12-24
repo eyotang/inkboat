@@ -108,7 +108,7 @@ test("学习限开启后采纳的模型候选，编辑保存形成一条改例�
   await a.press("采用新章候选");
   await a.press("确认采用新章");
   await a.waitFor("已采用新章");
-  await a.press("返回工作台");
+  await a.press("返回首页");
   await a.press("继续写作");
   await a.type("id:draft", "，月亮升起。");
   await a.wait(530);
