@@ -90,6 +90,11 @@ function desktop(tmp, windows) {
   const target = windows ? "windows" : "linux";
   const manifest = structuredClone(config);
   manifest.version = version;
+  const bridge = "ext/inkboat-updater";
+  cpSync(join(root, bridge), join(stage, bridge), {
+    recursive: true, filter: path => basename(path) !== "target",
+  });
+  manifest.dependencies = { "inkboat-updater": { path: bridge } };
   manifest.icon = { [target]: config.icon.macos };
   if (windows) delete manifest.capabilities.process;
   else manifest.capabilities.process.execute = ["/usr/bin/sqlite3"];

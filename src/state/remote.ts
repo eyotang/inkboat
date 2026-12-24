@@ -65,6 +65,7 @@ export function createRemote(
     if (!credentials?.keys) return;
     try {
       for (const code of await credentials.keys()) {
+        if (!remoteTarget(code)) continue;
         const token = await credentials.getItem(code);
         if (token && remember(code, token)) saved.set(code, token);
       }
@@ -77,7 +78,7 @@ export function createRemote(
     if (!credentials?.keys) return;
     try {
       for (const code of await credentials.keys())
-        await credentials.removeItem(code);
+        if (remoteTarget(code)) await credentials.removeItem(code);
     } catch {
       warn("未能清除全部模型密钥，请重试");
     }

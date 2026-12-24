@@ -1,6 +1,6 @@
 # 桌面打包与验收
 
-按 Metra 的原生构建矩阵分配三类主机，Ubuntu 与 Omarchy 共享 Linux x64 环境。砚舟使用 NSH 0.10.1 和 Node.js 26。在仓库根目录运行，确保 `nsh` 在 PATH 中。下载与 SHA-256 见 [desktop.yml](../.github/workflows/desktop.yml)。构建前可用 `node scripts/package-native.mjs --target all --plan` 查看实际版本的文件名。
+按 Metra 的原生构建矩阵分配三类主机，Ubuntu 与 Omarchy 共享 Linux x64 环境。砚舟使用 NSH 0.10.1、Node.js 26、Rust/Cargo 和 Go 1.26。在仓库根目录运行，确保 `nsh` 在 PATH 中。下载与 SHA-256 见 [desktop.yml](../.github/workflows/desktop.yml)。构建前可用 `node scripts/package-native.mjs --target all --plan` 查看实际版本的文件名。
 
 | 主机 | 构建命令 | 产物和安装 |
 | --- | --- | --- |
@@ -38,6 +38,17 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 ## 验收与发布
 
-工作流允许手动触发、验证分支推送和版本标签触发。标签必须等于 `v` 加应用版本。源码和工具链分开获取，每台主机验证产物后上传，汇总任务检查六份文件及其摘要。macOS 检查签名、ZIP 和磁盘映像，Windows 执行静默安装与启动、检查便携包，Linux 安装 DEB、检查动态库及桌面入口，并在 Xvfb 下启动两个包。Omarchy 还需在真实会话验证启动器、字体、输入法、缩放、重启及卸载后数据保留。
+工作流允许手动触发、验证分支推送和版本标签触发。标签必须等于 `v` 加应用版本。源码和工具链分开获取，每台主机编译内置的更新模块并验证产物后上传，汇总任务检查六份文件及其摘要。macOS 检查签名、ZIP 和磁盘映像，Windows 执行静默安装与启动、检查便携包，Linux 安装 DEB、检查动态库及桌面入口，并在 Xvfb 下启动两个包。Omarchy 还需在真实会话验证启动器、字体、输入法、缩放、重启及卸载后数据保留。
 
-推送版本标签时，若存在 `docs/releases/<标签>.md`，工作流会在汇总通过后创建 GitHub Release 草稿，校验六个包及六份摘要的远端哈希，等待手动发布。没有说明文件时仅上传 Actions 产物。GitHub Release 可能改写中文文件名。正式上传使用 `InkBoat` 前缀和唯一的平台与架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。
+推送版本标签时，若存在 `docs/releases/<标签>.md`，工作流会在汇总通过后创建 GitHub Release 草稿，校验六个包、六份摘要和两份签名更新文件的远端哈希，等待手动发布。没有说明文件时仅上传 Actions 产物。GitHub Release 可能改写中文文件名。正式上传使用 `InkBoat` 前缀和唯一的平台与架构后缀，保留中文显示标签，并重新核对服务器文件名与摘要。工作流不会修改已有 Release。
+
+## 应用内更新
+
+应用安装包从 `macos/App.tsx` 或 `packaging/App.tsx` 注入 [NSH 原生模块](../ext/inkboat-updater/src/lib.rs)。打包时 Cargo 用本机 Go 编译内嵌助手，运行时无需 Go 或 Node。GTK 构建机还需要 GTK 4 和 WebKitGTK 6 的开发包，依赖清单见工作流。开发入口没有安装权限，只能查询发行说明与离线比较版本。
+
+- 标签工作流按 [签名脚本](../scripts/sign-updates.mjs) 生成 `latest.json` 和 64 字节的 `latest.json.sig`。清单使用 UTF-8，Ed25519 对文件原始字节签名。私钥由仓库 Secret `INKBOAT_UPDATE_PRIVATE_KEY` 提供，格式为 PKCS#8 PEM。客户端仅嵌入 [SPKI 公钥](../ext/inkboat-updater/helper/update.pub)。公钥不匹配、文件或摘要异常时禁止发布。修改公钥前应先安排旧版本的信任迁移。不要向分支构建提供签名私钥。
+- 先在三台主机各自构建，汇总后执行 `node scripts/package-native.mjs --target all --verify`。需要本地演练时在安全环境注入上述密钥变量，确认标签对应的发行说明存在，再执行 `node scripts/sign-updates.mjs`。不要把密钥写入脚本、命令参数或日志。同一版本的签名与附件必须成套更新。
+- 更新源固定为 `eyotang/inkboat` 的最新正式发行版。仅使用 GitHub API 返回的附件 ID，跨域下载移除令牌。私库授权使用客户端自己的只读令牌，写入本机 SQLite 的 credentials 表，数据库未做额外加密。签名私钥与下载令牌用途不同。
+- 验签后按系统选择 macOS arm64 ZIP、Windows x64 安装 EXE、Ubuntu amd64 DEB 或 Omarchy x64 tar.gz。下载后核验字节数与 SHA-256。macOS 还会检查应用包签名、标识和版本，在原目录暂存替换，启动命令失败尝试回退。此签名机制不替代 Apple 公证或 Windows 代码签名。Windows 便携版保留手动升级方式。Ubuntu 依赖 pkexec 和 dpkg，Omarchy 只更新带安装标记的用户目录。
+- 用户确认安装时先走关闭检查，写入并回读书库快照，刷新 SQLite 并记录目标版本。只有收到安装指令且主进程已退出时助手才安装。下次启动按实际版本显示结果。旧版没有更新模块，首次需手动安装。不要使用真实书库做升级测试。
+- 运行 `nsh test tests/nsh/Updater.test.tsx`、`node --test tests/updateSigning.spec.mjs` 和在 `ext/inkboat-updater/helper` 中运行 `go test ./...`。正式验收还应从已安装旧版检查新版本，验证签名失败、取消、磁盘写入失败、管理员拒绝授权、重启版本及书库保留。Omarchy 必须单独实机验收。

@@ -9,7 +9,7 @@ permissions:
 jobs:
   build:
     name: Desktop / ${{ matrix.target }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +32,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 26
-      - run: node --test tests/desktopPackaging.spec.mjs
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: node --test tests/desktopPackaging.spec.mjs tests/updateSigning.spec.mjs
+      - run: go test ./...
+        working-directory: ext/inkboat-updater/helper
       - name: Install pinned NSH
         shell: bash
         env:
@@ -54,8 +60,6 @@ jobs:
           const bins=readdirSync('.tools/sdk',{recursive:true}).filter(f=>/^nsh(\.exe)?$/.test(basename(f)) && basename(dirname(f))==='bin');
           if(bins.length!==1)throw Error(JSON.stringify(bins));
           appendFileSync(process.env.GITHUB_PATH,resolve('.tools/sdk',dirname(bins[0]))+'\n');
-          // Win32 and GTK use the official prebuilt host, without rebuilding it with Cargo.
-          if(process.platform!=='darwin')appendFileSync(process.env.GITHUB_ENV,'NSH_RUNTIME='+resolve('.tools/sdk',dirname(bins[0]),'../runtime')+'\n');
           JS
       - name: macOS pinned Pi runtime
         if: runner.os == 'macOS'
@@ -76,9 +80,17 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-4-1 libwebkitgtk-6.0-4 sqlite3 xvfb desktop-file-utils xdotool
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libxdo-dev libssl-dev libasound2-dev libayatana-appindicator3-dev sqlite3 xvfb desktop-file-utils xdotool
       - run: node scripts/package-native.mjs --target ${{ matrix.target }}
       - run: node scripts/package-native.mjs --target ${{ matrix.target }} --verify
+      - name: Validate macOS update bundle in isolation
+        if: runner.os == 'macOS'
+        run: |
+          export INKBOAT_TEST_MAC_ZIP="$(find "$PWD/release-assets" -name '*macos-arm64.zip' -type f)"
+          test -f "$INKBOAT_TEST_MAC_ZIP"
+          export INKBOAT_TEST_VERSION=$(node --input-type=module -e 'import {bundledVersion} from "./src/core/release.ts"; console.log(bundledVersion)')
+          cd ext/inkboat-updater/helper
+          go test -count=1 -run TestMacPackage ./...
       - name: Windows unattended installation
         if: runner.os == 'Windows'
         run: |
@@ -138,6 +150,13 @@ jobs:
           pattern: inkboat-*
           merge-multiple: true
           path: release-assets
+      - name: Sign updater metadata for release tags
+        if: hashFiles(format('docs/releases/{0}.md', github.ref_name)) != ''
+        env:
+          INKBOAT_UPDATE_PRIVATE_KEY: ${{ secrets.INKBOAT_UPDATE_PRIVATE_KEY }}
+        run: |
+          node scripts/package-native.mjs --target all --verify
+          node scripts/sign-updates.mjs
       - name: Stage verified packages for manual publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,6 +171,7 @@ jobs:
             files+=("release-assets/$name#$label" "release-assets/$name.sha256#$label.sha256")
           done < <(node scripts/package-native.mjs --target all --plan)
           test "${#files[@]}" -eq 12
+          files+=("release-assets/latest.json#latest.json" "release-assets/latest.json.sig#latest.json.sig")
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "砚舟 ${GITHUB_REF_NAME#v}" --notes-file "$notes" "${files[@]}"
           gh release view "$GITHUB_REF_NAME" --json assets,isDraft > draft.json
           node --input-type=module <<'JS'
@@ -160,7 +180,7 @@ jobs:
           import assert from 'node:assert/strict';
           const release = JSON.parse(readFileSync('draft.json'));
           assert.ok(release.isDraft);
-          assert.equal(release.assets.length,12);
+          assert.equal(release.assets.length,14);
           for(const name of readdirSync('release-assets')){
             const asset = release.assets.find(row=>row.name===name);
             assert.equal(asset.state,'uploaded');

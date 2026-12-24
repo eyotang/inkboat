@@ -1,3 +1,4 @@
+import { createUpdates } from "./updates";
 import { createToasts } from "./toasts";
 import { createChapterSnapshots } from "./chapterSnapshots";
 import { createQuickNote } from "./quickNote";
@@ -264,8 +265,13 @@ export function createApplication(
     navigation,
     assistant.selection,
   );
+  const catalog = createCatalog(session, disk, services);
   return {
     toast,
+    updates: createUpdates(disk, session, closing, toast, () =>
+      !!remote.pending() || studio.busy() || !!studio.breakdown.active().length ||
+      workflow.busy() || queue.busy() || !!studio.question().trim() || catalog.form.active(),
+    ),
     layout,
     session,
     naming: createNaming(
@@ -347,7 +353,7 @@ export function createApplication(
       disk.storage,
       services.runLocal,
     ),
-    catalog: createCatalog(session, disk, services),
+    catalog,
     bookTransfer: createBookTransfer(session, disk),
     navigation,
     exchange,

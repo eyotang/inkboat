@@ -52,6 +52,9 @@ manifest.localizedNames = {
 };
 manifest.name = "InkBoat";
 manifest.version = bundledVersion;
-manifest.dependencies = { "inkboat-native": { path: "ext/inkboat-native" } };
+manifest.dependencies = {
+  "inkboat-native": { path: "ext/inkboat-native" },
+  "inkboat-updater": { path: "ext/inkboat-updater" },
+};
 writeFileSync(join(dir, "nsh.json"), JSON.stringify(manifest, null, 2) + "\n");
 console.log(dir);

@@ -16,7 +16,7 @@ export function createClosing(
   }: Session,
   interrupt?: () => void,
   drainPosition?: () => Promise<void>,
-  backupOnExit?: () => Promise<boolean>,
+  backupOnExit?: (updating?: boolean) => Promise<boolean>,
   restartApp?: () => void | Promise<void>,
   onCancel?: () => void,
 ) {
@@ -37,7 +37,10 @@ export function createClosing(
     bypass = -1;
     warning.set("");
   }
-  async function check(afterRestore = false) {
+  async function check(
+    afterRestore = false,
+    beforeUpdate?: () => Promise<void>,
+  ) {
     if (busy()) return false;
     cancel();
     if (composing()) {
@@ -49,6 +52,7 @@ export function createClosing(
       return false;
     }
     if (!ready()) {
+      if (beforeUpdate) return false;
       if (
         loading() ||
         resolving() ||
@@ -71,7 +75,7 @@ export function createClosing(
         !access.contentLocked(draft);
       interrupt?.();
       await drainPosition?.();
-      if (!repo.current() && !backupOnExit) return true;
+      if (!repo.current() && !backupOnExit && !beforeUpdate) return true;
       if (
         repo.current() &&
         capture &&
@@ -83,7 +87,7 @@ export function createClosing(
       ) {
         if (snapshot(draft)) edit(() => {});
       }
-      const backup = backupOnExit?.();
+      const backup = backupOnExit?.(!!beforeUpdate);
       const revision = repo.current();
       const backedUp = await backup;
       if (backup && revision !== repo.current()) {
@@ -109,9 +113,20 @@ export function createClosing(
         warning.set("书库已保存，部分砚舟备份写入失败。可重试或继续退出");
         return false;
       }
+      if (beforeUpdate) {
+        await beforeUpdate();
+        if (!ready() || !flush() || revision !== repo.current()) {
+          warning.set("内容已变化，请重新确认更新");
+          return false;
+        }
+      }
       return true;
     } catch {
-      warning.set("关窗检查失败，请先导出备份");
+      warning.set(
+        beforeUpdate
+          ? "备份或配置写入失败，已暂停更新"
+          : "关窗检查失败，请先导出备份",
+      );
       return false;
     } finally {
       busy.set(false);
@@ -121,6 +136,7 @@ export function createClosing(
     bypass === repo.current() && ready() && !composing() && !busy();
   return {
     request: () => check(),
+    prepareUpdate: (backup: () => Promise<void>) => check(false, backup),
     // NSH restarts directly without a quitRequest event.
     restart:
       restartApp &&

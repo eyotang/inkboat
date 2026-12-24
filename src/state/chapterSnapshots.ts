@@ -54,7 +54,7 @@ export function createChapterSnapshots(session: Session, disk: Desktop) {
           (report.failed ? "，" + report.failed + " 项失败，待重试" : "")
       : "";
   }
-  async function exit() {
+  async function exit(updating = false) {
     if (
       !save ||
       !session.ready() ||
@@ -68,7 +68,7 @@ export function createChapterSnapshots(session: Session, disk: Desktop) {
       return await Promise.race([
         write(JSON.stringify(session.data())).then((r) => !r.failed),
         new Promise<boolean>((resolve) => {
-          timer = setTimeout(() => resolve(true), 5000);
+          timer = setTimeout(() => resolve(!updating), 5000);
         }),
       ]);
     } finally {

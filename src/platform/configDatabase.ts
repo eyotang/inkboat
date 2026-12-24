@@ -119,5 +119,9 @@ export function configDatabase(file: ConfigFile) {
         }),
     };
   }
-  return { storage: table("settings"), credentials: table("credentials") };
+  return {
+    storage: table("settings"),
+    credentials: table("credentials"),
+    flushConfig: () => run(false, () => {}),
+  };
 }

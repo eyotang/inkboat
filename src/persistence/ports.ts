@@ -18,6 +18,14 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  flushConfig?(): Promise<void>;
+  updater?: {
+    begin(token: string, current: string, expected: string): Promise<number>;
+    receive(id: number): Promise<string>;
+    stop(id: number): void;
+    install(id: number): void;
+    quit(): void;
+  };
   saveSafetyZip?(folder:string,name:string,bytes:Uint8Array): Promise<void>;
   saveChapterSnapshots?(folder:string,batch:string,copies:number): Promise<string>;
   scanBackupFolder?(): Promise<string>;
