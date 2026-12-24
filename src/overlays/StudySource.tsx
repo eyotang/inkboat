@@ -380,7 +380,7 @@ function History(p: Props & { close: () => void }) {
   );
 }
 
-export function StudyProgress(p: Props & { done: number; count: number; failed?: number }) {
+export function StudyProgress(p: { app: ApplicationState; done: number; count: number; failed?: number }) {
   const percent = () => p.count ? Math.floor(100 * p.done / p.count) : 0;
   return (
     <View class="flex-row items-center gap-3" testID="studyProgress">
