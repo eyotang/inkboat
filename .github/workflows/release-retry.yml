@@ -1,0 +1,95 @@
+name: Rebuild a tagged release into a draft
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
+      source: ${{ steps.prepare.outputs.source }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(node --input-type=module -e 'import {bundledVersion} from "./src/core/release.ts"; console.log("v"+bundledVersion)')
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          source=$(git rev-parse "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --exit-code "$source" HEAD -- . ':!.github/workflows' ':!docs/packaging.md'
+          test -s "docs/releases/$tag.md"
+          gh release create "$tag" --verify-tag --draft --title "砚舟 ${tag#v}" --notes-file "docs/releases/$tag.md"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+  build:
+    needs: prepare
+    permissions:
+      contents: write
+    uses: ./.github/workflows/native-build.yml
+    with:
+      source: ${{ needs.prepare.outputs.source }}
+      draft: ${{ needs.prepare.outputs.tag }}
+  verify:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - name: Verify all six packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release download "$TAG" --pattern 'InkBoat-*' -D release-assets
+          node scripts/package-native.mjs --target all --verify
+      - name: Sign verified manifest
+        env:
+          INKBOAT_UPDATE_PRIVATE_KEY: ${{ secrets.INKBOAT_UPDATE_PRIVATE_KEY }}
+        run: node scripts/sign-updates.mjs
+      - name: Check remote hashes and labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" release-assets/latest.json#latest.json release-assets/latest.json.sig#latest.json.sig
+          gh release view "$TAG" --json assets,isDraft > draft.json
+          node --input-type=module <<'JS'
+          import {readFileSync, readdirSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const release = JSON.parse(readFileSync('draft.json'));
+          assert.ok(release.isDraft);
+          assert.equal(release.assets.length,14);
+          for(const name of readdirSync('release-assets')){
+            const asset = release.assets.find(row=>row.name===name);
+            assert.equal(asset.state,'uploaded');
+            assert.equal(asset.label,name.replace(/^InkBoat-/,'砚舟-'));
+            const sha = createHash('sha256').update(readFileSync('release-assets/'+name)).digest('hex');
+            assert.equal(asset.digest,'sha256:'+sha);
+            console.log(sha, name);
+          }
+          JS

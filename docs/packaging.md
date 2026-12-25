@@ -52,3 +52,7 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 - 验签后按系统选择 macOS arm64 ZIP、Windows x64 安装 EXE、Ubuntu amd64 DEB 或 Omarchy x64 tar.gz。下载后核验字节数与 SHA-256。macOS 还会检查应用包签名、标识和版本，在原目录暂存替换，启动命令失败尝试回退。此签名机制不替代 Apple 公证或 Windows 代码签名。Windows 便携版保留手动升级方式。Ubuntu 依赖 pkexec 和 dpkg，Omarchy 只更新带安装标记的用户目录。
 - 用户确认安装时先走关闭检查，写入并回读书库快照，刷新 SQLite 并记录目标版本。只有收到安装指令且主进程已退出时助手才安装。下次启动按实际版本显示结果。旧版没有更新模块，首次需手动安装。不要使用真实书库做升级测试。
 - 运行 `nsh test tests/nsh/Updater.test.tsx`、`node --test tests/updateSigning.spec.mjs` 和在 `ext/inkboat-updater/helper` 中运行 `go test ./...`。正式验收还应从已安装旧版检查新版本，验证签名失败、取消、磁盘写入失败、管理员拒绝授权、重启版本及书库保留。Omarchy 必须单独实机验收。
+
+### 临时产物配额不足时重建标签
+
+如果 Actions 无法上传临时产物，且该版本还没有 Release 或草稿，可从 main 手动运行 [标签重建工作流](../.github/workflows/release-retry.yml)。工作流只接受当前版本已合入 main 的标签，除工作流和本文外，源码必须完全一致。三台主机均检出标签对应的提交，复用[原生构建矩阵](../.github/workflows/native-build.yml)，将验证过的文件直传未发布的草稿。汇总任务下载六份安装包和摘要，通过校验后签署更新清单并复核远端哈希。失败时保留草稿供检查，不覆盖已有文件。正常分支构建仍只上传 Actions 产物。正式发布仍需授权。
