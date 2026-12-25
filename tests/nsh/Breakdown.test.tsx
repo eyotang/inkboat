@@ -15,7 +15,7 @@ test("500 点宽从全局搜索直达拆书工作台各页，未确认不请求"
     await a.keyboard.press("mod+k");
     await a.type("id:globalQuery", query);
     await a.keyboard.press("enter");
-    await a.waitFor("● " + tab);
+    await a.waitFor(tab === "章节卡" ? "id:studyReader" : tab);
     await a.press("关闭搜索");
   }
   expect(a.requests().length).toBe(0);

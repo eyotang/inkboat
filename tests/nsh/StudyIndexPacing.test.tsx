@@ -61,11 +61,12 @@ async function start(reference = false, length = 18) {
   await a.press("id:rail-竞品拆书");
   await a.waitFor("进入拆解工作台");
   await a.press("进入拆解工作台");
-  await a.waitFor("节奏与对比");
+  await a.waitFor("id:studyMore");
   return a;
 }
 test("拆书节奏抽屉保留主图，检索作品后对比，五列明细区分缺章和缺卡", async () => {
   const a = await start();
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("章节卡节奏");
   expect(a.texts().some((t) => t.includes("已索引 17/18"))).toBe(true);
@@ -102,6 +103,7 @@ test("从拆书项目打开时以自有作品为诊断对象，关闭恢复原�
   const a = await start(true);
   await a.press("id:studyChapter-3");
   await a.press("id:studyFilter-待拆");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("选择你的作品");
   await a.press("对比 · 南城旧事");
@@ -119,12 +121,14 @@ test("从拆书项目打开时以自有作品为诊断对象，关闭恢复原�
   expect(a.shows("id:studyPacingDrawer")).toBe(false);
   expect(a.accessibility("id:studyChapter-3")?.selected).toBe(true);
   expect(a.accessibility("id:studyFilter-待拆")?.selected).toBe(true);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.setViewport(500, 820);
   await a.wait(150);
   expect(a.layout("id:studyPacingDrawer")!.width).toBe(340);
   await a.press("id:studyPacingBackdrop", { position: { x: 15, y: 90 } });
   expect(a.shows("id:studyPacingDrawer")).toBe(false);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("id:closeStudyPacing");
   expect(a.shows("id:studyPacingDrawer")).toBe(false);
@@ -132,6 +136,7 @@ test("从拆书项目打开时以自有作品为诊断对象，关闭恢复原�
 });
 test("拆书配方删除二次确认，取消与关闭抽屉保留原记录", async () => {
   const a = await start(true);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("可复用配方");
   const remove = "id:recipeRemove-recipe:breakdown:-11:a";
@@ -141,6 +146,7 @@ test("拆书配方删除二次确认，取消与关闭抽屉保留原记录", as
   await a.waitFor("悬念递进");
   await a.press(remove);
   await a.keyboard.press("escape");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   expect(a.shows("确认删除配方")).toBe(false);
   await a.press(remove);
@@ -155,6 +161,7 @@ test("拆书配方删除二次确认，取消与关闭抽屉保留原记录", as
 });
 test("长书逐章明细连续滚动至较长一侧末章，收起后不残留表格", async () => {
   const a = await start(true, 105);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("选择你的作品");
   await a.press("对比 · 南城旧事");

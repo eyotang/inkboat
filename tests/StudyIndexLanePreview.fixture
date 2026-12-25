@@ -58,6 +58,7 @@ test("八章整书等待共享索引锁，不占用普通拆解章节", async ()
   await a.wait(350);
   expect(!!a.storage()["probe.calls"]).toBe(false);
   await a.screenshot("./waiting.png");
+  await press("id:studyMore");
   await press("节奏与对比");
   await a.waitFor("正在续建章节索引 6 / 8");
   await a.wait(250);

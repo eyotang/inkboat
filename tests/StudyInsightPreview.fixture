@@ -123,7 +123,7 @@ test("黄金三章、原文高亮、节点和多维度卡片", async () => {
   await a.press("进入拆解工作台");
   await a.waitFor("黄金三章深拆");
   await shot("first");
-  expect(a.shows("id:homeRail")).toBe(false);
+  expect(a.shows("id:homeRail")).toBe(true);
   await a.setViewport(1320, 875);
   await shot("laptop");
   expect(a.layout("id:studyDirectory")?.width).toBe(240);
@@ -141,12 +141,12 @@ test("黄金三章、原文高亮、节点和多维度卡片", async () => {
   await a.setViewport(1200, 875);
   await a.scroll("id:paletteDetailScroll", -3000);
   await shot("medium");
-  expect(a.layout("id:studyDirectory")?.width).toBe(220);
+  expect(a.layout("id:studyDirectory")?.width).toBe(200);
   await a.setViewport(900, 875);
   await shot("narrow");
-  expect(a.layout("id:studyDirectory")?.width).toBe(866);
+  expect(a.layout("id:studyDirectory")?.width).toBe(200);
   await a.setViewport(1320, 875);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("id:homeRail");
   await shot("back");
   expect(a.requests().length).toBe(0);

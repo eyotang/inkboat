@@ -4,7 +4,7 @@ import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
 const main = "text-[#322a23] dark:text-[#f3ede4]";
 export function StudyDrawer(p: {
-  id: "studyReport" | "studyPacing";
+  id: "studyReport" | "studyPacing" | "studyRecords";
   title: string;
   close: () => void;
   children: JSX.Element;
@@ -41,7 +41,11 @@ export function StudyDrawer(p: {
         <Text class={"flex-1 text-lg font-bold " + main}>{p.title}</Text>
         <Button
           testID={
-            p.id === "studyReport" ? "closeStudyReport" : "closeStudyPacing"
+            p.id === "studyReport"
+              ? "closeStudyReport"
+              : p.id === "studyRecords"
+                ? "closeStudyRecords"
+                : "closeStudyPacing"
           }
           accessibilityLabel={"关闭" + p.title}
           class={

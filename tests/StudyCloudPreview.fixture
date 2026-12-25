@@ -42,7 +42,7 @@ test("并行云端核对，拒绝前一项，后一项需重新填写", async ()
   await a.waitFor(first);
   await a.type(key, token);
   await a.press(send);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
 
   await a.press("继续拆书 · 星火");

@@ -57,6 +57,7 @@ test("拆书索引独立选模，预览无请求，逐章保存与补缺，普�
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("生成缺少的 3 章");
   await a.waitFor("确认生成章节索引");
@@ -111,6 +112,7 @@ test("拆书索引停止后不采纳迟到响应，重开只列未完成章", as
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("生成缺少的 3 章");
   await a.press("确认生成章节索引");
@@ -146,6 +148,7 @@ test("云端章节索引只授权本章一次，格式重试再次确认，取�
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("生成缺少的 3 章");
   await a.press("核对云端请求");
@@ -189,6 +192,7 @@ test("关闭节奏抽屉丢弃未确认预览，已确认索引继续后台运�
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   expect(a.texts().some((t) => t.startsWith("还没有章节卡。"))).toBe(true);
   await a.press("生成缺少的 3 章");
@@ -196,12 +200,14 @@ test("关闭节奏抽屉丢弃未确认预览，已确认索引继续后台运�
   await a.keyboard.press("escape");
   expect(a.shows("确认生成章节索引")).toBe(false);
   expect(a.requests().length).toBe(0);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("生成缺少的 3 章");
   await a.press("确认生成章节索引");
   await a.waitFor("正在生成章节索引 1 / 3");
   await a.press("id:closeStudyPacing");
   await a.waitFor("停止后续生成并丢弃本次返回");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("已生成 3 章的章节索引");
   await a.waitFor("id:indexPacingChart");
@@ -234,6 +240,7 @@ for (const cancel of [false, true])
       await a.waitFor("已保存");
       await a.press("id:quick-竞品拆书");
       await a.press("进入拆解工作台");
+      await a.press("id:studyMore");
       await a.press("节奏与对比");
       await a.press("生成缺少的 3 章");
       await a.press("确认生成章节索引");

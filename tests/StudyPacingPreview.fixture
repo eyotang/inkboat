@@ -63,8 +63,9 @@ test("拆书章节卡节奏、断档与双书对比", async () => {
   await a.waitFor("进入拆解工作台");
   await a.wait(400);
   await a.press("进入拆解工作台");
-  await a.waitFor("节奏与对比");
+  await a.waitFor("id:studyMore");
   await a.wait(400);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("章节卡节奏");
   expect(a.texts().some((t) => t.includes("已索引 17/18"))).toBe(true);
@@ -98,6 +99,7 @@ test("拆书章节卡节奏、断档与双书对比", async () => {
   await a.screenshot("./return.png");
   await a.setViewport(620, 840);
   await a.wait(450);
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.wait(460);
   await a.screenshot("./narrow.png");

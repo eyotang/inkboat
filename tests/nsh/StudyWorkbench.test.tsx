@@ -53,6 +53,9 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   await a.waitFor("雾港");
   await a.waitFor("解析面板");
   await a.waitFor("0 / 2 章 · 0%");
+  for (const label of ["离线拆书笔记", "导出拆书 Markdown", "节奏对比", "未设置标签", "拆解本章", "项目交换"]) {
+    expect(a.shows(label)).toBe(false);
+  }
   const columns = [
     "id:studyDirectory",
     "id:studyReader",
@@ -60,8 +63,14 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   ].map((id) => a.layout(id)!);
   expect(columns[0].x < columns[1].x && columns[1].x < columns[2].x).toBe(true);
   expect(columns[0].y === columns[2].y).toBe(true);
+  expect(a.shows("返回")).toBe(false);
+  await a.press("收起拆书目录");
+  expect(a.shows("id:studyDirectory")).toBe(false);
+  expect(a.layout("id:studyReader")!.width > columns[1].width).toBe(true);
+  await a.press("展开拆书目录");
+  expect(a.accessibility("id:studyChapter-1")?.selected).toBe(true);
   await a.type("id:studyModel", "fixture");
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   const confirm = a.layout("id:studyConfirm")!, panel = columns[2];
   expect(confirm.x >= panel.x && confirm.x + confirm.width <= panel.x + panel.width).toBe(true);
   expect(a.layout("id:studyReader")!.y).toBe(columns[1].y);
@@ -92,6 +101,7 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   await a.press("继续拆解");
   expect(a.texts().some((t) => t.includes("第2章 · 共 4 字"))).toBe(true);
   await a.press("取消");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("每章爽点强度（1–5）");
   await a.waitFor("开篇三章");
@@ -102,7 +112,8 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   await a.press("id:studyFilter-待拆");
   expect(a.shows("id:studyChapter-2")).toBe(true);
   await a.press("id:studyFilter-全部");
-  await a.press("历史章节卡与报告");
+  await a.press("id:studyMore");
+  await a.press("拆解记录");
   await a.waitFor("历史拆解 · 1 条");
   expect(a.texts().some(t => t.includes('"summary"') || t.includes("### 剧情细纲"))).toBe(false);
   await a.press("查看原始结果");
@@ -110,9 +121,10 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   await a.press("返回解读");
   await a.press("保存为参考卡");
   await a.wait(360);
+  await a.press("id:closeStudyRecords");
   expect(JSON.parse(a.storage()["library.v1"]).books[0].cards.length).toBe(1);
   expect(a.requests().length).toBe(1);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
   await a.waitFor("继续拆书 · 雾港");
   expect(a.texts().some((t) => t.includes("已拆解 1 / 2 章"))).toBe(true);
@@ -154,8 +166,9 @@ test("窄窗本地拖放拒绝链接和多文件，历史筛选仅允许回收�
   await a.waitFor("解析面板");
   await a.press("正文");
   await a.waitFor("潮涌");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
+  await a.waitFor("id:studySearch");
   await a.press("删除");
   await a.press("确认移入回收站");
   await a.waitFor("共 0 条记录");
@@ -172,7 +185,7 @@ test("拆书预览按目的地标记云端，取消确认不发送材料", async
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "[远程:deepseek] example");
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   await a.waitFor("核对云端请求");
   expect(a.texts().some((t) => t.includes("云端 · DeepSeek"))).toBe(true);
   await a.press("取消");
@@ -193,6 +206,7 @@ test("工作台从项目交换另建后展示新书正文和目录，原本作�
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("项目交换");
   await a.press("选择砚舟拆书 ZIP");
   await a.press("另建项目 1 · 远山 · 1 章");
@@ -229,7 +243,7 @@ test("继续拆解优先当前章，失败行单独重试，批量估算与实�
   await a.waitFor("已保存");
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
-  await a.waitFor("作者：未知作者 · 待拆解 · 总章数 8");
+  await a.waitFor("8 章");
   await a.waitFor("本次将拆 5 章 · 约 15 字");
   await a.type("id:studyModel", "fixture");
   await a.press("id:studyChapter-8");
@@ -240,7 +254,7 @@ test("继续拆解优先当前章，失败行单独重试，批量估算与实�
   await a.waitFor("结果格式无效");
   await a.waitFor("1 章失败");
   await a.waitFor("0 / 7 章 · 0%");
-  await a.waitFor("作者：未知作者 · 失败 · 已完成 0% · 总章数 8");
+  expect(a.shows("id:studyRetry-8")).toBe(true);
   await a.press("id:studyChapter-1");
   await a.press("id:studyRetry-8");
   await a.waitFor("第8章 · 共 3 字");
@@ -259,7 +273,8 @@ test("继续拆解优先当前章，失败行单独重试，批量估算与实�
   await a.waitFor("第1、3、4、5、6章 · 共 15 字");
   await a.press("确认拆解");
   await a.waitFor("已保存 5 份拆解结果");
-  await a.waitFor("本次将拆 1 章 · 约 3 字");
+  expect(a.shows("id:studyBatch")).toBe(false);
+  expect(a.enabled("继续拆解")).toBe(true);
   expect(a.requests().length).toBe(7);
   for (const [i, n] of [8, 8, 1, 3, 4, 5, 6].entries()) {
     expect(a.requests()[i].body!.includes("海浪" + n)).toBe(true);
@@ -281,7 +296,7 @@ test("拆书右键按目标章节预览，保护原稿，删除拆解副本时�
   await a.press("id:studyMenuAnalyze");
   await a.waitFor("第2章 · 共 4 字");
   await a.press("取消");
-  await a.press("返回");
+  await a.press("新建拆书");
   a.onPick(() => [
     {
       name: "新港.txt",
@@ -349,7 +364,7 @@ test("无评分的原版章节卡按首个节点高亮，重叠段只归属首�
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "fixture");
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   await a.waitFor("确认拆解");
   expect(a.requests().length).toBe(0);
   await a.press("确认拆解");
@@ -387,13 +402,15 @@ test("工作台 Markdown 仅导出有效章节，普通拆书笔记保持独立"
  await a.waitFor("已保存");
  await a.press("id:quick-竞品拆书");
  await a.press("进入拆解工作台");
+ await a.press("id:studyMore");
  await a.press("导出 Markdown");
  await a.waitFor("还没有已拆解的章节，先拆解后再导出");
  await a.press("收起导出结果");
  await a.type("id:studyModel","fixture");
- await a.press("拆解本章");
+ await a.press("继续拆解");
  await a.press("确认拆解");
  await a.waitFor("已保存 1 份拆解结果");
+ await a.press("id:studyMore");
  await a.press("导出 Markdown");
  await a.waitFor("无文件目录，请全选复制并另存为 .md");
  const md=a.value("id:reportMarkdown")!;
@@ -441,7 +458,7 @@ test("拆解工作台保留侧栏，窄窗可打开导航，切换布局不丢�
     } else {
       await a.press("解析");
       await a.waitFor("解析面板");
-      await a.press("目录");
+      await a.press("展开拆书目录");
       await a.press("id:studyChapter-2");
       await a.waitFor("夜幕降临");
     }
@@ -451,7 +468,7 @@ test("拆解工作台保留侧栏，窄窗可打开导航，切换布局不丢�
   await a.press("继续拆解");
   await a.waitFor("第2章 · 共 4 字");
   await a.press("取消");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("id:homeRail");
   await a.waitFor("选择文件");
   expect(a.requests().length).toBe(0);
@@ -482,14 +499,14 @@ test("运行中离开工作台可查看历史，回到同一章不重复发请�
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
   expect(a.layout("id:studyInsightTask")!.x >= a.layout("id:studyInsights")!.x).toBe(true);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("《雾港》正在后台拆解");
   await a.press("拆书历史");
   await a.waitFor("拆解中");
   await a.press("继续拆书 · 雾港");
   await a.waitFor("停止拆解");
   expect(a.accessibility("id:studyChapter-2")?.selected).toBe(true);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
   await a.waitFor("已拆解 1 / 2 章 · 50%");
   await a.press("继续拆书 · 雾港");
@@ -512,7 +529,7 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   await a.press("id:rail-竞品拆书");
   await a.press("进入拆解工作台");
   await a.waitFor("alpha");
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   expect(a.shows("查看完整指令")).toBe(false);
   await a.press("查看材料");
   expect(a.texts().some(t => t.includes("段落12"))).toBe(true);
@@ -527,7 +544,7 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   expect(a.shows("id:study-option-alpha")).toBe(false);
   await a.press("id:study-option-beta");
   expect(a.shows("确认拆解")).toBe(false);
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   await a.press("确认拆解");
   await a.waitFor("灯塔醒来");
   expect(JSON.parse(a.requests()[0].body!).model).toBe("beta");
@@ -536,6 +553,7 @@ test("从默认拆书模型搜索切换，实际请求使用新 ID，重置不�
   await a.press("恢复默认模型");
   await a.waitFor("alpha");
   expect(a.storage()["model.local.scene.analysis"]).toBe("alpha");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("切换 Agent 索引模型");
   await a.waitFor("id:studyIndex-option-alpha");

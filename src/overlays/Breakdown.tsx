@@ -3,16 +3,16 @@ import { StudyText } from "./StudyText";
 import { studyMaterial } from "../core/studyDisplay";
 import { groupSize, indexRounds } from "../core/indexRounds";
 import { IndexPacing } from "./IndexPacing";
-import { View, Text, Scroll, signal, cleanup, type JSX } from "nsh";
+import { View, Text, Scroll, signal, cleanup } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { tasks } from "../core/writing";
 import { reportText } from "../core/analysis";
-import { StudyIndex, StudyControls } from "./StudyIndex";
+import { StudyIndex } from "./StudyIndex";
 import { batchLimit, studyPosition } from "../core/studyWork";
 import { destination, isRemote } from "../core/providers";
 import { StudyPacing } from "./StudyPacing";
-import { StudyColumns } from "./StudyColumns";
+import { StudyColumns, type studySidebar } from "./StudyColumns";
 
 type Props = { app: ApplicationState };
 function ChapterCards(props: Props) {
@@ -283,25 +283,24 @@ function Projects(props: Props & { workbench?: boolean }) {
     </View>
   );
 }
-export function Breakdown(
-  p: Props & { workbench?: boolean; children?: JSX.Element },
-) {
+export function Breakdown(p: Props & { sidebar?: ReturnType<typeof studySidebar> }) {
+  const workbench = !!p.sidebar;
   const m = p.app.studio.breakdown;
   const taskHeight = signal(0);
-  if (!p.workbench) cleanup(m.windows.watch());
-  const panel = () => p.workbench && m.view() === "章节卡" && !m.pacingOpen();
+  if (!workbench) cleanup(m.windows.watch());
+  const panel = () => workbench && m.view() === "章节卡" && !m.pacingOpen();
   const chapterPreview = () =>
     panel() && !!m.preview()?.jobs[0]?.source && !m.preview()?.jobs[0]?.index;
   const notice = () =>
     !m.running() && !m.pacingOpen() && !shortNotice() ? m.message() : "";
   const chapterTask = () =>
-    p.workbench && m.view() === "章节卡" && !m.indexing() && !!m.processing();
+    workbench && m.view() === "章节卡" && !m.indexing() && !!m.processing();
   const shortNotice = () =>
-    p.workbench &&
+    workbench &&
     !m.running() &&
     !m.pacingOpen() &&
     /^已保存 \d+ 份拆解结果$/.test(m.message());
-  if (p.workbench)
+  if (workbench)
     p.app.toast.bind(
       "studyDone",
       () => (shortNotice() ? m.message() : ""),
@@ -309,7 +308,7 @@ export function Breakdown(
     );
   return (
     <View class="gap-2">
-      {!p.workbench ? (
+      {!workbench ? (
         <Action
           label={m.open() ? "收起结构化拆书" : "结构化拆书"}
           run={() => (m.open() ? m.reset() : m.show())}
@@ -327,40 +326,34 @@ export function Breakdown(
                   ? "此项目正在其他窗口拆解，进度会自动更新"
                   : m.message()}
               </Text>
-              {!m.otherWindow() && (!p.workbench || m.indexing()) ? (
+              {!m.otherWindow() && (!workbench || m.indexing()) ? (
                 <Action compact label={m.stopLabel()} run={m.cancel} />
               ) : null}
             </View>
           ) : null}
-          <View class="flex-row flex-wrap gap-2 items-center">
-            {(["章节卡", "全书报告", "节奏对比", "项目交换"] as const).map(
-              (v) => (
-                <Action
-                  label={(m.view() === v ? "● " : "") + v}
-                  compact={p.workbench}
-                  selected={m.view() === v}
-                  run={() =>
-                    p.workbench && v === "节奏对比"
-                      ? m.showPacing()
-                      : m.change(v)
-                  }
-                />
-              ),
-            )}
-            {p.workbench && m.view() === "章节卡" ? (
-              <StudyControls app={p.app} compact />
-            ) : null}
-            {p.children}
-          </View>
+          {!workbench ? (
+            <View class="flex-row flex-wrap gap-2 items-center">
+              {(["章节卡", "全书报告", "节奏对比", "项目交换"] as const).map(
+                (v) => (
+                  <Action
+                    label={(m.view() === v ? "● " : "") + v}
+                    selected={m.view() === v}
+                    run={() => m.change(v)}
+                  />
+                ),
+              )}
+            </View>
+          ) : null}
           {!panel() && notice() ? (
             <Text class="text-sm dark:text-[#faf7ef]">{m.message()}</Text>
           ) : null}
           {m.preview() && !m.pacingOpen() && !chapterPreview() ? (
-            <ReviewBatch app={p.app} compact={p.workbench} />
+            <ReviewBatch app={p.app} compact={workbench} />
           ) : null}
           {m.view() === "章节卡" ? (
-            p.workbench ? (
+            workbench ? (
               <StudyColumns
+                sidebar={p.sidebar!}
                 app={p.app}
                 notice={notice()}
                 review={() =>
@@ -378,9 +371,9 @@ export function Breakdown(
               <ChapterCards app={p.app} />
             )
           ) : m.view() === "节奏对比" ? (
-            <Compare app={p.app} workbench={p.workbench} />
+            <Compare app={p.app} workbench={workbench} />
           ) : m.view() === "项目交换" ? (
-            <Projects app={p.app} workbench={p.workbench} />
+            <Projects app={p.app} workbench={workbench} />
           ) : (
             <View class="gap-2">
               {m

@@ -3,7 +3,7 @@ import { Input } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 
-export function StudyReport(p: { app: ApplicationState; workbench?: boolean }) {
+export function StudyReport(p: { app: ApplicationState }) {
   const m = p.app.studio;
   return (
     <View class="gap-2">
@@ -14,15 +14,15 @@ export function StudyReport(p: { app: ApplicationState; workbench?: boolean }) {
             tone="destructive"
             run={m.stopStudy}
           />
-        ) : !p.workbench ? (
+        ) : (
           <>
             <Action label="预览下一章拆解" run={() => m.prepare("拆解")} />
             <Action label="预览全书汇总" run={() => m.prepare("全书报告")} />
           </>
-        ) : null}
+        )}
         <Action label="导出拆书 Markdown" run={m.report.save} />
       </View>
-      {!p.workbench ? <ReportResult app={p.app} /> : null}
+      <ReportResult app={p.app} />
     </View>
   );
 }

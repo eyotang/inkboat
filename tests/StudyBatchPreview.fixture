@@ -39,7 +39,7 @@ test("长章预览与中间章节失败后继续", async () => {
   expect(a.requests().length).toBe(0);
   await a.press("确认拆解");
   await a.waitFor("正在生成 2 / 3");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("《白露渡》正在后台拆解");
   await a.wait(250);
   await a.screenshot("./background.png");

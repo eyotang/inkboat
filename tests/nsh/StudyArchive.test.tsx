@@ -128,6 +128,7 @@ test("恢复后重开工作台按作者、标签查找，重试只提交中断�
   await app.press("id:studyNode-1");
   expect(app.accessibility("id:studyPassage-1-0")?.selected).toBe(true);
   await app.type("id:studyModel", "fixture");
+  await app.press("id:studyMore");
   await app.press("预览续拆 1 章");
   expect(app.requests().length).toBe(0);
   await app.press("确认拆解");
@@ -182,6 +183,7 @@ test("手动另建相同项目两次获得不同项目和章节编号", async ()
   await a.press("id:quick-竞品拆书");
   await a.press("进入拆解工作台");
   for (let n = 2; n <= 3; n++) {
+    await a.press("id:studyMore");
     await a.press("项目交换");
     await a.press("选择砚舟拆书 ZIP");
     await a.press("另建项目 1 · 船 · 1 章");

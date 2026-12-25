@@ -201,7 +201,7 @@ test("混合批次用量包含成功章节的纠错请求，不把未报告的�
   });
   await a.waitUntil(() => !a.storage()[keyA] && !a.storage()[keyB]);
   await a.press("id:rail-竞品拆书");
-  if (a.shows("节奏与对比")) await a.press("返回");
+  if (a.shows("id:studyMore")) await a.press("新建拆书");
   await a.waitFor("本机索引 · 2 本书 · 1 批");
   await a.waitFor(
     "已保存章节用量 · 输入 200 · 输出 40 tokens（部分请求未报告用量）",

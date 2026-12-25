@@ -109,8 +109,10 @@ export function createBreakdown(
     message.set("");
     page.set(0);
   }
+  const bookmarks = new WeakMap<Book, Chapter>();
   function show() {
-    selected.set(tasks.current()?.selected ?? b().chapters[b().index] ?? null);
+    const last = bookmarks.get(b());
+    selected.set(last && b().chapters.includes(last) ? last : tasks.current()?.selected ?? b().chapters[b().index] ?? null);
     open.set(true);
   }
   function change(v: ReturnType<typeof view>) {
@@ -126,6 +128,7 @@ export function createBreakdown(
   function choose(c: Chapter) {
     if (!b().chapters.includes(c)) return;
     if (pacingOpen()) closePacing();
+    bookmarks.set(b(), c);
     selected.set(c);
     change("章节卡");
   }
@@ -296,6 +299,7 @@ export function createBreakdown(
       // Show the result of this batch even if the previous chapter was already complete.
       if (!batch.jobs.some((job) => job.source === current()))
         selected.set(batch.jobs[0].source);
+      bookmarks.set(b(), current());
     }
     const result = await tasks.start({ ...batch, approval }, current());
     if (result && b() === batch.owner && !running()) {

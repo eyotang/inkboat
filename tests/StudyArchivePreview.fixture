@@ -63,7 +63,7 @@ test("macOS 拆书项目的覆盖、导出与合并", async () => {
       await a.press("id:studyChapter-2");
       await a.waitFor("黎明前，林舟打开了信。");
       await capture("retry");
-      await a.press("返回");
+      await a.press("新建拆书");
     } else await a.press("关闭拆书历史");
     await a.press("首页");
     await a.waitFor("设置");

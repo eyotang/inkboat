@@ -35,7 +35,7 @@ test("首页拆书自动保存项目，核对末章，重复导入复用同名�
   await a.waitFor("已找到相同内容，沿用已有拆书项目和进度。");
   await a.press("进入拆解工作台");
   await a.waitFor("河岸 #2");
-  await a.waitFor("筛选与选章");
+  await a.waitFor("id:studyMore");
   await a.waitFor("已保存");
   const saved = JSON.parse(a.storage()["library.v1"]!);
   expect(saved.books.length).toBe(2);
@@ -98,10 +98,11 @@ test("两卷重复章号，当前位置与选章列表区分全书顺序和原�
   await a.press("选择文件");
   await a.waitFor("项目已创建");
   await a.press("进入拆解工作台");
-  await a.press("目录");
+  await a.press("展开拆书目录");
   await a.press("id:studyChapter-6");
   const position = "全书序号 6 / 6 · 第二卷 夜雨 · 第三章 灯塔";
   expect(a.shows(position)).toBe(true);
+  await a.press("id:studyMore");
   await a.press("筛选与选章");
   await a.type("id:studyFind", "6");
   await a.press("查看第6章");
@@ -261,7 +262,7 @@ test("拆书仅提交所选正文段落，排除目录、重复标题、图片�
   await a.waitFor("2 章");
   await a.press("进入拆解工作台");
   await a.type("id:studyModel", "fixture");
-  await a.press("拆解本章");
+  await a.press("继续拆解");
   await a.waitFor("确认拆解");
   expect(a.requests().length).toBe(0);
   await a.press("确认拆解");

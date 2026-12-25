@@ -1,19 +1,30 @@
 import { StudyText } from "./StudyText";
 import { codeOnly } from "../core/modelProfiles";
 import { StudyResults } from "./StudyResults";
-import { View, Text, signal, cleanup, windowSize } from "nsh";
-import { projectProgress } from "../core/studyWork";
+import { View, Text, signal, cleanup, windowSize, effect } from "nsh";
+import { Button, Tooltip } from "nsh/base";
+import { StudyControls } from "./StudyIndex";
 import { Glyph } from "../ui/Glyph";
-import { Action } from "../ui/Action";
+import { SidebarToggle } from "../ui/SidebarToggle";
+import { studySidebar } from "./StudyColumns";
+import { themes } from "../core/skin";
+import { Action, dark, feedback } from "../ui/Action";
 import { studyModelControl } from "./StudyModel";
 import { bookLabel } from "../core/identity";
 import type { ApplicationState } from "../state/application";
 import { StudyDrawer } from "./StudyDrawer";
 import { Compare, ReviewBatch, Breakdown } from "./Breakdown";
-import { Journal } from "./Journal";
+
 import { StudyReportDrawer } from "./StudyReportDrawer";
-import { StudyReport, ReportResult } from "./StudyReport";
-import { StudySource, ink, subtle, card, heading } from "./StudySource";
+import { ReportResult } from "./StudyReport";
+import {
+  StudyHistory,
+  StudySource,
+  ink,
+  subtle,
+  card,
+  heading,
+} from "./StudySource";
 
 type Props = { app: ApplicationState };
 function PacingDrawer(p: Props) {
@@ -42,7 +53,7 @@ function PacingDrawer(p: Props) {
     </StudyDrawer>
   );
 }
-function Workbench(p: Props & { back: () => void }) {
+function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
   const { studio: m, session } = p.app;
   const picker = studyModelControl(p.app);
   const d = m.breakdown,
@@ -50,105 +61,161 @@ function Workbench(p: Props & { back: () => void }) {
     indexed = () => d.ownStats().index.summary.indexedChapters,
     history = signal(false),
     limit = signal(6);
-  const showSaveStatus = () =>
+  const more = signal(false);
+  const sidebar = studySidebar();
+  const theme = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];
+  const saveStatus = () =>
     p.app.palette.fromHome() &&
     !session.failed() &&
     session.status().length <= 6;
-  const count = () => d.plan().count - d.missing().length;
+  let previousBook = session.b();
+  effect(() => {
+    if (session.b() === previousBook) return;
+    previousBook = session.b();
+    sidebar.closeDrawer();
+    more.set(false);
+    history.set(false);
+    results.set(false);
+    limit.set(6);
+  });
   const project = () => session.b().studyProject;
-  const tags = () =>
-    project()?.tags.length ? project()!.tags : ["未设置标签"];
+  const chapters = () => d.view() === "章节卡";
+  const resultsAvailable = () =>
+    indexed() || project()?.legacyParser || project()?.repairNote;
+  function tool(run: () => void) {
+    more.set(false);
+    run();
+  }
   return (
-    <View ref={picker.attach} class="gap-4">
+    <View ref={picker.attach} class="gap-2">
       <View
         testID="studyHeader"
-        class={
-          card +
-          " gap-4 px-5 py-4" +
-          (windowSize().width > 900
-            ? " flex-row flex-wrap items-center justify-between"
-            : "")
-        }
+        class="flex-row flex-wrap items-center gap-2 py-1"
       >
-        <View class="flex-row flex-wrap items-center gap-3.5">
-          <Action
-            compact
-            label="返回"
-            disabled={m.busy() && !d.running()}
-            run={p.back}
+        {chapters() ? (
+          <SidebarToggle
+            testID="study-sidebar-toggle"
+            label={sidebar.visible() ? "收起拆书目录" : "展开拆书目录"}
+            toggle={sidebar.toggle}
+            color={theme().secondary}
           />
-          <View class="w-10 h-10 items-center justify-center rounded-xl bg-[#9a46322a]">
-            <Glyph name="books" size={20} color="#a45540" />
-          </View>
-          <View class="gap-1" style={{ maxWidth: 310 }}>
-            <Text class={heading + " line-clamp-1"} testID="studyTitle">
-              {bookLabel(session.data(), session.b())}
-            </Text>
-            <Text class={subtle}>
-              作者：{project()?.author || "未知作者"} ·{" "}
-              {d.indexing()
-                ? "索引中"
-                : projectProgress(
-                    d.directory.rows(),
-                    !!d.processing() || d.otherWindow(),
-                  )}{" "}
-              · 总章数 {session.b().chapters.length}
-            </Text>
-          </View>
-          {tags().map((tag) => (
-            <View class="px-2 py-1 rounded-full bg-[#9a46321a]">
-              <Text class={subtle + " line-clamp-1"}>{tag}</Text>
-            </View>
-          ))}
-        </View>
-        <View class="flex-row flex-wrap items-center gap-2">
-          {count() ? (
+        ) : (
+          <Action compact label="关闭项目交换" run={() => d.change("章节卡")} />
+        )}
+        <Button
+          class="flex-row items-center gap-2 rounded-md px-2 py-1 hover:bg-[#998e7816]"
+          accessibilityLabel="切换拆书项目"
+          testID="studySwitch"
+          disabled={m.studyLocked()}
+          onPress={p.switchBook}
+          style={{ maxWidth: Math.min(320, windowSize().width - 160) }}
+        >
+          <Text class={heading + " line-clamp-1"} testID="studyTitle">
+            {bookLabel(session.data(), session.b())}
+          </Text>
+          <Glyph name="down" size={12} color="#968775" />
+        </Button>
+        <Button
+          accessibilityLabel="新建拆书"
+          tooltip={<Tooltip>新建拆书</Tooltip>}
+          class={"w-8 h-8 items-center justify-center rounded-md hover:bg-[#90795a12]" + feedback}
+          disabled={m.busy() && !d.running()}
+          onPress={p.start}
+        >
+          <Glyph name="plus" size={16} color={theme().secondary} />
+        </Button>
+        {saveStatus() ? (
+          <Text class={subtle} role="status">
+            {session.status()}
+          </Text>
+        ) : null}
+        <View class="flex-1" />
+        {chapters() ? (
+          <>
+            {picker.field()}
+            {resultsAvailable() ? (
+              <Action
+                compact
+                label="查看拆书结果"
+                run={() => results.set(true)}
+              />
+            ) : null}
+            {d.plan().covered.length ? (
+              <Action
+                compact
+                testID="studyOpenReport"
+                label={
+                  d.plan().workbenchReview ? "查看全书报告" : "生成全书报告"
+                }
+                disabled={m.busy()}
+                run={() =>
+                  tool(() =>
+                    d.plan().workbenchReview
+                      ? d.reportOpen.set(true)
+                      : d.prepare("workbench"),
+                  )
+                }
+              />
+            ) : null}
             <Action
               compact
-              testID="studyOpenReport"
-              label={d.plan().workbenchReview ? "查看全书报告" : "生成全书报告"}
-              disabled={m.busy()}
-              run={() =>
-                d.plan().workbenchReview
-                  ? d.reportOpen.set(true)
-                  : d.prepare("workbench")
-              }
+              label="更多"
+              testID="studyMore"
+              selected={more()}
+              run={() => more.set(!more())}
+            />
+            {d.running() &&
+            !d.otherWindow() &&
+            !d.indexing() &&
+            !d.pacingOpen() ? (
+              <Action
+                compact
+                label={d.stopLabel()}
+                tone="destructive"
+                run={d.cancel}
+              />
+            ) : d.directory.next().length && !d.preview() ? (
+              <Action
+                compact
+                label="继续拆解"
+                tone="primary"
+                disabled={m.busy()}
+                run={() => tool(d.continueChapter)}
+              />
+            ) : null}
+          </>
+        ) : (
+          <Text class={heading}>{d.view()}</Text>
+        )}
+      </View>
+      {chapters() && more() ? (
+        <View
+          class={card + " flex-row flex-wrap items-center gap-2 p-2"}
+          testID="studyTools"
+        >
+          <StudyControls app={p.app} compact />
+          <Action compact label="节奏与对比" run={() => tool(d.showPacing)} />
+          {m.reports().length ? (
+            <Action
+              compact
+              label="拆解记录"
+              run={() => tool(() => history.set(true))}
             />
           ) : null}
           <Action
             compact
-            label="历史章节卡与报告"
-            selected={history()}
-            run={() =>
-              !indexed() &&
-              !project()?.legacyParser &&
-              !project()?.repairNote &&
-              !d.plan().workbenchReview &&
-              m.reports().length
-                ? history.set(!history())
-                : results.set(true)
-            }
-          />
-          <Action compact label="节奏与对比" run={d.showPacing} />
-          <Action
-            compact
             label="导出 Markdown"
             disabled={m.report.saving()}
-            run={m.report.saveWorkbench}
+            run={() => tool(m.report.saveWorkbench)}
           />
-          {d.running() && !d.otherWindow() && !d.indexing() && !d.pacingOpen() ? (
-            <Action compact label={d.stopLabel()} tone="destructive" run={d.cancel} />
-          ) : (
-            <Action
-              compact
-              label="继续拆解"
-              tone="primary"
-              disabled={m.busy() || !d.directory.next().length}
-              run={d.continueChapter}
-            />
-          )}
+          <Action
+            compact
+            label="项目交换"
+            disabled={m.busy()}
+            run={() => tool(() => d.change("项目交换"))}
+          />
         </View>
-      </View>
+      ) : null}
       {d.reportOpen() && d.plan().workbenchReview && !p.app.remote.pending() ? (
         <StudyReportDrawer
           report={d.plan().workbenchReview!}
@@ -163,15 +230,6 @@ function Workbench(p: Props & { back: () => void }) {
       {d.pacingOpen() && !p.app.remote.pending() ? (
         <PacingDrawer app={p.app} />
       ) : null}
-      {indexed() ? (
-        <View class={card + " p-3 flex-row flex-wrap items-center gap-3"}>
-          <Text class={ink}>
-            已保存 {indexed()}/{session.b().chapters.length} 章的历史章节卡。
-          </Text>
-          <Action compact label="查看拆书结果" run={() => results.set(true)} />
-          <Text class={subtle}>下方为逐段深拆工作台，使用独立的分析结果。</Text>
-        </View>
-      ) : null}
       {results() && !p.app.remote.pending() ? (
         <StudyResults
           app={p.app}
@@ -183,49 +241,40 @@ function Workbench(p: Props & { back: () => void }) {
         />
       ) : null}
       <ReportResult app={p.app} />
-      {history() ? (
-        <View class={card + " p-4"}>
-          <View class="flex-row items-center gap-2">
-            <Text class={"flex-1 " + heading}>
-              历史拆解 · {m.reports().length} 条
-            </Text>
-            <Action compact label="收起记录" run={() => history.set(false)} />
+      {history() && !p.app.remote.pending() ? (
+        <StudyDrawer
+          id="studyRecords"
+          title={"历史拆解 · " + m.reports().length + " 条"}
+          close={() => history.set(false)}
+        >
+          <View class="gap-3">
+            {!m.reports().length ? (
+              <Text class={ink}>暂无已保存的章节卡或报告</Text>
+            ) : null}
+            {m
+              .reports()
+              .slice(0, limit())
+              .map((r) => (
+                <View class="gap-2 pt-3 border-t border-[#998e7838]">
+                  <Text class={heading}>
+                    {r.studyPart ? "章节小结" : r.task} · {codeOnly(r.model)}
+                  </Text>
+                  <Text class={subtle}>
+                    {new Date(r.time).toLocaleString()}
+                  </Text>
+                  <StudyText text={m.historyText(r)} original={r.output} />
+                  {!r.applied ? (
+                    <Action label="保存为参考卡" run={() => m.retain(r)} />
+                  ) : null}
+                </View>
+              ))}
+            {m.reports().length > limit() ? (
+              <Action label="显示更多记录" run={() => limit.set(limit() + 6)} />
+            ) : null}
           </View>
-          {!m.reports().length ? (
-            <Text class={ink}>暂无已保存的章节卡或报告</Text>
-          ) : null}
-          {m
-            .reports()
-            .slice(0, limit())
-            .map((r) => (
-              <View class="gap-2 pt-3 border-t border-[#998e7838]">
-                <Text class={heading}>
-                  {r.studyPart ? "章节小结" : r.task} · {codeOnly(r.model)}
-                </Text>
-                <Text class={subtle}>{new Date(r.time).toLocaleString()}</Text>
-                <StudyText text={m.historyText(r)} original={r.output} />
-                {!r.applied ? (
-                  <Action label="保存为参考卡" run={() => m.retain(r)} />
-                ) : null}
-              </View>
-            ))}
-          {m.reports().length > limit() ? (
-            <Action label="显示更多记录" run={() => limit.set(limit() + 6)} />
-          ) : null}
-        </View>
+        </StudyDrawer>
       ) : null}
-      <Breakdown app={p.app} workbench>
-        {picker.field()}
-        {showSaveStatus() ? (
-          <Text class={subtle} role="status">
-            {session.status()}
-          </Text>
-        ) : null}
-      </Breakdown>
-      <View class={card + " p-4"}>
-        <Journal app={p.app} />
-        <StudyReport app={p.app} workbench />
-      </View>
+      <Breakdown app={p.app} sidebar={sidebar} />
       {picker.menu()}
     </View>
   );
@@ -233,10 +282,24 @@ function Workbench(p: Props & { back: () => void }) {
 
 export function StudyPage(p: Props) {
   const { studio: m, session, palette } = p.app;
-  const history = !palette.fromHome() && palette.text().includes("拆书历史");
+  const browsing = signal(
+    !palette.fromHome() && palette.text().includes("拆书历史"),
+  );
+  const query = signal("");
+  let last: ReturnType<typeof session.b> | undefined;
+  function browse() {
+    if (work()) last = session.b();
+    browsing.set(true);
+  }
   const work = palette.studyWorkbench;
   function enter(owner?: ReturnType<typeof session.b>, select = false) {
     if (m.studyLocked() || session.failed()) return;
+    if (work() && owner === session.b()) {
+      browsing.set(false);
+      return;
+    }
+    if (browsing()) last = owner;
+    browsing.set(false);
     if (m.breakdown.running() && owner === session.b()) {
       if (!m.breakdown.open()) m.breakdown.show();
       work.set(true);
@@ -248,7 +311,7 @@ export function StudyPage(p: Props) {
     m.breakdown.directory.expanded.set(select);
     work.set(true);
   }
-  function back() {
+  function start() {
     if (!m.breakdown.running()) {
       if (m.busy()) return;
       m.breakdown.reset();
@@ -256,6 +319,8 @@ export function StudyPage(p: Props) {
     }
     m.discardFile();
     work.set(false);
+    query.set("");
+    last = undefined;
   }
   p.app.toast.bind("studyNotice", m.message);
   p.app.toast.bind("studyWindowNotice", m.breakdown.windows.notice);
@@ -264,10 +329,23 @@ export function StudyPage(p: Props) {
   return (
     <View class="gap-3 pb-8">
       {work() ? (
-        <Workbench app={p.app} back={back} />
+        <Workbench app={p.app} start={start} switchBook={browse} />
       ) : (
-        <StudySource app={p.app} history={history} enter={enter} />
+        <StudySource app={p.app} browse={browse} enter={enter} />
       )}
+      {browsing() ? (
+        <StudyHistory
+          app={p.app}
+          enter={enter}
+          query={query}
+          resume={last}
+          close={() => {
+            browsing.set(false);
+            query.set("");
+            last = undefined;
+          }}
+        />
+      ) : null}
     </View>
   );
 }

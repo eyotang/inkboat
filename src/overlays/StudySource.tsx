@@ -6,6 +6,7 @@ import { studyImportSummary } from "../core/studyImport";
 import {
   List,
   type ListRef,
+  type Signal,
   Canvas,
   computed,
   signal,
@@ -171,16 +172,17 @@ function Preview(p: { book: Book }) {
   );
 }
 
-function History(p: Props & { close: () => void }) {
+export function StudyHistory(p: Props & { close: () => void; query: Signal<string>; resume?: Book }) {
   const { session, studio: m, catalog } = p.app;
-  const query = signal("");
+  const query = p.query;
   let list: ListRef | undefined;
-  let resume: Book | undefined;
+  let resume = p.resume;
   const deletion = signal<Book | null>(null);
   const label = (b: Book) => bookLabel(session.data(), b);
   const narrow = () => windowSize().width < 620;
   const canDelete = (b: Book) =>
     b.studySource &&
+    !(p.app.palette.studyWorkbench() && session.b() === b) &&
     session.data().books.includes(b) &&
     !m.studyLocked() &&
     !m.breakdown.isRunning(b) &&
@@ -199,7 +201,7 @@ function History(p: Props & { close: () => void }) {
   const height = () =>
     Math.min(
       Math.max(128, windowSize().height - 222),
-      Math.max(92, rows().length * (narrow() ? 184 : 126)),
+      Math.max(86, rows().length * 76),
     );
   function recycle() {
     const owner = deletion();
@@ -215,7 +217,7 @@ function History(p: Props & { close: () => void }) {
       accessibilityLabel="拆书历史"
       class="m-auto rounded-xl shadow-lg bg-[#fffefa] dark:bg-[#2a2724]"
       backdropClass="bg-[#00000055]"
-      style={{ width: Math.min(860, windowSize().width - 28) }}
+      style={{ width: Math.min(720, windowSize().width - 28) }}
       onOpenChange={(e) => {
         if (!e.open && !p.app.remote.pending()) p.close();
       }}
@@ -277,8 +279,7 @@ function History(p: Props & { close: () => void }) {
             }}
             each={rows()}
             keyExtractor={(row) => String(row.b.localBookId)}
-            estimatedItemSize={narrow() ? 162 : 108}
-            contentClass="gap-3"
+            estimatedItemSize={76}
             empty={() => (
               <Text class={"text-center py-8 " + subtle}>
                 {query().trim() ? "没有匹配的拆书项目" : "暂无拆书记录"}
@@ -286,92 +287,43 @@ function History(p: Props & { close: () => void }) {
             )}
           >
             {(entry) => (
-              <View class="gap-2 border border-[#998e7845] rounded-[14px] px-4 py-3.5 bg-[#fbfaf6] dark:bg-[#322e29] hover:border-[#aa7564]">
-                <View
-                  class={narrow() ? "gap-2" : "flex-row gap-4 items-center"}
+              <View class="h-[76px] flex-row items-center gap-2 border-b border-[#998e782d]">
+                <Button
+                  class={"flex-1 flex-row items-center gap-3 rounded-lg hover:bg-[#998e7814] px-2 py-2" + feedback}
+                  accessibilityLabel={"继续拆书 · " + entry().title}
+                  disabled={m.studyLocked()}
+                  onPress={() => p.enter(entry().b)}
                 >
-                  <Button
-                    class={
-                      "flex-row items-center gap-4 " +
-                      (narrow() ? "" : "flex-1")
-                    }
-                    accessibilityLabel={"继续拆书 · " + entry().title}
-                    disabled={m.studyLocked()}
-                    onPress={() => p.enter(entry().b)}
-                  >
-                    {!narrow() ? (
-                      <View class="w-[46px] h-[46px] rounded-xl items-center justify-center border border-[#9a554326] bg-[#9a55431a]">
-                        <Glyph name="history" size={18} color={accent()} />
-                      </View>
-                    ) : null}
-                    <View class="flex-1 gap-1.5">
-                      <View class="flex-row items-center gap-2 flex-wrap">
-                        <Text class={"text-[15px] font-bold " + ink}>
-                          {entry().title}
-                        </Text>
-                        <Text class={subtle}>{entry().author}</Text>
-                      </View>
-                      <View class="flex-row flex-wrap gap-2.5 items-center">
-                        <View class="rounded-full border border-[#998e7835] bg-[#998e7815] px-2 py-0.5">
-                          <Text
-                            class="text-xs"
-                            style={{
-                              color:
-                                entry().state === "失败"
-                                  ? dark()
-                                    ? "#ffa895"
-                                    : "#ab4131"
-                                  : entry().state === "已完成"
-                                    ? dark()
-                                      ? "#98d3ac"
-                                      : "#39794c"
-                                    : dark()
-                                      ? "#cfc8be"
-                                      : "#75695c",
-                            }}
-                          >
-                            {entry().state}
-                          </Text>
-                        </View>
-                        <Text class={subtle}>{entry().progress}</Text>
-                        {entry().updated ? (
-                          <Text class={subtle}>
-                            {bookDate(entry().updated)}
-                          </Text>
-                        ) : null}
-                      </View>
-                      {entry().tags.length ? (
-                        <Text class={subtle}>#{entry().tags.join("  #")}</Text>
+                  <View class="flex-1 gap-1.5">
+                    <Text class={"font-bold line-clamp-1 " + ink}>{entry().title}</Text>
+                    <View class="flex-row items-center gap-2">
+                      {entry().state === "失败" || entry().state === "拆解中" ? (
+                        <Text class="text-xs font-bold" style={{color:accent()}}>{entry().state}</Text>
+                      ) : null}
+                      <Text class={"line-clamp-1 " + subtle}>{entry().progress}</Text>
+                      {!narrow() && entry().author !== "未知作者" ? (
+                        <Text class={"flex-1 line-clamp-1 " + subtle}>{entry().author}</Text>
                       ) : null}
                     </View>
-                  </Button>
-                  <View class="flex-row items-center gap-3 justify-end">
-                    {entry().b.studySource ? (
-                      <Button
-                        testID={"studyDelete-" + entry().b.localBookId}
-                        class="px-2 py-1 hover:bg-[#a8372512] rounded"
-                        disabled={!canDelete(entry().b)}
-                        onPress={() => {
-                          list = undefined;
-                          resume = entry().b;
-                          deletion.set(resume);
-                        }}
-                      >
-                        <Text class={subtle}>删除</Text>
-                      </Button>
-                    ) : null}
-                    <Button
-                      class="flex-row items-center gap-1 py-1"
-                      disabled={m.studyLocked()}
-                      onPress={() => p.enter(entry().b)}
-                    >
-                      <Text class="text-xs" style={{ color: accent() }}>
-                        进入工作台
-                      </Text>
-                      <Glyph name="arrowRight" size={12} color={accent()} />
-                    </Button>
                   </View>
-                </View>
+                  {!narrow() && entry().updated ? <Text class={subtle}>{bookDate(entry().updated)}</Text> : null}
+                  <Glyph name="arrowRight" size={14} color={accent()} />
+                </Button>
+                {entry().b.studySource ? (
+                  <Button
+                    testID={"studyDelete-" + entry().b.localBookId}
+                    accessibilityLabel="删除"
+                    class={"w-8 h-8 items-center justify-center rounded-md hover:bg-[#a8372512]" + feedback}
+                    disabled={!canDelete(entry().b)}
+                    onPress={() => {
+                      list = undefined;
+                      resume = entry().b;
+                      deletion.set(resume);
+                    }}
+                  >
+                    <Glyph name="trash" size={14} color={dark() ? "#c4baaa" : "#877f73"} />
+                  </Button>
+                ) : null}
               </View>
             )}
           </List>
@@ -398,11 +350,10 @@ export function StudyProgress(p: { app: ApplicationState; done: number; count: n
   );
 }
 
-export function StudySource(p: Props & { history: boolean }) {
+export function StudySource(p: Props & { browse: () => void }) {
   const { studio: m, session, desk } = p.app;
   const summary = m.breakdown.indexSummary;
-  const history = signal(p.history),
-    drag = signal(false);
+  const drag = signal(false);
   const compact = () => windowSize().height < 625;
   const contentWidth = signal(900),
     stacked = () => contentWidth() <= 680 && !compact();
@@ -412,7 +363,6 @@ export function StudySource(p: Props & { history: boolean }) {
   function pick() {
     if (m.studyLocked()) return;
     if (!m.breakdown.running()) m.breakdown.cancel();
-    history.set(false);
     void m.pick(true);
   }
   return (
@@ -448,7 +398,7 @@ export function StudySource(p: Props & { history: boolean }) {
             "flex-row items-center self-start gap-2 px-3 py-2 border rounded-full border-[#998e7850] bg-[#998e7811] hover:bg-[#998e7824]" +
             feedback
           }
-          onPress={() => history.set(!history())}
+          onPress={p.browse}
           disabled={m.studyLocked()}
         >
           <Glyph name="history" size={14} color={accent()} />
@@ -498,9 +448,6 @@ export function StudySource(p: Props & { history: boolean }) {
           />
         </View>
       ))}
-      {history() ? (
-        <History app={p.app} enter={p.enter} close={() => history.set(false)} />
-      ) : null}
       {m.studyFile() ? (
         <StudyResult app={p.app} enter={p.enter} book={m.studyFile()!} />
       ) : m.readingStudy() ? (

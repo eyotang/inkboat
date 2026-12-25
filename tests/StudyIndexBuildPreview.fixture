@@ -41,6 +41,7 @@ test("拆书章节索引预览、后台进度与曲线", async () => {
   await a.wait(450);
   await a.press("id:rail-竞品拆书");
   await press("进入拆解工作台");
+  await press("id:studyMore");
   await press("节奏与对比");
   await press("生成缺少的 3 章");
   await a.waitFor("确认生成章节索引");

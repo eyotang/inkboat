@@ -72,6 +72,7 @@ test("长章跨屏定位保留分块段号，超出模型范围仍可阅读，�
   await a.press("id:studyNode-3");
   await inView(399);
   const y = a.layout(id(399))!.y;
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("id:studyPacingDrawer");
   await a.press("id:closeStudyPacing");

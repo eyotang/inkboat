@@ -50,7 +50,7 @@ test("两书混合四章，失败后重试，核对章节归属和用量", async
   await a.wait(400);
   await a.press("id:rail-竞品拆书");
   await a.wait(350);
-  if (a.shows("节奏与对比")) await a.press("返回");
+  if (a.shows("id:studyMore")) await a.press("新建拆书");
   await a.waitFor("本机索引 · 2 本书 · 1 批");
   await a.waitFor("正在续建章节索引 3 / 5");
   await a.wait(300);

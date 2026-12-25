@@ -59,6 +59,7 @@ test("千章目录选章定位与批量拆解筛选", async () => {
   await a.press("id:studyFilter-全部");
   await a.waitFor("id:studyChapter-961");
   await a.wait(300);
+  await a.press("id:studyMore");
   await a.press("筛选与选章");
   await a.waitFor("待拆 946");
   await a.press("查看第1章");

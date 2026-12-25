@@ -86,7 +86,7 @@ test("历史章节卡按有效目录翻页，展开全书报告并转入待发�
   await a.press("进入拆解工作台");
   await a.waitFor("查看拆书结果");
   await a.wait(320);
-  await a.press("历史章节卡与报告");
+  await a.press("查看拆书结果");
   await a.waitFor("1–20 / 23");
   await a.waitFor("谁在等这班早已停开的船？");
   await a.wait(350);

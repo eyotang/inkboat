@@ -29,7 +29,7 @@ test("第一本生成时导入第二本，两个项目同时拆解并回读磁�
   await a.press("id:studyBatch");
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 2");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("选择文件");
   await a.waitFor("项目已创建");
   await a.waitFor("《潮声》正在后台拆解");
@@ -39,7 +39,7 @@ test("第一本生成时导入第二本，两个项目同时拆解并回读磁�
   await a.press("继续拆解");
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("《潮声》正在后台拆解");
   await a.waitFor("《星火》正在后台拆解");
   await shot("tasks");

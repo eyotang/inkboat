@@ -65,6 +65,7 @@ test("拆书章节索引等待原生锁后续建，格式错误后重新排队",
   expect(q.attempts).toBe(1);
   await a.wait(230);
   await a.screenshot("./retry.png");
+  await press("id:studyMore");
   await press("节奏与对比");
   await a.waitFor("继续索引");
   await a.wait(350);

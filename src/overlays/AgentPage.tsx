@@ -1,3 +1,4 @@
+import { SidebarToggle } from "../ui/SidebarToggle";
 import { interfaceFont } from "../ui/typography";
 import { createTaskPane, AgentTaskPane } from "./AgentTaskPane";
 import { threadEvent } from "../core/threadGroups";
@@ -309,17 +310,13 @@ export function AgentPage(p: Props) {
           ) : null}
         </View>
       </View>
-      <Button
+      <SidebarToggle
         testID="agent-sidebar-toggle"
-        accessibilityLabel={sidebar() ? "收起对话列表" : "展开对话列表"}
-        onPress={toggle}
-        class={
-          "absolute left-4 top-3 w-9 h-9 items-center justify-center rounded-md hover:bg-[#90795a12]" +
-          feedback
-        }
-      >
-        <Glyph name="sidebar" size={18} color={theme().secondary} />
-      </Button>
+        label={sidebar() ? "收起对话列表" : "展开对话列表"}
+        toggle={toggle}
+        position="absolute left-4 top-3"
+        color={theme().secondary}
+      />
     </View>
   );
 }

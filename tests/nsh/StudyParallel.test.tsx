@@ -46,7 +46,7 @@ async function launch(delays: number[]) {
   await a.press("id:studyBatch");
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 2");
-  await a.press("返回");
+  await a.press("新建拆书");
   return a;
 }
 test("两本书交错生成，下一章和调用账本仍归原书，后台结束不覆盖当前进度", async () => {
@@ -59,7 +59,7 @@ test("两本书交错生成，下一章和调用账本仍归原书，后台结�
   await a.press("继续拆解");
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.waitFor("《潮声》正在后台拆解");
   await a.waitFor("《星火》正在后台拆解");
   await a.press("拆书历史");
@@ -95,12 +95,12 @@ test("返回另一个正在处理的项目只取消该书，其他项目继续",
   await a.press("继续拆解");
   await a.press("确认拆解");
   await a.waitFor("正在生成 1 / 1");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("id:studyTask-1");
   await a.waitFor("正在生成 1 / 2");
   await a.press("停止拆解");
   await a.waitFor("已取消，保留已完成的章节卡");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("id:studyTask-2");
   await a.waitFor("生成结果1");
   await a.wait(1400);
@@ -147,10 +147,12 @@ test("同时生成时退出，两本保留断点，重开时均不自动请求",
   await b.waitFor("共 2 条记录");
   expect(b.texts().filter((t) => t === "失败").length).toBe(2);
   await b.press("继续拆书 · 潮声");
+  await b.press("id:studyMore");
   await b.waitFor("预览续拆 2 章");
-  await b.press("返回");
-  await b.press("拆书历史");
+  await b.press("id:studySwitch");
+  await b.waitFor("id:studySearch");
   await b.press("继续拆书 · 星火");
+  await b.press("id:studyMore");
   await b.waitFor("预览续拆 1 章");
   expect(b.requests().length).toBe(0);
 });

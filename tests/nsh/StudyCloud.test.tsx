@@ -66,7 +66,7 @@ async function start(historyOnly = false) {
   expect(a.requests().length).toBe(0);
   await a.type(key, token);
   await a.press(send);
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
   if (historyOnly) return a;
   await a.press("继续拆书 · 星火");

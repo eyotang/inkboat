@@ -54,6 +54,7 @@ async function interrupt(stop = false) {
   await a.waitFor("已保存");
   await a.press("id:rail-竞品拆书");
   await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.press("生成缺少的 3 章");
   await a.press("确认生成章节索引");
@@ -323,6 +324,7 @@ async function twoBooks() {
   await a.press("id:rail-竞品拆书");
   await a.press("进入拆解工作台");
   async function index() {
+    await a.press("id:studyMore");
     await a.press("节奏与对比");
     await a.press("生成缺少的 3 章");
     await a.press("确认生成章节索引");
@@ -330,7 +332,7 @@ async function twoBooks() {
   await index();
   await a.waitUntil(() => a.requests().length === 1);
   await a.press("id:closeStudyPacing");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("拆书历史");
   await a.press("继续拆书 · 春雨");
   await index();
@@ -351,7 +353,7 @@ test("两本书手动提交的索引共享模型通道，取消排队只清除�
 test("停止先提交的索引自动接续后一本，丢弃第一本未返回结果", async () => {
   const a = await twoBooks();
   await a.press("id:closeStudyPacing");
-  await a.press("返回");
+  await a.press("新建拆书");
   await a.press("id:studyTask-1");
   await a.press("停止后续生成并丢弃本次返回");
   await a.waitUntil(() => !a.storage()[queueKey(2)]);
@@ -376,7 +378,8 @@ test("拆书材料预览期间巡检不重放，取消续建后跨过巡检周�
   await a.waitFor("已保存");
   await a.wait(650);
   await a.press("id:rail-竞品拆书");
-  if (!a.shows("节奏与对比")) await a.press("进入拆解工作台");
+  if (!a.shows("id:studyMore")) await a.press("进入拆解工作台");
+  await a.press("id:studyMore");
   await a.press("节奏与对比");
   await a.waitFor("继续索引");
   await a.press("生成缺少的 3 章");

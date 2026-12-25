@@ -93,9 +93,7 @@ function Directory(
     >
       <View class="flex-row items-center gap-2">
         <Text class={"flex-1 " + heading}>目录</Text>
-        <Text class={subtle}>
-          {d.counts()[1].total}/{d.rows().length}
-        </Text>
+        <Text class={subtle}>{d.rows().length} 章</Text>
       </View>
       {!d.expanded() ? (
         <View class="flex-row flex-wrap gap-1">
@@ -217,17 +215,20 @@ function Directory(
           </Each>
         </View>
       </Scroll>
-      <Text testID="studyEstimate" class={subtle}>
-        {caption().summary}
-      </Text>
-      <Action
-        compact
-        testID="studyBatch"
-        tone="primary"
-        label={caption().label}
-        disabled={!d.next().length || m.running()}
-        run={() => m.prepare("next")}
-      />
+      {d.next().length > 1 ? (
+        <>
+          <Text testID="studyEstimate" class={subtle}>
+            {caption().summary}
+          </Text>
+          <Action
+            compact
+            testID="studyBatch"
+            label={caption().label}
+            disabled={!d.next().length || m.running()}
+            run={() => m.prepare("next")}
+          />
+        </>
+      ) : null}
       {menu() ? (
         <TopDialog
           prompt={!!menu()?.deleting}
@@ -296,8 +297,27 @@ function Directory(
     </View>
   );
 }
+export function studySidebar() {
+  const width = signal(windowSize().width - 90);
+  const wide = () => width() >= 840;
+  const drawer = signal(false);
+  const hidden = signal(false);
+  const closeDrawer = () => drawer.set(false);
+  effect(() => {
+    if (wide()) closeDrawer();
+  });
+  return {
+    width,
+    wide,
+    closeDrawer,
+    visible: () => wide() ? !hidden() : drawer(),
+    toggle: () => wide() ? hidden.set(!hidden()) : drawer.set(!drawer()),
+  };
+}
+
 export function StudyColumns(
   p: Props & {
+    sidebar: ReturnType<typeof studySidebar>;
     taskHeight: number;
     notice: string;
     review: () => JSX.Element;
@@ -306,9 +326,9 @@ export function StudyColumns(
   const m = p.app.studio.breakdown,
     chapters = () => p.app.session.b().chapters;
   const number = () => chapters().indexOf(m.current()) + 1;
-  const width = signal(windowSize().width - 90);
+  const { width, wide, visible, closeDrawer } = p.sidebar;
   const split = () => width() >= 600;
-  const side = () => width() >= 840;
+  const drawer = () => !wide() && visible();
   const tab = signal("正文");
   let insights: ScrollRef | undefined;
   const reviewing = () =>
@@ -316,6 +336,7 @@ export function StudyColumns(
   const processing = () => m.processing() && !m.indexing();
   effect(() => {
     if (!reviewing()) return;
+    closeDrawer();
     tab.set("解析");
     insights?.scrollTo({ y: 0, animated: false });
   });
@@ -344,7 +365,7 @@ export function StudyColumns(
       375,
       windowSize().height -
         p.taskHeight -
-        (p.app.palette.fromHome() ? 238 : 318),
+        (p.app.palette.fromHome() ? 152 : 232),
     );
   const analysis = () => m.item()?.analysis;
   const nodes = () => analysis()?.outline ?? [];
@@ -392,26 +413,17 @@ export function StudyColumns(
         count={m.plan().count}
         failed={m.directory.counts()[3].total}
       />
-      {m.directory.expanded() || m.directory.resumable().length ? (
-        <StudyIndex app={p.app} expandedOnly />
-      ) : null}
-      {!side() ? (
+      {m.directory.expanded() ? <StudyIndex app={p.app} expandedOnly /> : null}
+      {!split() && !drawer() ? (
         <View class="flex-row gap-2">
-          {(split() ? ["目录", "正文"] : ["目录", "正文", "解析"]).map(
-            (name) => (
-              <Action
-                compact
-                label={name}
-                tone={
-                  tab() === name ||
-                  (split() && tab() === "解析" && name === "正文")
-                    ? "primary"
-                    : undefined
-                }
-                run={() => tab.set(name)}
-              />
-            ),
-          )}
+          {["正文", "解析"].map((name) => (
+            <Action
+              compact
+              label={name}
+              tone={tab() === name ? "primary" : undefined}
+              run={() => tab.set(name)}
+            />
+          ))}
         </View>
       ) : null}
       <View
@@ -422,11 +434,11 @@ export function StudyColumns(
           (split() ? " flex-row" : "")
         }
       >
-        {side() || tab() === "目录" ? (
+        {visible() ? (
           <Directory
             app={p.app}
             width={
-              side()
+              wide()
                 ? width() >= 1140
                   ? 240
                   : 200
@@ -435,7 +447,10 @@ export function StudyColumns(
                   : width() - 2
             }
             height={height()}
-            selected={() => tab.set("正文")}
+            selected={() => {
+              closeDrawer();
+              tab.set("正文");
+            }}
           />
         ) : null}
         <View
@@ -445,7 +460,7 @@ export function StudyColumns(
             height: height(),
             flexDirection: "column",
             display:
-              side() || tab() === "正文" || (split() && tab() !== "目录")
+              !drawer() && (split() || tab() === "正文")
                 ? undefined
                 : "none",
           }}
@@ -458,10 +473,7 @@ export function StudyColumns(
               <Action compact label="取消高亮" run={() => clear()} />
             ) : null}
           </View>
-          <Text class={subtle}>
-            已拆解节点：{nodes().length} 个
-            {chosen() ? " · " + chosen()!.title : ""}
-          </Text>
+          {chosen() ? <Text class={subtle}>{chosen()!.title}</Text> : null}
           <Each of={[m.current()]} key={(chapter) => chapter}>
             {() => (
               <List
@@ -531,13 +543,13 @@ export function StudyColumns(
           testID="studyInsights"
           style={{
             width: split()
-              ? !side() && tab() === "目录"
+              ? drawer()
                 ? width() - 262
                 : Math.min(360, Math.max(276, Math.round(width() * 0.32)))
               : undefined,
             height: height(),
             flexDirection: "column",
-            display: split() || tab() === "解析" ? undefined : "none",
+            display: split() || (!drawer() && tab() === "解析") ? undefined : "none",
           }}
         >
           <View class="flex-row items-center gap-2">
@@ -546,7 +558,7 @@ export function StudyColumns(
             {analysis() && !reviewing() ? (
               <Action
                 compact
-                label="预览重新拆解本章"
+                label="重新拆解"
                 disabled={m.running()}
                 run={() => m.prepare("chapter")}
               />
@@ -575,7 +587,7 @@ export function StudyColumns(
               ) : null}
             </View>
           ) : null}
-          {!reviewing() ? (
+          {!reviewing() && analysis() ? (
             <Text class={subtle}>
               节点 {nodes().length} · 细纲{" "}
               {m.item()?.retained
@@ -602,25 +614,14 @@ export function StudyColumns(
               {!analysis() ? (
                 reviewing() ? null : (
                   <View class="p-3 gap-2 rounded-lg bg-[#998e7816]">
-                    <Text class={accent}>剧情细纲</Text>
                     <Text class={ink}>{status()}</Text>
-                    <Text class={accent}>关键节点拆解</Text>
-                    {!m.item()?.output && m.item() ? (
+                    {!m.item()?.output && m.item() && !m.running() ? (
                       <Text class={subtle}>
-                        拆解后可查看情节转折、人物关系和伏笔，点击节点定位原文。
+                        点击「继续拆解」查看本章细纲和关键节点。
                       </Text>
                     ) : null}
                     {m.item()?.output ? (
                       <StudyText text={m.item()?.output ?? ""} />
-                    ) : null}
-                    {m.item() ? (
-                      <Action
-                        label="拆解本章"
-                        compact
-                        tone="primary"
-                        disabled={m.running()}
-                        run={() => m.prepare("chapter")}
-                      />
                     ) : null}
                   </View>
                 )
