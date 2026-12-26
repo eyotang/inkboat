@@ -297,11 +297,10 @@ function Directory(
     </View>
   );
 }
-export function studySidebar() {
+export function chapterDirectory() {
   const width = signal(windowSize().width - 90);
   const wide = () => width() >= 840;
   const drawer = signal(false);
-  const hidden = signal(false);
   const closeDrawer = () => drawer.set(false);
   effect(() => {
     if (wide()) closeDrawer();
@@ -310,14 +309,14 @@ export function studySidebar() {
     width,
     wide,
     closeDrawer,
-    visible: () => wide() ? !hidden() : drawer(),
-    toggle: () => wide() ? hidden.set(!hidden()) : drawer.set(!drawer()),
+    visible: () => wide() || drawer(),
+    toggle: () => drawer.set(!drawer()),
   };
 }
 
 export function StudyColumns(
   p: Props & {
-    sidebar: ReturnType<typeof studySidebar>;
+    directory: ReturnType<typeof chapterDirectory>;
     taskHeight: number;
     notice: string;
     review: () => JSX.Element;
@@ -326,7 +325,7 @@ export function StudyColumns(
   const m = p.app.studio.breakdown,
     chapters = () => p.app.session.b().chapters;
   const number = () => chapters().indexOf(m.current()) + 1;
-  const { width, wide, visible, closeDrawer } = p.sidebar;
+  const { width, wide, visible, closeDrawer } = p.directory;
   const split = () => width() >= 600;
   const drawer = () => !wide() && visible();
   const tab = signal("正文");

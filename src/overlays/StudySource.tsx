@@ -14,7 +14,7 @@ import {
   View,
   windowSize,
 } from "nsh";
-import { Button, Dialog } from "nsh/base";
+import { Button } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { bookLabel } from "../core/identity";
 import { Action, dark, feedback } from "../ui/Action";
@@ -212,18 +212,9 @@ export function StudyHistory(p: Props & { close: () => void; query: Signal<strin
     deletion.set(null);
   }
   return (
-    <Dialog
-      open={!p.app.remote.pending()}
-      accessibilityLabel="拆书历史"
-      class="m-auto rounded-xl shadow-lg bg-[#fffefa] dark:bg-[#2a2724]"
-      backdropClass="bg-[#00000055]"
-      style={{ width: Math.min(720, windowSize().width - 28) }}
-      onOpenChange={(e) => {
-        if (!e.open && !p.app.remote.pending()) p.close();
-      }}
-    >
+    <View class={card}>
       <View class="flex-row gap-3 items-center px-6 py-4 border-b border-[#998e7838]">
-        <Text class={"flex-1 " + heading}>拆书历史</Text>
+        <Text class={"flex-1 " + heading}>拆书记录</Text>
         <Button
           accessibilityLabel="关闭拆书历史"
           class="w-7 h-7 rounded-md items-center justify-center hover:bg-[#998e781a]"
@@ -329,7 +320,7 @@ export function StudyHistory(p: Props & { close: () => void; query: Signal<strin
           </List>
         )}
       </View>
-    </Dialog>
+    </View>
   );
 }
 
@@ -350,7 +341,7 @@ export function StudyProgress(p: { app: ApplicationState; done: number; count: n
   );
 }
 
-export function StudySource(p: Props & { browse: () => void }) {
+export function StudySource(p: Props) {
   const { studio: m, session, desk } = p.app;
   const summary = m.breakdown.indexSummary;
   const drag = signal(false);
@@ -393,19 +384,6 @@ export function StudySource(p: Props & { browse: () => void }) {
             上传本地小说，AI 自动提取大纲、分析节奏爽点、总结人物关系
           </Text>
         </View>
-        <Button
-          class={
-            "flex-row items-center self-start gap-2 px-3 py-2 border rounded-full border-[#998e7850] bg-[#998e7811] hover:bg-[#998e7824]" +
-            feedback
-          }
-          onPress={p.browse}
-          disabled={m.studyLocked()}
-        >
-          <Glyph name="history" size={14} color={accent()} />
-          <Text class="text-sm" style={{ color: accent() }}>
-            拆书历史
-          </Text>
-        </Button>
       </View>
       {session.data().books.filter(owner=>m.breakdown.notices().has(owner)).map(owner=>
         <Text class={ink}>《{bookLabel(session.data(),owner)}》{m.breakdown.notices().get(owner)}</Text>

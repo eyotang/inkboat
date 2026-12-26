@@ -64,10 +64,14 @@ test("竞品拆书入口、三栏工作台与解析双向定位，连续阅读�
   expect(columns[0].x < columns[1].x && columns[1].x < columns[2].x).toBe(true);
   expect(columns[0].y === columns[2].y).toBe(true);
   expect(a.shows("返回")).toBe(false);
-  await a.press("收起拆书目录");
-  expect(a.shows("id:studyDirectory")).toBe(false);
+  await a.press("收起拆书侧栏");
+  expect(a.shows("id:studyNavigation")).toBe(false);
+  expect(a.shows("id:studyDirectory")).toBe(true);
   expect(a.layout("id:studyReader")!.width > columns[1].width).toBe(true);
-  await a.press("展开拆书目录");
+  await a.press("展开拆书侧栏");
+  await a.press("拆书历史");
+  await a.waitFor("id:studySearch");
+  await a.press("拆书工作台");
   expect(a.accessibility("id:studyChapter-1")?.selected).toBe(true);
   await a.type("id:studyModel", "fixture");
   await a.press("继续拆解");
@@ -447,8 +451,9 @@ test("拆解工作台保留侧栏，窄窗可打开导航，切换布局不丢�
       "studyInsights",
     ].map((id) => a.layout("id:" + id)!);
     const railWidth = width > 1024 ? 56 : 0;
-    expect(header.x).toBe(railWidth + 16);
-    expect(header.width).toBe(width - railWidth - 32);
+    const navigation = width >= 1100 ? 164 : 0;
+    expect(header.x).toBe(railWidth + 16 + navigation);
+    expect(header.width).toBe(width - railWidth - 32 - navigation);
     if (width >= 900) expect(reader.y === dir.y && reader.x > dir.x).toBe(true);
     if (width >= 780) {
       expect(panel.y === reader.y && panel.x >= reader.x + reader.width - 1).toBe(true);

@@ -6,7 +6,7 @@ import { Button, Tooltip } from "nsh/base";
 import { StudyControls } from "./StudyIndex";
 import { Glyph } from "../ui/Glyph";
 import { SidebarToggle } from "../ui/SidebarToggle";
-import { studySidebar } from "./StudyColumns";
+import { chapterDirectory } from "./StudyColumns";
 import { themes } from "../core/skin";
 import { Action, dark, feedback } from "../ui/Action";
 import { studyModelControl } from "./StudyModel";
@@ -62,7 +62,7 @@ function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
     history = signal(false),
     limit = signal(6);
   const more = signal(false);
-  const sidebar = studySidebar();
+  const directory = chapterDirectory();
   const theme = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];
   const saveStatus = () =>
     p.app.palette.fromHome() &&
@@ -72,7 +72,7 @@ function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
   effect(() => {
     if (session.b() === previousBook) return;
     previousBook = session.b();
-    sidebar.closeDrawer();
+    directory.closeDrawer();
     more.set(false);
     history.set(false);
     results.set(false);
@@ -93,12 +93,9 @@ function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
         class="flex-row flex-wrap items-center gap-2 py-1"
       >
         {chapters() ? (
-          <SidebarToggle
-            testID="study-sidebar-toggle"
-            label={sidebar.visible() ? "收起拆书目录" : "展开拆书目录"}
-            toggle={sidebar.toggle}
-            color={theme().secondary}
-          />
+          !directory.wide() ? (
+            <Action compact label={directory.visible() ? "关闭章节目录" : "展开拆书目录"} run={directory.toggle} />
+          ) : null
         ) : (
           <Action compact label="关闭项目交换" run={() => d.change("章节卡")} />
         )}
@@ -274,7 +271,7 @@ function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
           </View>
         </StudyDrawer>
       ) : null}
-      <Breakdown app={p.app} sidebar={sidebar} />
+      <Breakdown app={p.app} directory={directory} />
       {picker.menu()}
     </View>
   );
@@ -326,26 +323,56 @@ export function StudyPage(p: Props) {
   p.app.toast.bind("studyWindowNotice", m.breakdown.windows.notice);
   cleanup(m.discardFile);
   cleanup(m.breakdown.windows.watch());
+  const collapsed = signal(false);
+  const compact = () => windowSize().width < 1100;
+  const theme = () => themes[dark() ? "dark" : p.app.desk.prefs().paperTone];
+  function closeHistory() {
+    browsing.set(false);
+    query.set("");
+    last = undefined;
+  }
   return (
-    <View class="gap-3 pb-8">
-      {work() ? (
-        <Workbench app={p.app} start={start} switchBook={browse} />
-      ) : (
-        <StudySource app={p.app} browse={browse} enter={enter} />
-      )}
-      {browsing() ? (
-        <StudyHistory
-          app={p.app}
-          enter={enter}
-          query={query}
-          resume={last}
-          close={() => {
-            browsing.set(false);
-            query.set("");
-            last = undefined;
-          }}
+    <View class={compact() ? "gap-2 pb-8" : "flex-row gap-3 pb-8"}>
+      <View
+        class={compact() ? "flex-row items-center gap-1" : "gap-2 pt-1"}
+        style={compact() ? {} : { width: collapsed() ? 36 : 152 }}
+      >
+        <SidebarToggle
+          testID="study-sidebar-toggle"
+          label={collapsed() ? "展开拆书侧栏" : "收起拆书侧栏"}
+          toggle={() => collapsed.set(!collapsed())}
+          color={theme().secondary}
         />
-      ) : null}
+        {!collapsed() ? (
+          <View testID="studyNavigation" class={compact() ? "flex-row gap-1" : "gap-1 pr-2"}>
+            {["拆书工作台", "拆书历史"].map((name, i) => (
+              <Button
+                selected={browsing() === !!i}
+                disabled={i === 1 && m.studyLocked()}
+                onPress={() => i ? browse() : browsing() && closeHistory()}
+                class={"flex-row items-center gap-2 px-3 h-10 rounded-lg " +
+                  (browsing() === !!i ? "bg-[#b66a461c]" : "hover:bg-[#998e7816]") + feedback}
+              >
+                <Glyph name={i ? "history" : "featherPointed"} size={15}
+                  color={browsing() === !!i ? theme().accent : theme().secondary} />
+                <Text class="text-sm" style={{ color: browsing() === !!i ? theme().accent : theme().secondary }}>{name}</Text>
+              </Button>
+            ))}
+          </View>
+        ) : null}
+      </View>
+      <View class={compact() ? "gap-3" : "flex-1 gap-3"}>
+        <View style={{ display: browsing() ? "none" : undefined }}>
+          {work() ? (
+            <Workbench app={p.app} start={start} switchBook={browse} />
+          ) : (
+            <StudySource app={p.app} enter={enter} />
+          )}
+        </View>
+        {browsing() && !p.app.remote.pending() ? (
+          <StudyHistory app={p.app} enter={enter} query={query} resume={last} close={closeHistory} />
+        ) : null}
+      </View>
     </View>
   );
 }

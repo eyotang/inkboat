@@ -12,7 +12,7 @@ import { StudyIndex } from "./StudyIndex";
 import { batchLimit, studyPosition } from "../core/studyWork";
 import { destination, isRemote } from "../core/providers";
 import { StudyPacing } from "./StudyPacing";
-import { StudyColumns, type studySidebar } from "./StudyColumns";
+import { StudyColumns, type chapterDirectory } from "./StudyColumns";
 
 type Props = { app: ApplicationState };
 function ChapterCards(props: Props) {
@@ -283,8 +283,8 @@ function Projects(props: Props & { workbench?: boolean }) {
     </View>
   );
 }
-export function Breakdown(p: Props & { sidebar?: ReturnType<typeof studySidebar> }) {
-  const workbench = !!p.sidebar;
+export function Breakdown(p: Props & { directory?: ReturnType<typeof chapterDirectory> }) {
+  const workbench = !!p.directory;
   const m = p.app.studio.breakdown;
   const taskHeight = signal(0);
   if (!workbench) cleanup(m.windows.watch());
@@ -353,7 +353,7 @@ export function Breakdown(p: Props & { sidebar?: ReturnType<typeof studySidebar>
           {m.view() === "章节卡" ? (
             workbench ? (
               <StudyColumns
-                sidebar={p.sidebar!}
+                directory={p.directory!}
                 app={p.app}
                 notice={notice()}
                 review={() =>
