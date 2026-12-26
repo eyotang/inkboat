@@ -1,4 +1,4 @@
-import { codeOnly } from "../core/modelProfiles";
+import { modelLabel } from "../core/modelProfiles";
 import { ModelPicker, modelRefresh } from "./ModelPicker";
 import { interfaceFont } from "../ui/typography";
 import { mentionEditing } from "./AgentMentionEditing";
@@ -335,11 +335,11 @@ export function AgentComposer(p: Props) {
                 {showName() ? (
                   <Button
                     class="flex-1"
-                    tooltip={<Tooltip>{codeOnly(selectedCode())}</Tooltip>}
+                    tooltip={<Tooltip>{modelLabel(selectedCode())}</Tooltip>}
                     onPress={() => toggle("model")}
                   >
                     <Text class={"line-clamp-1 text-xs " + ink}>
-                      {codeOnly(selectedCode())}
+                      {modelLabel(selectedCode())}
                     </Text>
                   </Button>
                 ) : (

@@ -5,7 +5,7 @@ import type { Task, Run } from "../core/writing";
 import type { ToolStep, ToolReply } from "../core/bookTools";
 import type { ModelParameters } from "../core/modelProfiles";
 
-type InferenceConfig = ModelParameters & { authorize?: Authorization };
+type InferenceConfig = ModelParameters & { authorize?: Authorization; cli?: import("../core/cliModels").CliRun };
 type WritingConfig = InferenceConfig & {
   system?: string;
   recordBook?: { localBookId: number; name: string };

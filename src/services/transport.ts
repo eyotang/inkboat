@@ -1,3 +1,5 @@
+import { cliTarget, type CliRun } from "../core/cliModels.ts";
+import { cliReply } from "./cliReply.ts";
 import { contextBudget, remotePayload } from "./modelPayload.ts";
 import { claudeBody } from "./claude.ts";
 import {
@@ -14,6 +16,7 @@ import {
 import { prefix, root } from "./compatible.ts";
 
 type Options = ModelParameters & {
+  cli?: CliRun;
   system?: string;
   workflowScene?: string;
   authorize?: Authorization;
@@ -25,13 +28,15 @@ export function inference(
   config: InferenceOptions,
   request: typeof fetch = fetch,
 ) {
+  const cliModel = cliTarget(code);
   const target = remoteTarget(code);
   const claude = target?.provider.id === "claude";
-  const { authorize, signal, workflowScene, system, ...params }: Options =
+  const { authorize, cli, signal, workflowScene, system, ...params }: Options =
     typeof config === "function" ? {} : config;
-  if (isRemote(code) && (!target || !authorize)) throw Error("云端模型未授权");
+  if (isRemote(code) && (!(target || (cli && cliModel)) || !authorize))
+    throw Error("云端模型未授权");
   if (!validModel(code)) throw Error("模型名无效");
-  const compatible = !!target || code.trim().startsWith(prefix);
+  const compatible = !!cliModel || !!target || code.trim().startsWith(prefix);
   const issue = parameterError(params, compatible, target?.provider.id);
   if (issue) throw Error(issue);
   // A remote route adds provider-specific fields just before review. Do not
@@ -47,6 +52,11 @@ export function inference(
       const parsed = JSON.parse(body);
       contextBudget(parsed, params.context);
       body = JSON.stringify(parsed);
+    }
+    if (cliModel) {
+      if (!cli || !authorize || endpoint !== root + "/v1/chat/completions")
+        throw Error("CLI 模型不可用");
+      return cliReply(code, body, cli, authorize, abort);
     }
     if (target) {
       // Resolve only fixed presets. No host or API token comes from the library.
@@ -73,7 +83,11 @@ export function inference(
     });
   }
   return {
-    model: target ? prefix + target.model : code,
+    model: cliModel
+      ? prefix + cliModel.model
+      : target
+        ? prefix + target.model
+        : code,
     params: target ? common : params,
     signal,
     workflowScene,

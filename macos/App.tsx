@@ -1,5 +1,5 @@
 import { Application } from "nsh/desktop";
-import { DesktopUpdater } from "inkboat-updater";
+import { CliModels, DesktopUpdater } from "inkboat-updater";
 // The macOS build injects the linked NSH module at the composition root.
 import { desktop } from "./src/platform/desktop";
 import { PiRuntime, RankExport, ReportExport, BackupFolder, LibraryLock, StudyLock } from "inkboat-native";
@@ -12,6 +12,7 @@ desktop.libraryLock = LibraryLock;
 desktop.studyLock = StudyLock;
 desktop.saveStudyMarkdown = (name, text) => ReportExport.save(name, text);
 desktop.saveRankCsv = (name, csv) => RankExport.save(name, csv);
+desktop.cli = CliModels;
 desktop.updater = {
   begin: DesktopUpdater.begin,
   receive: DesktopUpdater.receive,

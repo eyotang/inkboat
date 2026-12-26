@@ -225,6 +225,10 @@ func serve() error {
 	return nil
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--cli" {
+		cliMain()
+		return
+	}
 	if err := serve(); err != nil {
 		emit(map[string]string{"error": err.Error()})
 	}

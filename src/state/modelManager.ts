@@ -12,6 +12,7 @@ import {
   type ModelProfile,
 } from "../core/modelProfiles";
 import { sdCode, type ImageProfile } from "../core/imageModels";
+import { cliTarget } from "../core/cliModels";
 import { remoteTarget, DeclinedRequest } from "../core/providers";
 import type { ApplicationState } from "./application";
 export type ModelKind = "text" | "image";
@@ -22,6 +23,8 @@ export type ModelRow = (
 export const rowKey = (row: ModelRow) => row.scene + "-" + row.index;
 const identity = (row: ModelRow) => row.scene + "\n" + row.profile.code;
 export function modelDetails(code: string) {
+  const cli = cliTarget(code);
+  if (cli) return { model: cli.model, base: cli.url, provider: cli.provider.id, name: cli.provider.name };
   const target = remoteTarget(code);
   const local =
     code === sdCode
@@ -81,6 +84,17 @@ export async function refreshConnection(
     count ? "已拉取 " + count + " 个模型" : m.message(),
     count ? "success" : "warning",
   );
+}
+
+export async function discoverCli(app: ApplicationState) {
+  const profiles = app.models.profiles;
+  if (profiles.cliBusy()) return;
+  try {
+    const count = await profiles.refreshCli();
+    app.toast.show("modelNotice", count ? "已发现 " + count + " 个 CLI 模型" : "未发现可用模型，请检查 CLI 安装和登录", count ? "success" : "warning");
+  } catch {
+    app.toast.show("modelNotice", "CLI 读取失败，请检查安装和登录", "warning");
+  }
 }
 
 export function providerConnections(app: ApplicationState) {

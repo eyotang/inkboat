@@ -1,17 +1,26 @@
+import { cliTarget } from "./cliModels.ts";
 import { isRemote, remoteTarget, type Provider } from "./providers.ts";
 import { extraParameters } from "./modelExtras.ts";
 // Saved locally, separate from the manuscript and its exchange formats.
 export const compatiblePrefix = "[v1] ";
 export const modelProbe = "连接测试，请只回复“连接成功”。";
 export const interfaceLabel = (code: string) =>
+  cliTarget(code)?.provider.name ??
   remoteTarget(code)?.provider.name ??
   (code.startsWith(compatiblePrefix) ? "OpenAI 兼容" : "Ollama");
 export const codeOnly = (code: string) =>
+  cliTarget(code)?.model ??
   remoteTarget(code)?.model ??
   code
     .trim()
     .replace(/^\[v1\] /, "")
     .trim();
+export function modelLabel(code: string) {
+  const cli = cliTarget(code);
+  return cli
+    ? (cli.model === "default" ? "默认" : cli.model) + " · " + cli.provider.name
+    : codeOnly(code);
+}
 export function modelCode(code: string, compatible: boolean) {
   const value = codeOnly(code);
   return value && compatible ? compatiblePrefix + value : value;
@@ -23,7 +32,7 @@ export const canonicalModel = (code: string) =>
 export function validModel(code: string) {
   if (typeof code !== "string" || /[\r\n]|cloud|:\/\//i.test(code))
     return false;
-  if (isRemote(code)) return !!remoteTarget(code);
+  if (isRemote(code)) return !!cliTarget(code) || !!remoteTarget(code);
   const name = codeOnly(code);
   return (
     !!name &&

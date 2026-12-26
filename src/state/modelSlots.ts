@@ -1,3 +1,4 @@
+import { cliTarget } from "../core/cliModels";
 import {
   mergeModels,
   validateBank,
@@ -80,6 +81,8 @@ export function modelSlots(
   ]).then(() => {
     sync();
     pending.set(false);
+    if (profiles.cliAvailable && all.some((scene) => cliTarget(scene.saved())))
+      void profiles.refreshCli().catch(() => message.set("请重新发现 CLI 模型"));
   });
   effect(() => {
     if (!pending()) sync();

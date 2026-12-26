@@ -17,7 +17,7 @@ export function RequestReview(p: { review: Review }) {
   const valid = () =>
     value().length
       ? /^[!-~]{1,4096}$/.test(value().trim())
-      : review.saved || review.temporary;
+      : review.cli || review.saved || review.temporary;
   cleanup(
     keymap.bind(
       { escape: review.cancel },
@@ -70,6 +70,11 @@ export function RequestReview(p: { review: Review }) {
             )}
           </View>
         </Scroll>
+        {review.cli ? (
+          <Text class="text-sm dark:text-white">
+            使用 CLI 当前登录的账号和服务配置，可能消耗订阅额度。砚舟不读取登录密钥。
+          </Text>
+        ) : (<>
         <Text class="text-sm dark:text-white">
           API Key ·{" "}
           {review.temporary
@@ -88,6 +93,7 @@ export function RequestReview(p: { review: Review }) {
           placeholder="输入服务商的 API Key"
           onChange={(e) => value.set(e.value)}
         />
+        </>)}
         <View class="flex-row flex-wrap gap-2 items-center">
           {review.canRemember ? (
             <Action

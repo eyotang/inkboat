@@ -4,6 +4,7 @@ import {
   DeclinedRequest,
   validApiKey,
 } from "../core/providers";
+import { cliCode, cliGroups, cliNames, cliRequest, cliTarget, type CliGroup } from "../core/cliModels";
 import type { ProviderCatalog } from "./providerCatalog";
 import { computed, signal, cleanup } from "nsh";
 import {
@@ -79,6 +80,32 @@ export function createModelProfiles(
     })
     .finally(() => loading.set(false));
 
+  const cliGroupsFound = signal<CliGroup[]>([]);
+  const cliBusy = signal(false);
+  const cliAbort = new AbortController();
+  cleanup(() => cliAbort.abort());
+  let fetching: Promise<number | undefined> | undefined;
+  function refreshCli() {
+    return fetching ??= scanCli().finally(() => { fetching = undefined; });
+  }
+  async function scanCli() {
+    if (!disk.cli || cliBusy()) return;
+    cliBusy.set(true);
+    try {
+      const bridge = disk.cli;
+      const read = () => cliRequest(bridge, cliAbort.signal);
+      // Retry a cold helper launch once. Never replay a generation request.
+      const groups = cliGroups(await read().catch(async () => {
+        cliAbort.signal.throwIfAborted();
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return read();
+      }));
+      cliGroupsFound.set(groups);
+      return groups.reduce((sum, group) => sum + group.models.length, 0);
+    } finally {
+      cliBusy.set(false);
+    }
+  }
   const options = computed(() => {
     const rows = new Map(list().map((row) => [row.code, row]));
     for (const [code, source] of catalog?.sources() ?? []) {
@@ -88,6 +115,12 @@ export function createModelProfiles(
         code, name: codeOnly(code), enabled: true,
         parameters: owner?.parameters ?? {}, wait: owner?.wait ?? 120,
       });
+    }
+    for (const group of cliGroupsFound()) {
+      for (const model of group.models) {
+        const code = cliCode(group.provider,model);
+        rows.set(code,{code, name: cliNames[group.provider]+" · "+model, enabled:true, parameters:{}, wait:300});
+      }
     }
     return [...rows.values()];
   });
@@ -199,10 +232,17 @@ export function createModelProfiles(
     await ready;
     if (loading() || !code || !enabled(code))
       throw Error("模型已禁用或配置不可用");
+    const bridge = disk.cli;
+    const cli = cliTarget(code);
+    if (cli && bridge && !cliGroupsFound().length) await refreshCli();
+    if (cli && (!bridge || !cliGroupsFound().some(g=>g.provider===cli.provider.id && g.models.includes(cli.model)))) throw Error("请先在模型管理发现 CLI 模型");
     // Scene-specific sampling can override the profile but never the gate.
     return {
       ...find(code)?.parameters,
       ...options,
+      cli: cli && bridge
+        ? (prompt: string, signal = cliAbort.signal) => cliRequest(bridge, signal, code, prompt)
+        : undefined,
       authorize: isRemote(code) ? authorize : undefined,
     };
   }
@@ -380,6 +420,8 @@ export function createModelProfiles(
     };
   }
   return {
+    cliAvailable: !!disk.cli,
+    cliGroupsFound, cliBusy, refreshCli,
     prepareRestore,
     services,
     bindSlots,

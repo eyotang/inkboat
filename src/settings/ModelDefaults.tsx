@@ -1,7 +1,8 @@
-import { codeOnly } from "../core/modelProfiles";
+import { cliNames } from "../core/cliModels";
+import { modelLabel } from "../core/modelProfiles";
 import { View, Text, windowSize, fontScale, signal } from "nsh";
 import { Select, Button } from "nsh/base";
-import { modelDetails, type Manager } from "../state/modelManager";
+import { discoverCli, modelDetails, type Manager } from "../state/modelManager";
 import type { ApplicationState } from "../state/application";
 import { CenterTheme, centerSerif as serif } from "./CenterParts";
 import { Glyph, type IconName } from "../ui/Glyph";
@@ -84,7 +85,7 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
   const saved = () => slots.saved(id);
   const fallback = follow(id);
   const resolveName = (code: string) =>
-    codeOnly(code);
+    modelLabel(code);
   const empty = () => {
     if (id === "workflow_book") return "未设置";
     const name = resolveName(actual());
@@ -102,7 +103,7 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
         : "不指定时自动用列表里第一个启用的" + kind + "模型";
   const items = () => [
     { value: "", title: empty() },
-    ...rows().map((r) => ({ value: r.code, title: codeOnly(r.code) })),
+    ...rows().map((r) => ({ value: r.code, title: modelLabel(r.code) })),
   ];
   const selected = () =>
     items().find((entry) => entry.value && entry.value === saved());
@@ -234,6 +235,7 @@ function DefaultOption(p: ModelProps & { definition: Slot }) {
 }
 export function ModelDefaults(p: ModelProps) {
   const c = CenterTheme(),
+    profiles = p.app.models.profiles,
     m = p.m;
   const size = () =>
     windowSize().width <= 920
@@ -280,6 +282,20 @@ export function ModelDefaults(p: ModelProps) {
             </Text>
           ) : null}
         </View>
+        {profiles.cliAvailable ? (
+          <Button
+            testID="models-cli"
+            accessibilityLabel="发现 CLI 模型"
+            class={"border rounded-md h-[30px] px-2 justify-center hover:opacity-75" + feedback}
+            style={{borderColor:c().edge}}
+            disabled={profiles.cliBusy()}
+            onPress={() => void discoverCli(p.app)}
+          >
+            <Text class="text-xs" style={{ ...serif, color: c().muted }}>
+              {profiles.cliBusy() ? "发现中…" : profiles.cliGroupsFound().length ? "刷新 CLI" : "发现 CLI"}
+            </Text>
+          </Button>
+        ) : null}
         <Button
           class={
             "border rounded-md h-[30px] w-[50px] items-center justify-center hover:opacity-75" +
@@ -296,6 +312,15 @@ export function ModelDefaults(p: ModelProps) {
           </Text>
         </Button>
       </View>
+      {profiles.cliGroupsFound().length ? (
+        <View class="flex-row flex-wrap gap-3 mb-3">
+          {profiles.cliGroupsFound().map(group => (
+            <Text class="text-xs" style={{...serif,color:c().muted}}>
+              {cliNames[group.provider]} · {group.status === "missing" ? "未安装" : group.status === "ready" ? group.models.length + " 个模型" : "未获取列表，请检查登录"}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {grid(primary)}
       <View
         class="mt-[15px] pt-2.5 border-t mb-[10px] flex-row items-center gap-2"

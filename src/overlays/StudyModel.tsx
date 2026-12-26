@@ -9,7 +9,7 @@ import {
   type ViewRef,
 } from "nsh";
 import { Button, Input, Tooltip } from "nsh/base";
-import { codeOnly, interfaceLabel } from "../core/modelProfiles";
+import { modelLabel, codeOnly, interfaceLabel } from "../core/modelProfiles";
 import type { ApplicationState } from "../state/application";
 import { dark, feedback } from "../ui/Action";
 import { Glyph } from "../ui/Glyph";
@@ -110,7 +110,7 @@ export function studyModelControl(app: ApplicationState, index = false) {
           >
             <Glyph name="sliders" size={14} color={muted()} />
             <Text class={"flex-1 line-clamp-1 text-sm " + ink}>
-              {codeOnly(selected())}
+              {modelLabel(selected())}
             </Text>
           </Button>
         )}

@@ -1,10 +1,12 @@
 import { cleanup, computed, signal, Scroll, Text, View } from "nsh";
 import { Button, Input, Tooltip } from "nsh/base";
-import { codeOnly, interfaceLabel } from "../core/modelProfiles";
+import { cliTarget } from "../core/cliModels";
+import { modelLabel, codeOnly, interfaceLabel } from "../core/modelProfiles";
 import { isRemote } from "../core/providers";
 import { themes } from "../core/skin";
 import type { ApplicationState } from "../state/application";
 import {
+  discoverCli,
   providerConnections,
   refreshProviders,
   refreshConnection,
@@ -76,13 +78,24 @@ export function ModelPicker(p: Props) {
     { models } = app;
   const theme = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const query = signal("");
-  const local = signal(false);
+  const source = signal<"all" | "local" | "cli">("all");
+  const local = () => source() === "local";
+  const cli = () => source() === "cli";
   const expanded = signal(false);
 
   const localRefresh = () => local() || !providerConnections(app).length;
-  const busy = () => (localRefresh() ? models.busy() : p.refreshing());
+  const busy = () =>
+    cli()
+      ? models.profiles.cliBusy()
+      : localRefresh()
+        ? models.busy()
+        : p.refreshing();
   const refreshLabel = () =>
-    localRefresh() ? "刷新本地模型" : "刷新供应商模型";
+    cli()
+      ? "刷新 CLI 模型"
+      : localRefresh()
+        ? "刷新本地模型"
+        : "刷新供应商模型";
   const codes = computed(() => [
     ...models.profiles
       .options()
@@ -94,22 +107,26 @@ export function ModelPicker(p: Props) {
     const q = query().trim().toLowerCase();
     return codes().filter(
       (code) =>
+        (!cli() || !!cliTarget(code)) &&
         (!local() || !isRemote(code)) &&
         (codeOnly(code) + " " + interfaceLabel(code)).toLowerCase().includes(q),
     );
   });
   const visible = computed(() => {
     const all = matches();
-    if (expanded() || query().trim() || all.length <= 6) return all;
-    const first = all.slice(0, 6);
+    const limit = all.slice(0, 6).some((code) => cliTarget(code)) ? 4 : 6;
+    if (expanded() || query().trim() || all.length <= limit) return all;
+    const first = all.slice(0, limit);
     if (all.includes(p.selected()) && !first.includes(p.selected()))
-      first[5] = p.selected();
+      first[limit - 1] = p.selected();
     return first;
   });
-  function toggleLocal() {
-    local.set(!local());
+  function toggleSource(next: "local" | "cli") {
+    source.set(source() === next ? "all" : next);
     query.set("");
     expanded.set(false);
+    if (cli() && !models.profiles.cliGroupsFound().length)
+      void discoverCli(app);
     if (local() && !models.rows().length && !models.busy())
       void refreshConnection(app);
   }
@@ -142,7 +159,9 @@ export function ModelPicker(p: Props) {
             placeholderColor: theme().secondary,
             backgroundColor: "transparent",
           }}
-          placeholder={local() ? "搜索本地…" : "搜索模型…"}
+          placeholder={
+            cli() ? "搜索 CLI…" : local() ? "搜索本地…" : "搜索模型…"
+          }
           value={query()}
           onChange={(e) => query.set(e.value)}
         />
@@ -152,7 +171,11 @@ export function ModelPicker(p: Props) {
           disabled={busy()}
           tooltip={<Tooltip>{refreshLabel()}</Tooltip>}
           onPress={() =>
-            void (localRefresh() ? refreshConnection(app) : p.refresh())
+            void (cli()
+              ? discoverCli(app)
+              : localRefresh()
+                ? refreshConnection(app)
+                : p.refresh())
           }
         >
           <Glyph
@@ -168,6 +191,10 @@ export function ModelPicker(p: Props) {
             <Button
               testID={p.prefix + "-option-" + code}
               class={row}
+              accessibilityLabel={
+                cliTarget(code) ? modelLabel(code) : codeOnly(code)
+              }
+              style={{ height: cliTarget(code) ? 44 : 32 }}
               selected={p.selected() === code}
               tooltip={
                 <Tooltip>
@@ -176,12 +203,24 @@ export function ModelPicker(p: Props) {
               }
               onPress={() => p.choose(code)}
             >
-              <Text
-                class="flex-1 line-clamp-1"
-                style={{ ...font, color: theme().ink }}
-              >
-                {codeOnly(code)}
-              </Text>
+              <View class="flex-1 justify-center">
+                <Text
+                  class="line-clamp-1"
+                  style={{ ...font, color: theme().ink }}
+                >
+                  {cliTarget(code)?.model === "default"
+                    ? "默认"
+                    : codeOnly(code)}
+                </Text>
+                {cliTarget(code) ? (
+                  <Text
+                    class="line-clamp-1"
+                    style={{ ...font, fontSize: 11, color: theme().secondary }}
+                  >
+                    {interfaceLabel(code)}
+                  </Text>
+                ) : null}
+              </View>
               {p.selected() === code ? (
                 <Text style={{ color: theme().secondary, fontSize: 14 }}>
                   ✓
@@ -198,9 +237,11 @@ export function ModelPicker(p: Props) {
                 ? "正在读取…"
                 : query().trim()
                   ? "没有匹配的模型"
-                  : local()
-                    ? "暂无本地模型"
-                    : "暂无可用模型"}
+                  : cli()
+                    ? "未发现模型，请检查 CLI 登录"
+                    : local()
+                      ? "暂无本地模型"
+                      : "暂无可用模型"}
             </Text>
           ) : null}
           {matches().length > visible().length ? (
@@ -217,16 +258,33 @@ export function ModelPicker(p: Props) {
         class="flex-row items-center border-t h-9 px-1"
         style={{ borderColor: theme().inputBorder }}
       >
-        <Button class={row + " flex-1"} onPress={toggleLocal}>
+        <Button class={row + " flex-1"} onPress={() => toggleSource("local")}>
           <Glyph
             name={local() ? "angleLeft" : "laptop"}
             size={12}
             color={theme().secondary}
           />
           <Text class="text-xs" style={{ color: theme().secondary }}>
-            {local() ? "全部模型" : "本地模型"}
+            {models.profiles.cliAvailable
+              ? local()
+                ? "全部"
+                : "本地"
+              : local()
+                ? "全部模型"
+                : "本地模型"}
           </Text>
         </Button>
+        {models.profiles.cliAvailable ? (
+          <Button
+            class={row}
+            accessibilityLabel="CLI 模型"
+            onPress={() => toggleSource("cli")}
+          >
+            <Text class="text-xs" style={{ color: theme().secondary }}>
+              {cli() ? "全部" : "CLI"}
+            </Text>
+          </Button>
+        ) : null}
         {p.reset ? (
           <Button
             class={tool}

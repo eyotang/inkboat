@@ -1,3 +1,4 @@
+import { cliTarget } from "../core/cliModels";
 import { createProviderCatalog } from "./providerCatalog";
 import { savePreferences, type ModelEdit } from "./modelPreference";
 import { imageListUrl, remoteImageTarget } from "../core/imageModels";
@@ -11,6 +12,7 @@ import {
 } from "../core/providers";
 
 type Review = {
+  cli: boolean;
   study?: string;
   waiting: () => number;
   present: () => void;
@@ -183,7 +185,7 @@ export function createRemote(
         ? remoteListTarget(code)
         : endpoint
           ? remoteImageTarget(code)
-          : remoteTarget(code);
+          : cliTarget(code) ?? remoteTarget(code);
     const temp = temporaryKey?.trim();
     if (temp && !validApiKey(temp))
       return Promise.reject(new DeclinedRequest());
@@ -234,6 +236,7 @@ export function createRemote(
         }
       }
       const review: Review = {
+        cli: !!cliTarget(code),
         study: study?.label,
         waiting,
         present() {
@@ -252,6 +255,11 @@ export function createRemote(
         cancel,
         send(key, remember) {
           if (pending() !== review || !valid()) return;
+          if (review.cli) {
+            finish();
+            resolve("");
+            return;
+          }
           const token = key.trim() || temp || tokenFor(code);
           if (!validApiKey(token)) return;
           if (remember && review.canRemember) keys.set(code, token);
