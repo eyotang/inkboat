@@ -344,7 +344,8 @@ export function StudyColumns(
     const chapter = m.processing();
     seconds.set(0);
     if (!chapter || m.indexing()) return;
-    const start = Date.now();
+    const start = m.cliProgress()?.started ?? Date.now();
+    seconds.set(Math.floor((Date.now() - start) / 1000));
     const id = setInterval(
       () => seconds.set(Math.floor((Date.now() - start) / 1000)),
       1000,
@@ -418,7 +419,9 @@ export function StudyColumns(
           {["正文", "解析"].map((name) => (
             <Action
               compact
-              label={name}
+              label={name === "解析" && m.cliProgress() && tab() !== name
+                ? "解析 · 第" + m.cliProgress()!.number + "章 " + seconds() + " 秒"
+                : name}
               tone={tab() === name ? "primary" : undefined}
               run={() => tab.set(name)}
             />
@@ -573,6 +576,12 @@ export function StudyColumns(
                 {m.processing()?.title}
               </Text>
               <Text class={subtle}>{seconds()} 秒</Text>
+              {m.cliProgress() ? (
+                <View class="w-full gap-1">
+                  <Text class={ink}>第 {m.cliProgress()!.number} 章 · 等待 {m.cliProgress()!.provider} 返回 · {m.cliProgress()!.queued} 章排队</Text>
+                  <Text class={subtle}>本章完成后显示解析，单章最多等待 5 分钟。</Text>
+                </View>
+              ) : null}
               {m.processing() !== m.current() ? (
                 <Action
                   compact
@@ -611,7 +620,7 @@ export function StudyColumns(
                 </Text>
               ) : null}
               {!analysis() ? (
-                reviewing() ? null : (
+                reviewing() || (m.cliProgress() && m.processing() === m.current()) ? null : (
                   <View class="p-3 gap-2 rounded-lg bg-[#998e7816]">
                     <Text class={ink}>{status()}</Text>
                     {!m.item()?.output && m.item() && !m.running() ? (

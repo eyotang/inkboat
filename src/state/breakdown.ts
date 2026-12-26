@@ -326,6 +326,16 @@ export function createBreakdown(
     showPacing,
     closePacing,
     processing,
+    cliProgress: () => {
+      const task = tasks.current(), chapter = processing();
+      if (!task?.cli || task.indexing || !chapter) return;
+      return {
+        provider: task.cli,
+        started: task.started(),
+        number: task.owner.chapters.indexOf(chapter) + 1,
+        queued: task.chapters.length - task.chapters.indexOf(chapter) - 1,
+      };
+    },
     continueChapter,
     repair: (abort:AbortController,progress:(text:string,committing?:boolean)=>void)=>{
       const prior=current();

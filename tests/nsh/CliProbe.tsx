@@ -29,6 +29,11 @@ desktop.cli = {
         id,
         JSON.stringify({ provider, status: "ok", text: "海边开场。" }),
       );
+    } else if (provider === "codexcli" && model === "gpt-fixture" && prompt.includes("拆书样本")) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      replies.set(id, JSON.stringify(prompt.includes("超时样本")
+        ? { provider, status: "timeout" }
+        : { provider, status: "ok", text: JSON.stringify({ summary: "拆解成功" }) }));
     } else throw Error("Unexpected CLI request");
     return id;
   },

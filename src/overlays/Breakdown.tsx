@@ -1,3 +1,4 @@
+import { cliTarget } from "../core/cliModels";
 import { codeOnly } from "../core/modelProfiles";
 import { StudyText } from "./StudyText";
 import { studyMaterial } from "../core/studyDisplay";
@@ -438,12 +439,13 @@ export function ReviewBatch(
   const compact = () => p.compact && !indexPreview();
   const expanded = signal(false);
   const configured = () =>
-    compact() && p.app.remote.canApproveStudy(m.preview()?.model ?? "");
+    !!cliTarget(m.preview()?.model) ||
+    (compact() && p.app.remote.canApproveStudy(m.preview()?.model ?? ""));
   function confirm() {
     const batch = m.preview();
     if (!batch) return;
     const approval = configured()
-      ? p.app.remote.approveStudy(batch.model, batch.jobs.length)
+      ? p.app.remote.approveStudy(batch.model, batch.jobs.length * (indexPreview() ? 2 : 1))
       : undefined;
     return m.confirm(approval);
   }
@@ -482,6 +484,9 @@ export function ReviewBatch(
             {destination(m.preview()?.model)} ·{" "}
             {codeOnly(m.preview()?.model ?? "")}
           </Text>
+          {configured() && (m.preview()?.jobs.length ?? 0) > 1 ? (
+            <Text class="text-xs dark:text-[#d5cabb]">仅授权本批所选章节，按顺序逐章发送。</Text>
+          ) : null}
           <View class="flex-row flex-wrap gap-2 items-center">
             <Action
               compact
@@ -534,7 +539,7 @@ export function ReviewBatch(
           ) : null}
           {indexPreview() ? (
             <Text class="text-sm dark:text-white">
-              每轮请求一次，格式错误时附校验提示再试一次。后续章节会沿用前章摘要、人物名与未回收线索。云端请求逐次核对。
+              每轮请求一次，格式错误时附校验提示再试一次。后续章节会沿用前章摘要、人物名与未回收线索。{configured() ? "本批只需确认一次。" : "云端请求逐次核对。"}
             </Text>
           ) : null}
           {indexPreview() ? (
@@ -602,7 +607,7 @@ export function ReviewBatch(
               <>
                 <Action
                   label={
-                    isRemote(m.preview()?.model)
+                    isRemote(m.preview()?.model) && !configured()
                       ? "核对云端请求"
                       : indexPreview()
                         ? "确认生成章节索引"

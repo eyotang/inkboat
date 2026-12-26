@@ -1,3 +1,4 @@
+import { cliTarget } from "../core/cliModels";
 import { usage } from "../core/writing";
 import { createIndexLane } from "./indexLane";
 import { indexRounds, type Result } from "../core/indexRounds";
@@ -38,6 +39,8 @@ export type StudyBatch = {
   approval?: object;
 };
 type Task = {
+  cli: string | undefined;
+  started: Signal<number>;
   report: boolean;
   indexing: boolean;
   owner: Book;
@@ -176,6 +179,8 @@ export function createStudyTasks(
         });
     }
     const task = {
+      cli: cliTarget(batch.model)?.provider.name,
+      started: signal(0),
       report: batch.jobs[0].task === "全书报告",
       indexing: !!batch.jobs[0].index,
       owner: batch.owner,
@@ -365,6 +370,7 @@ export function createStudyTasks(
               context(preview.number),
             )
           : preview;
+        task.started.set(Date.now());
         processing.set(job.source ?? null);
         message.set(
           (recovery
@@ -482,6 +488,7 @@ export function createStudyTasks(
                   state: received ? "invalid" : "unavailable",
                 };
               });
+            if (!received && !job.index && isRemote(batch.model)) restorePending();
             if (!(await completeChapter(received ? "f" : "e"))) continue;
             if (received || !isRemote(batch.model)) {
               failures.push(job.number);

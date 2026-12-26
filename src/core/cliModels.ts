@@ -71,6 +71,8 @@ export async function cliRequest(
     const result = JSON.parse(await bridge.read(id));
     signal.throwIfAborted();
     if (!target) return result;
+    if (result.provider === target.provider.id && result.status === "timeout")
+      throw Error(target.provider.name + " 等待超过 5 分钟，请检查连接后重试");
     if (
       result.provider !== target.provider.id ||
       result.status !== "ok" ||

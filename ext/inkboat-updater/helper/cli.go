@@ -211,6 +211,10 @@ func completeCLI(ctx context.Context, q cliRequest) cliResult {
 		args = append(args, "-")
 	}
 	raw, ok := invoke(ctx, path, args, q.Prompt)
+	if ctx.Err() == context.DeadlineExceeded {
+		r.Status = "timeout"
+		return r
+	}
 	if !ok || ctx.Err() != nil {
 		return r
 	}

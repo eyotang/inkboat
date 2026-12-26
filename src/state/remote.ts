@@ -59,21 +59,27 @@ export function createRemote(
 
   // A batch approval is local to this window. Never serialize a credential
   // into the task, a checkpoint, or the provider request.
-  const approvals = new WeakMap<object, { code: string; source: string; token: string; remaining: number }>();
+  const approvals = new WeakMap<object, { code: string; source?: string; token?: string; remaining: number }>();
   function studySource(code: string) {
     remembered();
     return saved.has(code) ? code : catalog.sources().get(code);
   }
   function canApproveStudy(code: string) {
+    if (cliTarget(code)) return true;
     const source = studySource(code);
     return !!source && saved.has(source);
   }
   function approveStudy(code: string, count: number) {
-    const source = studySource(code);
-    const token = source && saved.get(source);
-    if (!source || !token || !Number.isSafeInteger(count) || count < 1) return;
+    if (!Number.isSafeInteger(count) || count < 1) return;
     const approval = {};
-    approvals.set(approval, { code, source, token, remaining: count });
+    if (cliTarget(code)) {
+      approvals.set(approval, { code, remaining: count });
+    } else {
+      const source = studySource(code);
+      const token = source && saved.get(source);
+      if (!source || !token) return;
+      approvals.set(approval, { code, source, token, remaining: count });
+    }
     return approval;
   }
   function tokenFor(code: string) {
@@ -195,13 +201,15 @@ export function createRemote(
     if (study?.approval) {
       const grant = approvals.get(study.approval);
       if (endpoint || temp || !grant || grant.code !== code || grant.remaining < 1 ||
-          grant.source !== studySource(code) || saved.get(grant.source) !== grant.token)
+          (grant.source
+            ? grant.source !== studySource(code) || saved.get(grant.source) !== grant.token
+            : !cliTarget(code)))
         return Promise.reject(new DeclinedRequest());
       try {
         study.verify();
         grant.remaining--;
         if (!grant.remaining) approvals.delete(study.approval);
-        return Promise.resolve(grant.token);
+        return Promise.resolve(grant.token ?? "");
       } catch {
         return Promise.reject(new DeclinedRequest());
       }
