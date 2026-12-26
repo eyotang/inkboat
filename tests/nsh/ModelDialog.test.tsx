@@ -14,6 +14,12 @@ const options = {
   height: 875,
   platform: "macos" as const,
   network: {
+    "GET https://api.moonshot.cn/v1/models": {
+      body: { data: [{ id: "kimi-k2.5" }, { id: "kimi-k2" }] },
+    },
+    "GET https://open.bigmodel.cn/api/paas/v4/models": {
+      body: { data: [{ id: "glm-5" }, { id: "glm-4.7" }] },
+    },
     ["GET " + local + "/api/tags"]: {
       body: {
         models: [
@@ -114,8 +120,9 @@ test("模型页内配置六列供应商、选择预设、未授权地址和窄�
   expect(grid.x).toBe(a.layout("id:model-editor")!.x + 15);
   expect(a.shows("id:models-page")).toBe(true);
   expect(grid.width).toBe(1010);
-  expect(grid.height).toBe(241);
-  expect(a.layout("id:model-provider-custom")!.x).toBe(grid.x);
+  expect(grid.height).toBe(263);
+  expect(a.layout("id:model-provider-local")!.x).toBe(grid.x);
+  expect(a.shows("id:model-provider-kimi")).toBe(true);
   expect(a.layout("id:model-provider-openai")!.y).toBe(
     a.layout("id:model-provider-bigmodel")!.y,
   );
@@ -521,4 +528,24 @@ test("拆书复用供应商目录密钥，确认一批只发送所选章节，�
     expect(request.body!.includes(synthetic)).toBe(false);
     expect(request.body!.includes("approval")).toBe(false);
   }
+});
+
+test("智谱 GLM 与 Kimi 读取各自的模型，切换时清除旧密钥", async () => {
+  const a = await start();
+  await add(a);
+  for (const [provider, base, model] of [
+    ["bigmodel", "https://open.bigmodel.cn/api/paas/v4", "glm-5"],
+    ["kimi", "https://api.moonshot.cn/v1", "kimi-k2.5"],
+  ]) {
+    await a.press("id:model-provider-" + provider);
+    expect(a.value("id:model-url")).toBe(base);
+    expect(a.value("id:model-key")).toBe("");
+    await fill(a, "key", synthetic + provider);
+    await a.press("id:model-retrieve");
+    await a.waitFor(model);
+    await a.press(model);
+    expect(a.value("id:model-code")).toBe(model);
+    expect(a.requests().at(-1)!.headers.authorization).toBe("Bearer " + synthetic + provider);
+  }
+  expect(a.requests().length).toBe(2);
 });

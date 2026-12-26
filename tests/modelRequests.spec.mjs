@@ -46,9 +46,9 @@ const stream = [
   "",
 ].join("\n");
 
-test("11 个云端预设和本机参数分别验证，保留开关、零值、空白和命名空间", () => {
+test("12 个云端预设和本机参数分别验证，保留开关、零值、空白和命名空间", () => {
   const list = providers.map((p) => row(p.id));
-  assert.equal(list.length, 11);
+  assert.equal(list.length, 12);
   assert.equal(thinkingSupport("deepseek"), "both");
   assert.equal(thinkingSupport("local"), "off");
   assert.equal(thinkingSupport("claude"), "none");

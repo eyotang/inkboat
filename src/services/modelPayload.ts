@@ -7,6 +7,7 @@ type ChatPayload = {
   tools?: unknown[];
   stream?: boolean;
   temperature?: number;
+  top_p?: number;
   max_tokens?: number;
   max_completion_tokens?: number;
   enable_thinking?: boolean;
@@ -63,6 +64,11 @@ export function remotePayload(
     thinkingFields(id, params.think),
     extraParameters(params.extraParams, true, id === "claude"),
   );
+  if (id === "kimi" && /^kimi-k2\.[5-9]/i.test(target.model)) {
+    // Let the model select its required sampling values for the active thinking mode.
+    delete data.temperature;
+    delete data.top_p;
+  }
   if (id === "aliyun" && !data.stream) data.enable_thinking = false;
   return JSON.stringify(data);
 }

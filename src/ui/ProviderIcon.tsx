@@ -1,5 +1,6 @@
 import { Image } from "nsh";
 import { Glyph } from "./Glyph";
+import kimi from "../../assets/providers/kimi.svg";
 import openai from "../../assets/providers/openai.svg";
 import deepseek from "../../assets/providers/deepseek.png";
 import minimax from "../../assets/providers/minimax.png";
@@ -14,6 +15,10 @@ import xai from "../../assets/providers/xai.svg";
 import local from "../../assets/providers/local.svg";
 
 const icons = {
+  kimi,
+  codexcli: openai,
+  claudecli: claude,
+  cursorcli: local,
   openai,
   deepseek,
   minimax,

@@ -1,3 +1,4 @@
+import { cliTarget } from "./cliModels.ts";
 // Cloud model presets in the reference implementation 819f83e, AiModelSettingsPane.vue.
 // A book may carry a model ID but cannot supply a hostname, credential or consent.
 export const claudePreset = {
@@ -23,7 +24,7 @@ export const providers = [
   },
   {
     id: "bigmodel",
-    name: "智谱",
+    name: "智谱 GLM",
     base: "https://open.bigmodel.cn/api/paas/v4",
   },
   {
@@ -42,6 +43,7 @@ export const providers = [
     base: "https://generativelanguage.googleapis.com/v1beta/openai",
   },
   claudePreset,
+  { id: "kimi", name: "Kimi", base: "https://api.moonshot.cn/v1" },
   { id: "xai", name: "xAI Grok", base: "https://api.x.ai/v1" },
 ] as const;
 export type Provider = (typeof providers)[number];
@@ -68,7 +70,10 @@ export function remoteTarget(code?: string) {
 }
 export function destination(code?: string) {
   return isRemote(code)
-    ? "云端 · " + (remoteTarget(code)?.provider.name ?? "无效配置")
+    ? "云端 · " +
+        (cliTarget(code)?.provider.name ??
+          remoteTarget(code)?.provider.name ??
+          "无效配置")
     : "本机 127.0.0.1:11434";
 }
 export type StudyReview = {
@@ -99,6 +104,7 @@ const presets: Record<Interface, readonly [number, number, boolean?]> = {
   minimax: [200000, 16384],
   aliyun: [131072, 16384, false],
   volcengine: [256000, 32768, false],
+  kimi: [262144, 8192],
   bigmodel: [200000, 65536, false],
   siliconflow: [131072, 16384, false],
   openrouter: [200000, 32768],

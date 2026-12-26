@@ -5,10 +5,10 @@ export const sdCode = "sd-webui";
 export const sdEndpoint = "http://127.0.0.1:7860/sdapi/v1/txt2img";
 export const localImageEndpoint =
   "http://127.0.0.1:11434/v1/images/generations";
-export const imageProviders = providers.filter((p) => p.id !== "claude");
+export const imageProviders = providers.filter((p) => p.id !== "claude" && p.id !== "kimi");
 export function remoteImageTarget(code: string) {
   const target = remoteTarget(code);
-  if (target && target.provider.id !== "claude")
+  if (target && target.provider.id !== "claude" && target.provider.id !== "kimi")
     return { ...target, url: target.provider.base + "/images/generations" };
 }
 export function imageTarget(code: string) {

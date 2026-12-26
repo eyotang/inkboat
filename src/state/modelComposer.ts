@@ -64,6 +64,7 @@ export const presets: { id: Preset; label: string; desc: string }[] = (
     ["aliyun", "阿里百炼兼容接口"],
     ["volcengine", "豆包/方舟兼容接口"],
     ["bigmodel", "智谱开放平台"],
+    ["kimi", "月之暗面官方接口"],
     ["siliconflow", "多模型聚合接口"],
     ["openrouter", "路由聚合接口"],
     ["gemini", "Google 兼容接口"],
@@ -292,6 +293,7 @@ export function createModelComposer(p: ComposerProps) {
       return "Base URL 与服务商不一致，请重新选择服务商";
     if (isImage() && base() === ollama)
       return "图像生成请选用本机兼容接口或 Stable Diffusion WebUI";
+    if (isImage() && target?.id === "kimi") return "Kimi 预设仅支持文字生成";
     if (isImage() && target?.id === "claude")
       return "Claude 预设仅支持文字生成";
     if (key().trim() && (!target || !/^[!-~]{1,4096}$/.test(key().trim())))

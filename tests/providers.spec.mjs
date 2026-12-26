@@ -11,7 +11,7 @@ const signal = new AbortController().signal;
 test("云端预设只认固定 HTTPS 地址，每次发送的正文与预览完全相同", async () => {
   const hosts = JSON.parse(readFileSync("nsh.json", "utf8")).capabilities
     .network.hosts;
-  assert.equal(providers.filter((p) => p.id !== "claude").length, 10);
+  assert.equal(providers.filter((p) => p.id !== "claude").length, 11);
   for (const provider of providers) {
     const code = remoteCode(provider, "org/model-7b");
     assert(validModel(code));
