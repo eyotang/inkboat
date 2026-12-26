@@ -1,5 +1,5 @@
 // scripts/package-macos.sh checks this against CFBundleShortVersionString.
-export const bundledVersion = "1.0.14";
+export const bundledVersion = "1.0.15";
 export const projectUrl = "https://github.com/eyotang/inkboat";
 export const releaseUrl = "https://app-update.bensetang.workers.dev/inkboat/latest.json";
 function version(text: string) {
