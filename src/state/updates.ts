@@ -27,7 +27,6 @@ export function createUpdates(
   const release = signal<Release | null>(null);
   const percent = signal(0);
   const automatic = signal(true);
-  const authorized = signal(false);
   const notice = (msg: string, bad = false) =>
     toast.show("updateNotice", msg, bad ? "warning" : undefined);
   let generation = 0,
@@ -51,13 +50,7 @@ export function createUpdates(
     phase.set(download ? "downloading" : "checking");
     percent.set(0);
     try {
-      const token = await disk.credentials?.getItem(access);
-      if (ticket !== generation) return;
-      const id = await native.begin(
-        token ?? "",
-        bundledVersion,
-        expected ?? "",
-      );
+      const id = await native.begin(bundledVersion, expected ?? "");
       if (ticket !== generation) return native.stop(id);
       worker = id;
       for (;;) {
@@ -138,25 +131,6 @@ export function createUpdates(
       notice(e instanceof Error ? e.message : "安装失败，请重试", true);
     }
   }
-  async function setAccess(value: string) {
-    if (phase() !== "idle" || !disk.credentials) return false;
-    const token = value.trim();
-    if (token && !/^[A-Za-z0-9_]{20,255}$/.test(token)) {
-      notice("请填写有效的 GitHub 只读令牌", true);
-      return false;
-    }
-    try {
-      if (token) await disk.credentials.setItem(access, token);
-      else await disk.credentials.removeItem(access);
-      authorized.set(!!token);
-      release.set(null);
-      notice(token ? "已保存更新授权" : "已移除更新授权");
-      return true;
-    } catch {
-      notice("更新授权保存失败", true);
-      return false;
-    }
-  }
   async function toggle() {
     const next = !automatic();
     try {
@@ -170,7 +144,10 @@ export function createUpdates(
   const init = (async () => {
     try {
       automatic.set((await disk.storage.getItem(autoKey)) !== "0");
-      authorized.set(!!(await disk.credentials?.getItem(access)));
+      // Retire only the legacy updater credential. Never forward it to the mirror.
+      await disk.credentials?.removeItem(access).catch(() =>
+        notice("旧版更新令牌清理失败，可在 GitHub 撤销该令牌", true),
+      );
       const pending = await disk.storage.getItem(pendingKey);
       if (!pending || disposed) return;
       const item = readRelease(pending, bundledVersion);
@@ -201,8 +178,6 @@ export function createUpdates(
     release,
     percent,
     automatic,
-    authorized,
-    setAccess,
     toggle,
     stop,
     check: () => run(false),

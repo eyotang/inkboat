@@ -1,5 +1,5 @@
 //! Only the embedded helper may be started. No URL, program or destination
-//! path is accepted from the renderer. Authentication stays on a private pipe.
+//! path is accepted from the renderer. Update checks use public signed metadata.
 use nsh_core::prelude::*;
 use std::{
     fs,
@@ -38,14 +38,14 @@ impl Drop for Session {
         let _ = fs::remove_dir_all(&self.dir);
     }
 }
-fn launch(token: String, current: String, expected: String) -> Result<u32, String> {
+fn launch(current: String, expected: String) -> Result<u32, String> {
     let mut slot = SESSION.lock().map_err(|_| FAIL)?;
     if slot.is_some() {
         return Err("已有更新任务".into());
     }
     let mut session = spawn_helper(std::env::current_exe().map_err(|_| FAIL)?)?;
     let id = session.id;
-    let request = serde_json::json!({"token":token,"current":current,"expected":expected});
+    let request = serde_json::json!({"current":current,"expected":expected});
     writeln!(session.child.stdin.as_mut().ok_or(FAIL)?, "{request}").map_err(|_| FAIL)?;
     *slot = Some(session);
     Ok(id)
@@ -57,8 +57,8 @@ pub struct DesktopUpdater;
 #[module]
 impl DesktopUpdater {
     /// Start a version check or download the approved version.
-    pub async fn begin(token: String, current: String, expected: String) -> Result<u32, String> {
-        blocking(move || launch(token, current, expected))
+    pub async fn begin(current: String, expected: String) -> Result<u32, String> {
+        blocking(move || launch(current, expected))
             .await
             .map_err(|_| FAIL)?
     }

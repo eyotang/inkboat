@@ -54,22 +54,18 @@ test("备份失败不退出，丢弃下载后仍可重新检查", async () => {
   await a.press("放弃安装");
   await a.waitFor("检查砚舟版本");
 });
-test("关闭启动检查，保存私库授权，签名失败时不能安装", async () => {
-  const a = await start({ bad: "1", "update.automatic": "0" });
+test("关闭启动检查，清理旧令牌，签名失败时不能安装", async () => {
+  const a = await start({ bad: "1", "update.automatic": "0", "github.release.read": "obsolete" });
   await a.clock!.fastForward(9000);
   expect(a.storage().operation).toBe(undefined);
   await a.press("检查更新");
-  await a.type("id:updateToken", "fixture_test_only_123456789");
-  await a.press("保存授权");
-  await a.waitFor("移除更新授权");
+  expect(a.shows("id:updateToken")).toBe(false);
   await a.press("检查砚舟版本");
   await a.waitFor("下载更新");
-  expect(a.storage().authorized).toBe("1");
+  expect(a.storage().checkedVersion).toBe(bundledVersion);
   await a.press("下载更新");
   await a.waitFor("签名校验失败");
   expect(a.shows("安装并重启")).toBe(false);
-  await a.press("移除更新授权");
-  await a.waitFor("保存授权");
   expect(a.storage()["github.release.read"]).toBe(undefined);
 });
 test("取消下载后忽略迟到的安装就绪消息", async () => {

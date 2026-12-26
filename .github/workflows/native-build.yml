@@ -69,10 +69,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.0.0 --pattern default.zip -D .tools
-          echo "aeaacb72c1a5a09026e95b4dcd5d0de21d96d18fc216ac3e77c6fc65ec4cca58  .tools/default.zip" | shasum -a 256 -c -
+          gh release download v1.0.13 --pattern InkBoat-1.0.13-macos-arm64.zip -O .tools/default.zip
+          echo "a3229a131b69bb6c998b49a05dac907ba8ac4f550e3299540de585ff0779461c  .tools/default.zip" | shasum -a 256 -c -
           ditto -x -k .tools/default.zip .tools/seed
-          echo "INKBOAT_PI_ROOT=$PWD/.tools/seed/砚舟.app/Contents/Resources/agent-pi" >> "$GITHUB_ENV"
+          echo "INKBOAT_PI_ROOT=$PWD/.tools/seed/InkBoat.app/Contents/Resources/agent-pi" >> "$GITHUB_ENV"
       - name: Windows installer compiler
         if: runner.os == 'Windows'
         run: |

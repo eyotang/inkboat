@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-type request struct{ Token, Current, Expected string }
+type request struct{ Current, Expected string }
 
 var output = json.NewEncoder(os.Stdout)
 
@@ -178,7 +178,7 @@ func serve() error {
 	}()
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 15 * time.Second
-	c := client{req.Token, &http.Client{Transport: transport, CheckRedirect: redirect}}
+	c := client{&http.Client{Transport: transport, CheckRedirect: redirect}}
 	m, a, path, err := c.check(ctx, platform, req.Current, req.Expected)
 	if err != nil {
 		return err

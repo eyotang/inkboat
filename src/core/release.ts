@@ -1,7 +1,7 @@
 // scripts/package-macos.sh checks this against CFBundleShortVersionString.
 export const bundledVersion = "1.0.14";
 export const projectUrl = "https://github.com/eyotang/inkboat";
-export const releaseUrl = "https://api.github.com/repos/eyotang/inkboat/releases/latest";
+export const releaseUrl = "https://app-update.bensetang.workers.dev/inkboat/latest.json";
 function version(text: string) {
   const match =
     /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(

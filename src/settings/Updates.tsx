@@ -16,7 +16,6 @@ const label = "text-sm text-[#5e5347] dark:text-[#e7ded0]";
 type UpdateState = NonNullable<ApplicationState["updates"]>;
 function Installer(p: { updates: UpdateState; website: () => Promise<void> }) {
   const m = p.updates;
-  const token = signal("");
   const idle = () => m.phase() === "idle";
   const item = m.release;
   return (
@@ -97,38 +96,6 @@ function Installer(p: { updates: UpdateState; website: () => Promise<void> }) {
           </>
         )}
       </View>
-      <Text class={heading}>GitHub 更新授权</Text>
-      <Text class={label}>
-        私有仓库需要仅限 eyotang/inkboat 的细粒度令牌，授予 Contents
-        只读即可。令牌保存在本机配置数据库中。
-      </Text>
-      {m.authorized() ? (
-        <Action
-          compact
-          label="移除更新授权"
-          disabled={!idle()}
-          run={() => void m.setAccess("")}
-        />
-      ) : (
-        <View class="flex-row items-center gap-2">
-          <Input
-            testID="updateToken"
-            masked
-            autoComplete="off"
-            class={"flex-1 h-10 rounded-md px-3 bg-[#97826415] " + label}
-            placeholder="GitHub 只读令牌"
-            value={token()}
-            onChange={(e) => token.set(e.value)}
-          />
-          <Action
-            label="保存授权"
-            disabled={!idle() || !token().trim()}
-            run={async () => {
-              if (await m.setAccess(token())) token.set("");
-            }}
-          />
-        </View>
-      )}
     </View>
   );
 }
@@ -197,7 +164,7 @@ export function Updates(p: { app: ApplicationState }) {
           <Text class={heading}>客户端更新</Text>
           <Text class={label}>砚舟 {bundledVersion}</Text>
           <Text class={label}>
-            手动查询砚舟在 GitHub 发布的版本说明，不会自动下载或安装。
+            从公共更新清单查询版本说明，不会自动下载或安装。
           </Text>
           <View class="flex-row gap-2 flex-wrap">
             {checking() ? (

@@ -31,7 +31,7 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 ## 平台依赖
 
-- macOS 需要 Xcode 命令行工具、Rust 和 Cargo。[原生脚本](../scripts/package-macos.sh)从本机读取 Pi 1.3.0 和 Node 22.21.1，也可设置 `INKBOAT_PI_ROOT`。CI 从已校验的砚舟 v1.0.0 包提取同一运行时。使用临时签名，未经 Apple 公证。仅构建 arm64。
+- macOS 需要 Xcode 命令行工具、Rust 和 Cargo。[原生脚本](../scripts/package-macos.sh)从本机读取 Pi 1.3.0 和 Node 22.21.1，也可设置 `INKBOAT_PI_ROOT`。CI 从已校验的砚舟 v1.0.13 macOS ZIP提取同一运行时。使用临时签名，未经 Apple 公证。仅构建 arm64。
 - Windows 需要 Inno Setup 6，NSH 生成安装脚本并调用 ISCC。按用户安装，当前未签名。便携包必须保留 exe 旁的 nsh 目录。
 - Ubuntu 使用 dpkg-deb，运行依赖 GTK 4.14+、WebKitGTK 6.0 和 sqlite3。Omarchy 需要 gtk4、webkitgtk-6.0 和 sqlite。Omarchy 是独立写作应用，使用桌面入口，在 `$XDG_DATA_HOME` 或默认的 `~/.local/share` 下安装。再次运行安装脚本可升级。用 `sh install.sh --uninstall` 移除程序和入口，保留应用数据。
 - Win32 和 GTK 使用[桌面入口](../packaging/App.tsx)。没有 macOS 版的 Pi 子进程、AppKit 备份目录、跨进程锁、系统朗读和原生导出面板。Windows 缺少系统 sqlite3 导出通道。两者均不支持 macOS 的大文件外部写入通道。不要用真实书库进行跨平台迁移测试。
@@ -48,7 +48,10 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 - 标签工作流按 [签名脚本](../scripts/sign-updates.mjs) 生成 `latest.json` 和 64 字节的 `latest.json.sig`。清单使用 UTF-8，Ed25519 对文件原始字节签名。私钥由仓库 Secret `INKBOAT_UPDATE_PRIVATE_KEY` 提供，格式为 PKCS#8 PEM。客户端仅嵌入 [SPKI 公钥](../ext/inkboat-updater/helper/update.pub)。公钥不匹配、文件或摘要异常时禁止发布。修改公钥前应先安排旧版本的信任迁移。不要向分支构建提供签名私钥。
 - 先在三台主机各自构建，汇总后执行 `node scripts/package-native.mjs --target all --verify`。需要本地演练时在安全环境注入上述密钥变量，确认标签对应的发行说明存在，再执行 `node scripts/sign-updates.mjs`。不要把密钥写入脚本、命令参数或日志。同一版本的签名与附件必须成套更新。
-- 更新源固定为 `eyotang/inkboat` 的最新正式发行版。仅使用 GitHub API 返回的附件 ID，跨域下载移除令牌。私库授权使用客户端自己的只读令牌，写入本机 SQLite 的 credentials 表，数据库未做额外加密。签名私钥与下载令牌用途不同。
+- 公开更新入口为 `https://app-update.bensetang.workers.dev/inkboat/latest.json`。桌面助手最多等待镜像 4 秒，读取失败时改用 GitHub Releases 的 `latest/download/latest.json`。同版本启动只取一次清单。发现新版才从固定的 `eyotang/inkboat/releases/download/v<版本>/` 下载签名，验签后显示说明。安装包地址只由已校验的版本、平台和文件名构造。下载前重新检查版本，一旦清单改变或验签失败立即停止。
+- 客户端不使用 GitHub API，不存取更新令牌。首次运行新版会清理旧的 `github.release.read` 配置。开发入口仅从镜像读取说明，不提供安装。
+- 发布正式版后，用本机已登录的 GitHub CLI 执行[同步脚本](../scripts/sync-update-feed.sh)。脚本重新读取当前稳定版，核对签名、版本、GitHub 附件摘要和四个平台的更新文件。只将原始 `latest.json` 同步到 `eyotang/app-update` 的 `inkboat/latest.json`，与其他应用冲突时重新拉取并重试。同内容不提交，草稿和预发布版不触发。
+- 使用本机 GitHub 授权，不在 GitHub Actions 增加跨仓库密钥。运行 `bash scripts/sync-update-feed.sh <app-update 的独立干净检出目录>`，需要 Node.js 26 和 jq。检查 app-update 部署结果，并用 `curl -fsS https://app-update.bensetang.workers.dev/inkboat/latest.json | cmp - release-assets/latest.json` 核对公网内容。
 - 验签后按系统选择 macOS arm64 ZIP、Windows x64 安装 EXE、Ubuntu amd64 DEB 或 Omarchy x64 tar.gz。下载后核验字节数与 SHA-256。macOS 还会检查应用包签名、标识和版本，在原目录暂存替换，启动命令失败尝试回退。此签名机制不替代 Apple 公证或 Windows 代码签名。Windows 便携版保留手动升级方式。Ubuntu 依赖 pkexec 和 dpkg，Omarchy 只更新带安装标记的用户目录。
 - 用户确认安装时先走关闭检查，写入并回读书库快照，刷新 SQLite 并记录目标版本。只有收到安装指令且主进程已退出时助手才安装。下次启动按实际版本显示结果。旧版没有更新模块，首次需手动安装。不要使用真实书库做升级测试。
 - 运行 `nsh test tests/nsh/Updater.test.tsx`、`node --test tests/updateSigning.spec.mjs` 和在 `ext/inkboat-updater/helper` 中运行 `go test ./...`。正式验收还应从已安装旧版检查新版本，验证签名失败、取消、磁盘写入失败、管理员拒绝授权、重启版本及书库保留。Omarchy 必须单独实机验收。

@@ -29,11 +29,11 @@ function App() {
         await storage.setItem("configFlushed", "1");
       },
       updater: {
-        async begin(token, _current, expected) {
+        async begin(_current, expected) {
           step = 0;
           download = !!expected;
           await storage.setItem("operation", download ? "download" : "check");
-          await storage.setItem("authorized", token ? "1" : "0");
+          await storage.setItem("checkedVersion", _current);
           return ++id;
         },
         async receive() {

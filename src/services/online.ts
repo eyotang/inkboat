@@ -109,10 +109,10 @@ export async function upstreamRelease(signal: AbortSignal, request = fetch) {
       const { value, done } = await reader.read();
       if (done) {
         const item = JSON.parse(content + decoder.decode());
-        return JSON.stringify({ version: item.tag_name, notes: item.body ?? "", date: item.published_at ?? "" });
+        return JSON.stringify({ version: item.version, notes: item.notes ?? "", date: item.date ?? "" });
       }
       total += value.length;
-      if (total > 262144) throw Error();
+      if (total > 65536) throw Error();
       content += decoder.decode(value, { stream: true });
     }
   } finally {

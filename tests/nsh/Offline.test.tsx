@@ -79,7 +79,7 @@ test("微信预演同名书隔离、重置、筛选和清空", async () => {
 
 test("更新说明按砚舟比较，忽略清单中的下载地址，不自动联网", async () => {
   const endpoint =
-    "GET https://api.github.com/repos/eyotang/inkboat/releases/latest";
+    "GET https://app-update.bensetang.workers.dev/inkboat/latest.json";
   let n = 0;
   const a = await open("../../App.tsx", {
     ...opts,
@@ -90,11 +90,11 @@ test("更新说明按砚舟比较，忽略清单中的下载地址，不自动�
         body:
           ++n === 1
             ? {
-                tag_name: "2.1.4",
-                body: "合成发布说明",
+                version: "2.1.4",
+                notes: "合成发布说明",
                 url: "https://invalid.example/download",
               }
-            : { tag_name: "v" + bundledVersion },
+            : { version: bundledVersion },
       }),
     },
   });

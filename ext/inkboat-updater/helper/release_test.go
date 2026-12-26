@@ -32,13 +32,19 @@ func TestSignedRelease(t *testing.T) {
 	pkg := artifact{"InkBoat-1.10.0-macos-arm64.zip", hex.EncodeToString(sum[:]), int64(len(body))}
 	raw, _ := json.Marshal(manifest{"1.10.0", "notes", map[string]artifact{"macos": pkg}})
 	sig := ed25519.Sign(private, raw)
-	latest, _ := json.Marshal(release{Tag: "v1.10.0", Assets: []asset{{"latest.json", 1, int64(len(raw))}, {"latest.json.sig", 2, 64}, {pkg.Name, 3, pkg.Size}}})
-	responses := map[string]string{"latest": string(latest), "assets/1": string(raw), "assets/2": string(sig), "assets/3": body}
-	c := client{"test", &http.Client{Transport: mock(func(r *http.Request) (*http.Response, error) {
-		if r.Header.Get("Authorization") != "Bearer test" || !strings.HasPrefix(r.URL.String(), api) {
-			t.Fatal("unexpected credential destination")
+	base := releases + "download/v1.10.0/"
+	fallback := releases + "latest/download/latest.json"
+	responses := map[string]string{mirror: string(raw), base + "latest.json.sig": string(sig), base + pkg.Name: body}
+	calls := 0
+	c := client{&http.Client{Transport: mock(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Header.Get("Authorization") != "" || r.URL.Host == "api.github.com" {
+			t.Fatal("unexpected authentication or API request")
 		}
-		data, ok := responses[strings.TrimPrefix(r.URL.String(), api)]
+		if r.URL.String() == mirror && responses[mirror] == "" {
+			return nil, errors.New("offline")
+		}
+		data, ok := responses[r.URL.String()]
 		if !ok {
 			t.Fatal("untrusted asset URL")
 		}
@@ -46,7 +52,7 @@ func TestSignedRelease(t *testing.T) {
 	})}}
 	ctx := context.Background()
 	m, a, path, err := c.check(ctx, "macos", "1.9.9", "1.10.0")
-	if err != nil || a != pkg || m.Version != "1.10.0" || path != "assets/3" {
+	if err != nil || a != pkg || m.Version != "1.10.0" || path != base+pkg.Name || calls != 2 {
 		t.Fatal(err, m, a, path)
 	}
 	last := 0
@@ -71,7 +77,20 @@ func TestSignedRelease(t *testing.T) {
 	if _, _, err = verify(raw, sig, trustedKey, "macos", "1.10.0", "1.10.0"); err == nil {
 		t.Fatal("replay")
 	}
-	responses["assets/1"] = strings.Replace(string(raw), "notes", "edited", 1)
+	calls = 0
+	if _, _, path, e := c.check(ctx, "macos", "1.10.0", ""); e != nil || path != "" || calls != 1 {
+		t.Fatal("same version should use only mirror")
+	}
+	responses[fallback] = string(raw)
+	responses[mirror] = ""
+	if _, _, path, e := c.check(ctx, "macos", "1.9.9", ""); e != nil || path != base+pkg.Name {
+		t.Fatal("anonymous fallback", e)
+	}
+	responses[mirror] = `{"version":"../../other"}`
+	if _, _, _, e := c.check(ctx, "macos", "1.9.9", ""); e == nil {
+		t.Fatal("invalid release path")
+	}
+	responses[mirror] = strings.Replace(string(raw), "notes", "edited", 1)
 	if _, _, _, err = c.check(ctx, "macos", "1.9.9", ""); err == nil {
 		t.Fatal("invalid signature accepted")
 	}
