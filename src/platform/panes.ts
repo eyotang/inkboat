@@ -1,3 +1,4 @@
+import { platform } from "nsh";
 import { windowGeometry } from "../core/window";
 import { Window, displays } from "nsh/desktop";
 const writingPanel = {
@@ -45,7 +46,10 @@ export function mainWindow(layout: "portable" | "desktop") {
     return { defaultSize: { width: 1216, height: 780 } };
   const area = workArea();
   return {
-    ...windowGeometry(area?.size ?? { width: 1440, height: 900 }),
+    ...windowGeometry(
+      area?.size ?? { width: 1440, height: 900 },
+      platform.os === "linux",
+    ),
     restoreBounds: true,
     defaultPosition: "center" as const,
   };

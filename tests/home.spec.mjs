@@ -90,3 +90,11 @@ test("书架只展示最近两部，比较章节编辑和资料更新时间，�
   );
   assert.equal(l.index, 2);
 });
+
+test("Linux 的初始高度为桌面栏留空，平铺可小于 720 点", () => {
+  const geometry = windowGeometry({width:1280, height:720}, true);
+  assert.equal(geometry.defaultSize.height, 612);
+  assert.ok(geometry.minSize.height <= 360);
+  assert.ok(geometry.minSize.width <= 480);
+  assert.equal(windowGeometry({width:1280,height:720}).minSize.height, 720);
+});

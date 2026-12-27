@@ -335,3 +335,22 @@ test("主侧栏固定为图标，忽略旧折叠设置，窄窗仍使用导航�
   expect(b.shows("收起侧栏")).toBe(false);
   expect(b.layout("id:homeRail")!.width).toBe(56);
 });
+
+test("Linux 平铺和缩放后左栏底部三项完整可见，设置可点击", async () => {
+  const a = await open("./SearchProbe.tsx", {
+    width: 1280, height: 690, platform: "linux",
+  });
+  await a.waitFor("id:homeRail");
+  for (const [width, height] of [[1280, 690], [1100, 644], [640, 520], [480, 360]]) {
+    await a.setViewport(width, height);
+    const rail = a.layout("id:homeRail")!;
+    expect(rail.y + rail.height <= height).toBe(true);
+    for (const name of ["问题反馈", "检查更新", "设置"]) {
+      const button = a.layout("id:rail-" + name)!;
+      expect(button.clipped).toBe(false);
+      expect(button.y + button.height <= height - 8).toBe(true);
+    }
+  }
+  await a.press("id:rail-设置");
+  await a.waitFor("设置中心");
+});
