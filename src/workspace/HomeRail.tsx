@@ -69,11 +69,15 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
     p.close?.();
     if ((activePage(app) || "首页") !== name) launch(app, name, true);
   }
+  const hasUpdate = (name: Feature) =>
+    name === "检查更新" && (app.updates?.release()?.delta ?? 0) > 0;
+  const updateHint = () => app.updates?.phase() === "ready" ? "可安装" :
+    app.updates?.phase() === "downloading" ? "下载中" : "有新版本";
   const tool = (name: Feature) => (
     <Button
       testID={"rail-" + name}
       accessibilityLabel={name}
-      tooltip={hint(name)}
+      tooltip={hint(hasUpdate(name) ? name + " · " + updateHint() : name)}
       selected={selected(name)}
       onPress={() => navigate(name)}
       class={iconButton}
@@ -84,6 +88,10 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
       }}
     >
       <Glyph name={icons[name]} size={18} color={color(name)} />
+      {hasUpdate(name) ? (
+        <View testID="update-badge" class="absolute right-1 top-1 w-2 h-2 rounded-full"
+          style={{ backgroundColor: dark() ? "#ffb39b" : colors(app).accent }} />
+      ) : null}
     </Button>
   );
   const separator = () => (
@@ -129,7 +137,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
         class={selected(name) ? "font-bold" : ""}
         style={{ color: color(name), fontFamily: interfaceFont, fontSize: 15 }}
       >
-        {shortLabels[name] || name}
+        {shortLabels[name] || name}{hasUpdate(name) ? " · " + updateHint() : ""}
       </Text>
     </Button>
   );

@@ -1,3 +1,4 @@
+import { updateSchedule, type UpdateMode } from "./updateSchedule";
 import { cleanup, signal } from "nsh";
 import { bundledVersion, readRelease } from "../core/release";
 import type { Desktop } from "../persistence/ports";
@@ -10,9 +11,8 @@ type Release = ReturnType<typeof readRelease> & {
   platform?: string;
 };
 type Phase = "idle" | "checking" | "downloading" | "ready" | "installing";
-const access = "github.release.read";
 const pendingKey = "update.pending";
-const autoKey = "update.automatic";
+const offerKey = "update.offer";
 
 export function createUpdates(
   disk: Desktop,
@@ -20,35 +20,76 @@ export function createUpdates(
   closing: ReturnType<typeof createClosing>,
   toast: ReturnType<typeof createToasts>,
   blocked: () => boolean,
+  probe?: (signal: AbortSignal) => Promise<string>,
 ) {
   if (!disk.updater) return;
   const native = disk.updater;
   const phase = signal<Phase>("idle");
   const release = signal<Release | null>(null);
   const percent = signal(0);
-  const automatic = signal(true);
+  const schedule = updateSchedule(
+    disk.storage,
+    session.ready,
+    () => phase() === "idle",
+    () => void run(false, true),
+    native.route,
+    probe &&
+      (async (signal) => {
+        const raw = await probe(signal);
+        // A cancelled or already announced offer must not start another download.
+        return release()?.version === JSON.parse(raw).version ? "{}" : raw;
+      }),
+  );
   const notice = (msg: string, bad = false) =>
     toast.show("updateNotice", msg, bad ? "warning" : undefined);
   let generation = 0,
     worker: number | undefined;
-  let manual = false;
-  const stop = () => {
-    if (phase() === "installing") return;
+  let disposed = false,
+    background = false;
+  let watchdog: number | undefined;
+  function reset() {
+    clearTimeout(watchdog);
     generation++;
     if (worker !== undefined) native.stop(worker);
     worker = undefined;
+    background = false;
     phase.set("idle");
     percent.set(0);
-  };
+  }
+  function stop() {
+    if (phase() === "installing" || phase() === "idle") return;
+    const checking = phase() === "checking";
+    reset();
+    schedule.settle(checking ? "cancelled" : "success");
+  }
   async function run(download: boolean, silent = false) {
-    if (phase() !== "idle" || disposed) return;
+    await init;
+    if (
+      phase() !== "idle" ||
+      disposed ||
+      (silent &&
+        (schedule.mode() === "off" || (download && schedule.mode() !== "auto")))
+    )
+      return;
+    if (!schedule.online()) {
+      if (!silent) notice("当前离线，请联网后重试", true);
+      schedule.settle("failed");
+      return;
+    }
     const expected = download ? release()?.version : "";
     if (download && (!expected || (release()?.delta ?? 0) <= 0)) return;
-    if (!download && !silent) release.set(null);
-    if (!silent) manual = true;
+    schedule.pause();
+    background = silent;
     const ticket = ++generation;
     phase.set(download ? "downloading" : "checking");
     percent.set(0);
+    if (!download)
+      watchdog = setTimeout(() => {
+        if (ticket !== generation) return;
+        reset();
+        schedule.settle("failed");
+        if (!silent) notice("检查更新超时，请稍后重试", true);
+      }, 45000);
     try {
       const id = await native.begin(bundledVersion, expected ?? "");
       if (ticket !== generation) return native.stop(id);
@@ -70,17 +111,27 @@ export function createUpdates(
               size: event.size,
               platform: event.platform,
             });
+          // Cache the offer only. Every download rechecks the pinned signed manifest.
           if (item.delta > 0)
+            void disk.storage.setItem(offerKey, line).catch(() => {});
+          else void disk.storage.removeItem(offerKey).catch(() => {});
+          reset();
+          if (item.delta > 0 && silent && schedule.mode() === "auto")
+            return run(true, true);
+          schedule.settle("success");
+          if (!silent)
             notice(
-              "发现砚舟新版本 " + item.version + "，可在「检查更新」中下载",
+              item.delta > 0
+                ? "发现砚舟新版本 " + item.version + "，可在「检查更新」中下载"
+                : "砚舟已是最新",
             );
-          else if (!silent) notice("砚舟已是最新");
           return;
         }
         if (event.ready === true) {
           percent.set(100);
           phase.set("ready");
-          notice("更新包已验证，请在「检查更新」中确认安装");
+          schedule.settle("success");
+          if (!silent) notice("更新包已验证，请在「检查更新」中确认安装");
           return;
         }
         if (
@@ -92,13 +143,14 @@ export function createUpdates(
         percent.set(event.percent);
       }
     } catch (e) {
-      if (!silent && ticket === generation)
+      if (ticket !== generation) return;
+      reset();
+      schedule.settle("failed");
+      if (!silent)
         notice(
           e instanceof Error ? e.message : "更新检查失败，请稍后重试",
           true,
         );
-    } finally {
-      if (ticket === generation && phase() !== "ready") stop();
     }
   }
   async function install() {
@@ -131,23 +183,33 @@ export function createUpdates(
       notice(e instanceof Error ? e.message : "安装失败，请重试", true);
     }
   }
-  async function toggle() {
-    const next = !automatic();
+  async function setMode(next: UpdateMode) {
     try {
-      await disk.storage.setItem(autoKey, next ? "1" : "0");
-      automatic.set(next);
+      await schedule.change(next);
+      if (
+        background &&
+        ((phase() === "checking" && next === "off") ||
+          (phase() === "downloading" && next !== "auto"))
+      )
+        stop();
     } catch {
       notice("更新设置保存失败", true);
     }
   }
-  let disposed = false;
   const init = (async () => {
+    await schedule.init;
     try {
-      automatic.set((await disk.storage.getItem(autoKey)) !== "0");
-      // Retire only the legacy updater credential. Never forward it to the mirror.
-      await disk.credentials?.removeItem(access).catch(() =>
-        notice("旧版更新令牌清理失败，可在 GitHub 撤销该令牌", true),
-      );
+      const saved = await disk.storage.getItem(offerKey);
+      if (saved && !disposed) {
+        const offer = readRelease(saved, bundledVersion);
+        if (offer.delta > 0)
+          release.set({ ...offer, size: JSON.parse(saved).size });
+        else await disk.storage.removeItem(offerKey);
+      }
+    } catch {
+      await disk.storage.removeItem(offerKey).catch(() => {});
+    }
+    try {
       const pending = await disk.storage.getItem(pendingKey);
       if (!pending || disposed) return;
       const item = readRelease(pending, bundledVersion);
@@ -163,22 +225,16 @@ export function createUpdates(
       notice("读取更新设置失败", true);
     }
   })();
-  const timer = setTimeout(async () => {
-    await init;
-    if (!disposed && !manual && automatic() && session.ready())
-      void run(false, true);
-  }, 8000);
   cleanup(() => {
     disposed = true;
-    clearTimeout(timer);
-    stop();
+    if (phase() !== "installing") reset();
   });
   return {
     phase,
     release,
     percent,
-    automatic,
-    toggle,
+    mode: schedule.mode,
+    setMode,
     stop,
     check: () => run(false),
     download: () => run(true),

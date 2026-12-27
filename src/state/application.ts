@@ -272,9 +272,11 @@ export function createApplication(
   const catalog = createCatalog(session, disk, services);
   return {
     toast,
-    updates: createUpdates(disk, session, closing, toast, () =>
-      !!remote.pending() || studio.busy() || !!studio.breakdown.active().length ||
-      workflow.busy() || queue.busy() || !!studio.question().trim() || catalog.form.active(),
+    updates: createUpdates(
+      disk, session, closing, toast,
+      () => !!remote.pending() || studio.busy() || !!studio.breakdown.active().length ||
+        workflow.busy() || queue.busy() || !!studio.question().trim() || catalog.form.active(),
+      services.release,
     ),
     layout,
     session,

@@ -5,6 +5,7 @@ import { desktop } from "./src/platform/desktop";
 import { start } from "./src/entry/start";
 desktop.cli = CliModels;
 desktop.updater = {
+  route: DesktopUpdater.route,
   begin: DesktopUpdater.begin,
   receive: DesktopUpdater.receive,
   stop: DesktopUpdater.stop,

@@ -21,6 +21,7 @@ export interface Desktop extends Disk {
   flushConfig?(): Promise<void>;
   cli?: import("../core/cliModels").CliBridge;
   updater?: {
+    route?(): boolean;
     begin(current: string, expected: string): Promise<number>;
     receive(id: number): Promise<string>;
     stop(id: number): void;

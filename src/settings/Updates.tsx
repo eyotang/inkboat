@@ -22,14 +22,25 @@ function Installer(p: { updates: UpdateState; website: () => Promise<void> }) {
     <View class={card} testID="desktop-updater">
       <View class="flex-row flex-wrap items-center justify-between gap-3">
         <Text class={heading}>砚舟 {bundledVersion}</Text>
-        <Action
-          compact
-          label={m.automatic() ? "启动检查 · 开" : "启动检查 · 关"}
-          run={m.toggle}
-        />
+        <View class="flex-row gap-1 flex-wrap">
+          {(["auto", "notify", "off"] as const).map((mode) => (
+            <Action
+              compact
+              selected={m.mode() === mode}
+              label={
+                { auto: "后台下载", notify: "仅提醒", off: "手动检查" }[mode]
+              }
+              run={() => m.setMode(mode)}
+            />
+          ))}
+        </View>
       </View>
       <Text class={label}>
-        启动后只检查版本。下载和安装均由你确认，安装前会保存并备份书库。
+        {m.mode() === "auto"
+          ? "每天检查一次，后台下载后在侧栏标记。由你决定何时安装并重启。"
+          : m.mode() === "notify"
+            ? "每天检查一次，有新版本时在侧栏标记，由你决定是否下载。"
+            : "已关闭后台检查和下载。你可以随时手动检查版本。"}
       </Text>
       {item() ? (
         <View class="gap-2">

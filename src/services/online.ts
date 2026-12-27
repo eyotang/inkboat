@@ -109,7 +109,7 @@ export async function upstreamRelease(signal: AbortSignal, request = fetch) {
       const { value, done } = await reader.read();
       if (done) {
         const item = JSON.parse(content + decoder.decode());
-        return JSON.stringify({ version: item.version, notes: item.notes ?? "", date: item.date ?? "" });
+        return JSON.stringify({ version: item.version, notes: item.notes ?? "", date: item.date ?? "", nudge: item.nudge });
       }
       total += value.length;
       if (total > 65536) throw Error();

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { digest, filenames } from "../scripts/package-native.mjs";
+import { updateNudge } from "../src/core/release.ts";
 import { signUpdates } from "../scripts/sign-updates.mjs";
 
 test("更新签名只接受匹配的私钥、有效摘要和四个对应的安装包", (t) => {
@@ -28,10 +29,13 @@ test("更新签名只接受匹配的私钥、有效摘要和四个对应的安�
   writeFileSync(mac, "corrupt");
   assert.throws(sign, /Invalid checksum/);
   writeFileSync(mac, filenames("macos")[1]);
-  sign();
+  assert.throws(() => signUpdates(dir, "更新内容", pem, pub, {id:"empty"}), /Invalid update reminder/);
+  signUpdates(dir, "更新内容", pem, pub, {id:"urgent",maxVersion:"1.0.2"});
   const raw = readFileSync(join(dir, "latest.json"));
   const sig = readFileSync(join(dir, "latest.json.sig"));
   assert.ok(verify(null, raw, publicKey, sig));
+  assert.equal(updateNudge(raw.toString(), "1.0.2"), "urgent");
+  assert.equal(updateNudge(raw.toString(), "1.0.3"), undefined);
   const { platforms } = JSON.parse(raw);
   assert.equal(Object.keys(platforms).length, 4);
   assert.equal(platforms.macos.name, filenames("macos")[1]);

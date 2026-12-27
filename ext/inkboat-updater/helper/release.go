@@ -123,7 +123,7 @@ func (c client) check(parent context.Context, platform, current, expected string
 	var a artifact
 	// The mirror serves the exact stable release bytes. Only fall back on
 	// transport errors. Never retry a failed signature against another source.
-	probe, stop := context.WithTimeout(ctx, 4*time.Second)
+	probe, stop := context.WithTimeout(ctx, 5*time.Second)
 	raw, e := c.read(probe, mirror, 65536)
 	stop()
 	if e != nil && ctx.Err() == nil {

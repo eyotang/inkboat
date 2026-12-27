@@ -48,8 +48,11 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 - 标签工作流按 [签名脚本](../scripts/sign-updates.mjs) 生成 `latest.json` 和 64 字节的 `latest.json.sig`。清单使用 UTF-8，Ed25519 对文件原始字节签名。私钥由仓库 Secret `INKBOAT_UPDATE_PRIVATE_KEY` 提供，格式为 PKCS#8 PEM。客户端仅嵌入 [SPKI 公钥](../ext/inkboat-updater/helper/update.pub)。公钥不匹配、文件或摘要异常时禁止发布。修改公钥前应先安排旧版本的信任迁移。不要向分支构建提供签名私钥。
 - 先在三台主机各自构建，汇总后执行 `node scripts/package-native.mjs --target all --verify`。需要本地演练时在安全环境注入上述密钥变量，确认标签对应的发行说明存在，再执行 `node scripts/sign-updates.mjs`。不要把密钥写入脚本、命令参数或日志。同一版本的签名与附件必须成套更新。
-- 公开更新入口为 `https://app-update.bensetang.workers.dev/inkboat/latest.json`。桌面助手最多等待镜像 4 秒，读取失败时改用 GitHub Releases 的 `latest/download/latest.json`。同版本启动只取一次清单。发现新版才从固定的 `eyotang/inkboat/releases/download/v<版本>/` 下载签名，验签后显示说明。安装包地址只由已校验的版本、平台和文件名构造。下载前重新检查版本，一旦清单改变或验签失败立即停止。
-- 客户端不使用 GitHub API，不存取更新令牌。首次运行新版会清理旧的 `github.release.read` 配置。开发入口仅从镜像读取说明，不提供安装。
+- 公开更新入口为 `https://app-update.bensetang.workers.dev/inkboat/latest.json`。桌面助手最多等待镜像 5 秒，读取失败时改用 GitHub Releases 的 `latest/download/latest.json`。发现新版才从固定的 `eyotang/inkboat/releases/download/v<版本>/` 下载签名，验签后显示说明。安装包地址只由已校验的版本、平台和文件名构造。下载前重新检查版本，一旦清单改变或验签失败立即停止。
+- 客户端匿名读取公开文件，不调用 GitHub API。开发入口仅从镜像读取说明，不提供安装。
+- 桌面端书库就绪 3 秒后启动调度，最迟在启动 15 秒后尝试。SQLite 保存更新模式、最近成功时间、重试进度和提醒记录。常规检查间隔 24 小时，唤醒和重新激活仅补查到期任务。检查卡住 45 秒后取消，失败按 1、2、4、6 小时退避，成功后重置。后台检查默认自动下载，侧栏标记，安装必须由用户确认。仅提醒模式不自动下载，手动模式暂停全部后台请求。
+- 如需对旧版本提前提醒，可在发版时添加 `docs/releases/v<版本>.nudge.json`，例如 `{"id":"fix-17","minVersion":"1.0.15","maxVersion":"1.0.16"}`。至少指定一个版本边界，包含端点。签名脚本把提醒放入现有清单，无需调整 Worker。客户端每 30 分钟只读镜像，启动、唤醒或激活时最短间隔 5 分钟。命中区间的新 ID 只触发一次提前检查，不能指定下载地址，也不能绕过签名。重试退避期间暂停轮询。
+- 已知断网时跳过请求。恢复联网并稳定 30 秒后补查到期或失败的任务，5 分钟内不重复提前重试。NSH 未报告网络类型时，Linux 和 Windows 在离线或失败期间每 10 秒查询本机 IPv4 / IPv6 路由。存在路由不代表服务可达，连接失败仍按退避策略处理。
 - 发布正式版后，用本机已登录的 GitHub CLI 执行[同步脚本](../scripts/sync-update-feed.sh)。脚本重新读取当前稳定版，核对签名、版本、GitHub 附件摘要和四个平台的更新文件。只将原始 `latest.json` 同步到 `eyotang/app-update` 的 `inkboat/latest.json`，与其他应用冲突时重新拉取并重试。同内容不提交，草稿和预发布版不触发。
 - 使用本机 GitHub 授权，不在 GitHub Actions 增加跨仓库密钥。运行 `bash scripts/sync-update-feed.sh <app-update 的独立干净检出目录>`，需要 Node.js 26 和 jq。检查 app-update 部署结果，并用 `curl -fsS https://app-update.bensetang.workers.dev/inkboat/latest.json | cmp - release-assets/latest.json` 核对公网内容。
 - 验签后按系统选择 macOS arm64 ZIP、Windows x64 安装 EXE、Ubuntu amd64 DEB 或 Omarchy x64 tar.gz。下载后核验字节数与 SHA-256。macOS 还会检查应用包签名、标识和版本，在原目录暂存替换，启动命令失败尝试回退。此签名机制不替代 Apple 公证或 Windows 代码签名。Windows 便携版保留手动升级方式。Ubuntu 依赖 pkexec 和 dpkg，Omarchy 只更新带安装标记的用户目录。

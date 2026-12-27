@@ -56,6 +56,35 @@ fn launch(current: String, expected: String) -> Result<u32, String> {
 pub struct DesktopUpdater;
 #[module]
 impl DesktopUpdater {
+    /// Ask the kernel for a route on hosts without NSH path notifications.
+    /// UDP connect selects a local route only. No packet or DNS query is sent.
+    pub fn route() -> bool {
+        use std::net::UdpSocket;
+        fn reachable(bind: &str, destination: &str) -> Option<bool> {
+            let socket = UdpSocket::bind(bind).ok()?;
+            match socket.connect(destination) {
+                Ok(()) => Some(true),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::NetworkUnreachable
+                            | std::io::ErrorKind::HostUnreachable
+                            | std::io::ErrorKind::AddrNotAvailable
+                    ) =>
+                {
+                    Some(false)
+                }
+                Err(_) => None,
+            }
+        }
+        // A restricted socket API alone is not evidence of an offline device.
+        let v4 = reachable("0.0.0.0:0", "192.0.2.1:443");
+        if v4 == Some(true) {
+            return true;
+        }
+        let v6 = reachable("[::]:0", "[2001:db8::1]:443");
+        v6 == Some(true) || (v4.is_none() && v6.is_none())
+    }
     /// Start a version check or download the approved version.
     pub async fn begin(current: String, expected: String) -> Result<u32, String> {
         blocking(move || launch(current, expected))

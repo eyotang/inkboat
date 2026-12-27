@@ -5,13 +5,13 @@ import {
   sign,
   verify,
 } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { filenames } from "./package-native.mjs";
-import { bundledVersion as version } from "../src/core/release.ts";
+import { bundledVersion as version, updateNudge } from "../src/core/release.ts";
 
-export function signUpdates(dir, notes, pem, publicKey) {
+export function signUpdates(dir, notes, pem, publicKey, nudge) {
   if (!pem) throw Error("Missing INKBOAT_UPDATE_PRIVATE_KEY");
   const key = createPrivateKey(pem);
   const pub = createPublicKey(key);
@@ -34,9 +34,18 @@ export function signUpdates(dir, notes, pem, publicKey) {
       throw Error("Invalid checksum: " + name);
     platforms[target] = { name, size: data.length, sha256 };
   }
-  const manifest = Buffer.from(
-    JSON.stringify({ version, notes, platforms }) + "\n",
-  );
+  const payload = JSON.stringify({ version, notes, platforms, nudge });
+  if (nudge !== undefined) {
+    const lower = nudge?.minVersion ?? "0.0.0";
+    if (
+      !updateNudge(payload, lower) ||
+      Object.keys(nudge).some(
+        (k) => !["id", "minVersion", "maxVersion"].includes(k),
+      )
+    )
+      throw Error("Invalid update reminder");
+  }
+  const manifest = Buffer.from(payload + "\n");
   if (manifest.length > 60000)
     throw Error("Update notes exceed the client limit");
   const signature = sign(null, manifest, key);
@@ -49,6 +58,7 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
+  const reminder = "docs/releases/v" + version + ".nudge.json";
   signUpdates(
     "release-assets",
     readFileSync("docs/releases/v" + version + ".md", "utf8"),
@@ -57,5 +67,8 @@ if (
       new URL("../ext/inkboat-updater/helper/update.pub", import.meta.url),
       "utf8",
     ),
+    existsSync(reminder)
+      ? JSON.parse(readFileSync(reminder, "utf8"))
+      : undefined,
   );
 }

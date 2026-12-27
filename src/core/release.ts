@@ -1,7 +1,8 @@
 // scripts/package-macos.sh checks this against CFBundleShortVersionString.
 export const bundledVersion = "1.0.15";
 export const projectUrl = "https://github.com/eyotang/inkboat";
-export const releaseUrl = "https://app-update.bensetang.workers.dev/inkboat/latest.json";
+export const releaseUrl =
+  "https://app-update.bensetang.workers.dev/inkboat/latest.json";
 function version(text: string) {
   const match =
     /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
@@ -51,5 +52,35 @@ export function compareRelease(raw: string) {
       .join("\n");
   } catch {
     return "清单无效，请粘贴含 version 的 JSON（最多 65536 字符）";
+  }
+}
+
+// A public reminder can only request a signed check, never supply a download URL.
+export function updateNudge(raw: string, current: string) {
+  try {
+    const { version: target, nudge } = JSON.parse(raw);
+    if (
+      !nudge ||
+      typeof nudge.id !== "string" ||
+      !/^[A-Za-z0-9._-]{1,80}$/.test(nudge.id)
+    )
+      return;
+    const { minVersion, maxVersion } = nudge;
+    if (minVersion === undefined && maxVersion === undefined) return;
+    function compare(value: unknown) {
+      if (typeof value !== "string" || !/^\d+\.\d+\.\d+$/.test(value))
+        throw Error();
+      return readRelease(JSON.stringify({ version: value }), current).delta;
+    }
+    if (
+      !/^\d+\.\d+\.\d+$/.test(current) ||
+      compare(target) <= 0 ||
+      (minVersion !== undefined && compare(minVersion) > 0) ||
+      (maxVersion !== undefined && compare(maxVersion) < 0)
+    )
+      return;
+    return nudge.id as string;
+  } catch {
+    return;
   }
 }
