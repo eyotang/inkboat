@@ -15,6 +15,8 @@
 node scripts/package-native.mjs --target all --verify --output release-assets
 ```
 
+打包可对照本机 Metra 的 [原生打包](../../Metra/scripts/package-native.mjs)、[Omarchy 打包](../../Metra/scripts/package-omarchy.mjs)和[构建矩阵](../../Metra/.github/workflows/ci.yml)。砚舟不依赖 Metra 或 Tauri。版本发布、失败恢复与发布后检查按[发布清单](releasing.md)执行。
+
 ### 旧版书库迁移
 
 从 1.0.3 起，应用标识使用 `local.inkboat.nsh`。升级前请先从旧版导出完整备份。macOS 上，在替换旧应用前退出砚舟，在源码根目录运行 `bash scripts/migrate-macos.sh`。脚本从旧版 InkBoat.app 读取数据目录标识，复制并核对书库，保留原目录。应用仍在运行、目录含符号链接或目标已经存在时会停止。旧应用已移走时，可把旧应用包的路径作为参数传入。其他系统需在新版本中导入备份。
