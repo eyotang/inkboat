@@ -188,10 +188,10 @@ export function SparkFile(
             }}
           />
         ) : null}
-        {!p.panel ? (
-          <ShareNote app={p.app} card={() => card} index={p.index} />
-        ) : null}
       </View>
+      {!p.panel ? (
+        <ShareNote app={p.app} card={() => card} index={p.index} />
+      ) : null}
     </View>
   );
 }
@@ -200,6 +200,8 @@ export function ShareNote(
   p: Props & { card: () => Card | null; index?: number },
 ) {
   const m = p.app.sparks.media;
+  const width = signal(0);
+  const notice = hint + " w-full";
   const review = signal<ReturnType<typeof m.review> | null>(null);
   const current = () => {
     const r = review();
@@ -223,7 +225,7 @@ export function ShareNote(
     if (review() === r) close();
   }
   return (
-    <View class="gap-1">
+    <View class="w-full gap-1" onLayout={e => width.set(Math.floor(e.bounds.size.width))}>
       <View class="flex-row flex-wrap gap-1">
         <Action
           compact
@@ -235,35 +237,30 @@ export function ShareNote(
           run={start}
         />
       </View>
-      {current() ? (
-        <View class="gap-1">
-          <Text class={hint + " line-clamp-2"}>{current()!.before}</Text>
-          {current()!.local && current()!.title ? (
-            <Text class={hint}>{"全库共享同时包含标题 · " + current()!.title}</Text>
-          ) : null}
+      {current() && width() > 0 ? (
+        <View testID="sparkReview" class="gap-2" style={{ width: width() }}>
+          <Text class={notice}>{"本条正文 · " + current()!.before}</Text>
           {current()!.tag ? (
-            <Text class={hint}>
-              {"同时分享独立标签 · " +
-                current()!.tag +
-                "。接收端请使用新版砚舟或重新导出手机采集页。"}
-            </Text>
+            <Text class={notice}>{"含独立标签 · " + current()!.tag + "。接收端请使用新版砚舟或重新导出手机采集页。"}</Text>
           ) : null}
-          <Text class={hint}>
-            {(current()!.media
-              ? "含原附件，可能含定位信息。"
-              : current()!.tag
-                ? "不含附件。"
-                : "仅含这条文字。") +
-              (current()!.local
-                ? "共享副本对所有作品可见，允许跨书引用文字及用于灵感生成，保留本书原件。"
-                : "") +
-              "导出的单条包未加密。"}
+          <Text testID="sparkRisk" class={notice}>
+            {current()!.media ? "本条含原附件，可能含定位信息。" : "本条不含附件。"}
           </Text>
-          <View class="flex-row flex-wrap gap-2">
+          {current()!.local ? (
+            <View class="w-full gap-1">
+              {current()!.title ? (
+                <Text class={notice}>{"共享标题 · " + current()!.title}</Text>
+              ) : null}
+              <Text testID="sparkScopeNotice" class={notice}>共享副本对所有作品可见，保留本书原件。</Text>
+              <Text testID="sparkUse" class={notice}>允许跨书引用文字及用于灵感生成。</Text>
+            </View>
+          ) : null}
+          <Text testID="sparkPlain" class={notice}>导出的单条包未加密。持有文件的人可读取内容。导出不会新增全库共享。</Text>
+          <View class="flex-row flex-wrap gap-3">
+            <Action compact label="返回不分享" disabled={m.working()} run={close} />
             {current()!.local ? (
               <Action
                 compact
-                tone="primary"
                 label="确认共享到全库"
                 disabled={m.working()}
                 run={() => void confirm("library")}

@@ -684,3 +684,77 @@ for (const pinned of [false, true]) for (const custom of [false, true]) {
     }
   });
 }
+
+for (const [width, height] of [[540, 880], [430, 860]]) {
+  test("带图分享与导出前说明完整，取消不写入 " + width, async () => {
+    const a = await load();
+    await a.setViewport(width, height);
+    await a.press("灵感素材");
+    await a.type("id:spark", "A04-SEABIRD");
+    a.onPick(() => [{ name: "sea.png", data: png }]);
+    await a.press("添加图片");
+    await a.waitFor("移除附件");
+    await a.press("保存灵感");
+    await a.waitFor("查看图片");
+    await a.wait(600);
+    const before = { ...a.storage() };
+    const share = "id:sparkShare-0";
+    for (const action of ["返回不分享", "导出单条灵感包", "确认共享到全库"]) {
+      await a.press(share);
+      await a.waitFor("允许跨书引用文字及用于灵感生成。");
+      await a.wheel(share, { y: 540 });
+      await a.wait(300);
+      const panel = a.layout("id:sparkReview")!, card = a.layout("id:inspirationCard0")!;
+      const left = Math.max(0, panel.x, card.x);
+      const right = Math.min(width, panel.x + panel.width, card.x + card.width);
+      for (const id of ["id:sparkRisk", "id:sparkScopeNotice", "id:sparkUse",
+        "id:sparkPlain", "返回不分享", "确认共享到全库", "导出单条灵感包"]) {
+        const r = a.layout(id)!;
+        expect(r.width > 0 && r.height > 0 && r.x >= left && r.x + r.width <= right).toBe(true);
+        expect(r.y >= panel.y && r.y >= 0 && r.y + r.height <= Math.min(height, panel.y + panel.height)).toBe(true);
+        expect(r.clipped).toBe(false);
+      }
+      const last = a.layout("id:sparkPlain")!;
+      expect(last.y + last.height <= a.layout("返回不分享")!.y).toBe(true);
+      await a.press(action);
+      if (action === "返回不分享") {
+        expect(a.shows("确认共享到全库")).toBe(false);
+        expect(a.storage()).toEqual(before);
+      } else if (action === "导出单条灵感包") {
+        // Storage-only harness has no data directory.
+        await a.waitFor("分享未完成，请检查附件、内容长度和文件夹权限后重试");
+        expect(a.storage()["library.v1"]).toBe(before["library.v1"]);
+      } else {
+        await a.waitFor("已共享一份到全库，本书原件保留");
+        await a.wait(600);
+        const saved = decode(a.storage()["library.v1"]);
+        expect(saved.inspirations.length).toBe(1);
+        expect(saved.inspirations[0].sparkMedia?.id).toBe(saved.books[0].cards[0].sparkMedia?.id);
+      }
+    }
+  });
+}
+
+test("带图单条包取消零写入，确认仅导出一次并回读，不新增共享", async () => {
+  const files = new Map<string, string>(), reveals: string[] = [];
+  const { session, media, id } = setup({
+    atomic: async (path, value) => { files.set(path, String(value)); },
+    readText: async path => files.get(path)!,
+    reveal: async path => { reveals.push(path); },
+  });
+  const card = newInspiration("A04-SEABIRD", "海岸");
+  card.sparkMedia = { type: "图片", id };
+  session.b().cards.push(card);
+  const cancelled = media.review(card);
+  cancelled.cancel();
+  expect(await cancelled.confirm("file")).toBe(false);
+  expect(files.size).toBe(0);
+  expect(await media.review(card).confirm("file")).toBe(true);
+  expect(files.size).toBe(1);
+  expect(reveals.length).toBe(1);
+  const packet = JSON.parse(files.get(reveals[0])!);
+  expect(packet.content).toBe(card.content);
+  expect(packet.tag).toBe("海岸");
+  expect(packet.media.includes(pixel)).toBe(true);
+  expect(session.data().inspirations.length).toBe(0);
+});
