@@ -35,9 +35,9 @@ export function createContext(
   });
   function watchShared(controller: AbortController) {
     const notes = resources().filter(c => session.data().inspirations.includes(c));
-    const owner = b();
+    const owner = b(), id = owner.localBookId;
     const check = () => {
-      if (owner !== b() || notes.some(c => !mayReferenceShared(c) ||
+      if (owner !== b() || owner.localBookId !== id || notes.some(c => !mayReferenceShared(c) ||
           !session.data().inspirations.includes(c))) controller.abort();
     };
     if (notes.length) watches.add(check);
@@ -54,13 +54,15 @@ export function createContext(
   });
   // Keep drafts across overlay unmounts, never across a restored book
   // that happens to have the same title or numeric ID.
-  const forms = new WeakMap<ReturnType<typeof b>, ReturnType<typeof createResourceForm>>();
+  const forms = new WeakMap<ReturnType<typeof b>, Map<number, ReturnType<typeof createResourceForm>>>();
   function resourceForm() {
     const owner = b();
-    let form = forms.get(owner);
+    let drafts = forms.get(owner);
+    if (!drafts) forms.set(owner, drafts = new Map());
+    let form = drafts.get(owner.localBookId);
     if (!form) {
       form = createResourceForm(catalog);
-      forms.set(owner, form);
+      drafts.set(owner.localBookId, form);
     }
     return form;
   }
@@ -138,7 +140,7 @@ export function createContext(
       : text;
   }
   function consume() {
-    const owner = b();
+    const owner = b(), id = owner.localBookId;
     const prior = {
       mentions:mentions.picks(),
       skill: skills.active(),
@@ -150,7 +152,7 @@ export function createContext(
     };
     reset(false);
     return () => {
-      if (b() !== owner) return;
+      if (b() !== owner || owner.localBookId !== id) return;
       mentions.restore(prior.mentions);
       skills.restore(prior.skill);
       query.set(prior.query);

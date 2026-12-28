@@ -308,15 +308,17 @@ export function ReclaimNote(p: Props & { card: Card; index: number }) {
               (p.card.sparkMedia ? "（含" + p.card.sparkMedia.type + "）" : "")}
           </Text>
           <Text class={hint}>
-            {"仅移动这条灵感，其他作品将无法查看。" +
+            {current()!.revoke
+              ? "将移除这份全库共享副本及其附件引用，副本上的独立修改也会移除。不会修改任何作品或恢复已删除的原件。"
+              : "仅移动这条灵感，其他作品将无法查看。" +
               (p.card.removed ? "收回后仍在本书废稿中。" : "")}
           </Text>
           <View class="flex-row flex-wrap gap-2">
-            <Action compact label="取消收回" run={close} />
+            <Action compact label={current()!.revoke ? "取消撤销" : "取消收回"} run={close} />
             <Action
               compact
               tone="primary"
-              label={"确认收回到《" + current()!.target + "》"}
+              label={current()!.revoke ? "确认撤销并移除共享副本" : "确认收回到《" + current()!.target + "》"}
               disabled={media.working()}
               run={() => void current()?.confirm()}
             />
@@ -326,7 +328,7 @@ export function ReclaimNote(p: Props & { card: Card; index: number }) {
         <Action
           compact
           testID={"reclaim-" + p.index}
-          label="收回本书"
+          label={p.card.sparkShared ? "撤销共享" : "收回本书"}
           disabled={media.working()}
           run={start}
         />

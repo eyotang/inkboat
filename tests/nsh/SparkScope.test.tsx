@@ -434,6 +434,7 @@ test("带图共享被逐条收回后仅目标书可冷启读图，不重新绑�
     data = decode(disk["library.v1"]);
   // Reproduce an old library that has only the shared copy.
   data.books[0].cards = [];
+  delete data.inspirations[0].sparkShared;
   const old = await load(data, disk);
   await old.press("灵感素材");
   await old.press("只看本书");
@@ -567,4 +568,46 @@ test("甲书启动期间切书取消，乙书重播不接收旧进度或迟到�
   await second;
   expect(media.playing()).toBe(false);
   expect(app.message()).toBe("");
+});
+
+test("同名甲书共享带图原件，乙书两轮撤销都不接收私有副本", async () => {
+  const books = library();
+  books.books[1].name = books.books[0].name;
+  let a = await load(books);
+  await a.press("灵感素材");
+  await a.type("id:spark", "灯塔原件");
+  a.onPick(() => [{ name: "light.png", data: png }]);
+  await a.press("添加图片");
+  await a.waitFor("移除附件");
+  await a.press("保存灵感");
+  await a.waitFor("查看图片");
+  for (let i = 0; i < 2; i++) {
+    await a.press("id:sparkShare-0");
+    await a.press("确认共享到全库");
+    await a.waitFor("已共享一份到全库，本书原件保留");
+    await a.wait(600);
+    const disk = a.storage(), before = decode(disk["library.v1"]);
+    expect(before.books[0].cards.length).toBe(1);
+    expect(before.inspirations.length).toBe(1);
+    expect(before.inspirations[0].sparkShared).toBe(true);
+    expect(before.inspirations[0].sparkMedia?.id).toBe(before.books[0].cards[0].sparkMedia?.id);
+    const b = await load({ ...before, index: 1 }, disk);
+    await b.press("灵感素材");
+    await b.press("核对全库共享");
+    await b.press("撤销共享");
+    await b.press("取消撤销");
+    expect(decode(b.storage()["library.v1"]).inspirations.length).toBe(1);
+    await b.press("撤销共享");
+    await b.press("确认撤销并移除共享副本");
+    await b.waitFor("已撤销共享，未更改任何作品");
+    const saved = b.storage(), after = decode(saved["library.v1"]);
+    expect(saved["library.v1"]).toBe(saved["library.v1.backup"]);
+    expect(after.inspirations.length).toBe(0);
+    expect(after.books.map(x => x.cards)).toEqual(before.books.map(x => x.cards));
+    expect(after.books[1].cards.length).toBe(0);
+    a = await load({ ...after, index: 0 }, saved);
+    await a.press("灵感素材");
+    await a.press("查看图片");
+    await a.waitFor("收起图片");
+  }
 });

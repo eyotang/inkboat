@@ -15,7 +15,7 @@ function data() {
   const b = { ...book(2), localBookId: 2, name: "乙书" };
   b.cards.push({ ...newInspiration("外书隐文"), tag: "外书私签" });
   l.books.push(b);
-  l.inspirations.push({ ...newInspiration("共享的灯"), tag: "独立共", sparkShared: true });
+  l.inspirations.push({ ...newInspiration("共享的灯"), tag: "独立共" });
   return l;
 }
 async function start(lib = data(), panel = false) {
@@ -154,6 +154,7 @@ test("写作资源管理保留标签，本轮引用也能按独立标签查找�
   const lib = data(),
     first = lib.books[0],
     base = emptyResource();
+  lib.inspirations[0].sparkShared = true;
   first.resourceScopeId = crypto.randomUUID();
   const resource = saveMaterial(
     {
@@ -236,9 +237,10 @@ test("同名独立签经 v2 私有导入、分享副本与收回保留来源，�
   const b = await start(lib);
   await b.press("核对全库共享");
   await b.press("id:reclaim-0");
-  await b.press("确认收回到《甲书》");
-  await b.waitFor("已收回本书，全库不再显示这条灵感");
+  await b.press("确认撤销并移除共享副本");
+  await b.waitFor("已撤销共享，未更改任何作品");
   const saved = decode(b.storage()["library.v1"]);
+  expect(saved.books[0].cards.length).toBe(lib.books[0].cards.length);
   const card = saved.books[0].cards.at(-1)!;
   expect(card.content).toBe(payload.content);
   reviseInspiration(card, "撤下井号");

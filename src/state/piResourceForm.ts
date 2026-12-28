@@ -27,8 +27,16 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     return m.sorted().find(row => row.id === prior.id &&
       JSON.stringify(row) === JSON.stringify(prior)) ?? prior;
   }
+  const discard = signal<{ next: WritingResourceRecord | null | undefined } | null>(null);
+  function modified() {
+    return open() && (JSON.stringify(value()) !== JSON.stringify(
+      selected() ? normalizeResourceInput(selected()!.current) : emptyResource()
+    ) || reviewer() !== "" || notes() !== "" ||
+      JSON.stringify(evaluation()) !== JSON.stringify(emptyEvaluation()));
+  }
   function start(row: WritingResourceRecord | null) {
     if (!active() || (row && !m.sorted().includes(row))) return;
+    discard.set(null);
     selected.set(row);
     value.set(row ? normalizeResourceInput(row.current) : emptyResource());
     reviewer.set("");
@@ -61,13 +69,13 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     }
   };
   function change(edit: Partial<WritingResourceInput>) {
-    if (active() && open() && !m.busy()) value.set({ ...value(), ...edit });
+    if (active() && open() && !discard() && !m.busy()) value.set({ ...value(), ...edit });
   }
   function source(edit: Partial<WritingResourceInput["source"]>) {
     change({ source: { ...value().source, ...edit } });
   }
   async function save() {
-    if (!active() || !open() || !m.writable()) return;
+    if (!active() || !open() || discard() || !m.writable()) return;
     const snapshot = value();
     const row = await m.save(input(), current());
     if (!row || !open() || snapshot !== value()) return;
@@ -77,14 +85,36 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     else selected.set(row);
   }
   async function apply(op: ResourceAction) {
-    if (!active() || !open() || !selected() || dirty() || !m.writable()) return;
+    if (!active() || !open() || discard() || !selected() || dirty() || !m.writable()) return;
     const row = await m.change(current()!, op);
     if (row && open()) {
       if (active()) start(row);
       else selected.set(row);
     }
   }
+  function transition(next?: WritingResourceRecord | null, confirmed = false) {
+    if (!active() || m.busy()) return;
+    if (!confirmed && modified()) {
+      discard.set({ next });
+      return;
+    }
+    discard.set(null);
+    m.clear();
+    if (next !== undefined) return start(next);
+    value.set(emptyResource());
+    evaluation.set(emptyEvaluation());
+    reviewer.set("");
+    notes.set("");
+    selected.set(null);
+    open.set(false);
+  }
   return {
+    discard,
+    keep: () => discard.set(null),
+    abandon() {
+      const pending = discard();
+      if (pending) transition(pending.next, true);
+    },
     selected,
     value,
     open,
@@ -98,22 +128,8 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     source,
     save,
     apply,
-    select: (row: WritingResourceRecord | null) => {
-      if (active() && !m.busy()) {
-        m.clear();
-        start(row);
-      }
-    },
-    close() {
-      if (!active() || m.busy()) return;
-      value.set(emptyResource());
-      evaluation.set(emptyEvaluation());
-      reviewer.set("");
-      notes.set("");
-      selected.set(null);
-      open.set(false);
-      m.clear();
-    },
+    select: (row: WritingResourceRecord | null) => transition(row),
+    close: () => transition(),
     test: () =>
       apply({
         type: "test",

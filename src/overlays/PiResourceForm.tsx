@@ -145,6 +145,16 @@ export function PiResourceForm(p: Props) {
   const referenced = () => ctx.resources().includes(m.projection(selected()!));
   return (
     <View class="gap-4 pb-5">
+      {f.discard() ? (
+        <View class="gap-2">
+          <Text class={ink}>当前资源有未保存的修改，是否放弃？</Text>
+          <View class={wrap}>
+            <Action compact tone="primary" label="继续编辑" run={f.keep} />
+            <Action compact label="放弃修改" disabled={m.busy()} run={f.abandon} />
+          </View>
+        </View>
+      ) : (
+      <View class="gap-4">
       <View class={pair()}>
         <View class={col()}>
           {entry(
@@ -481,6 +491,8 @@ export function PiResourceForm(p: Props) {
             : null}
         </View>
       ) : null}
+      </View>
+      )}
     </View>
   );
 }

@@ -38,9 +38,10 @@ export function createPiResources(
   const sorted = computed(() =>
     rows().filter(inScope).sort((a,b) => b.current.updatedAt - a.current.updatedAt),
   );
-  let previous: Book | undefined;
+  let previous: Book | undefined, previousId: number | undefined;
   effect(() => {
-    if (previous === session.b()) return;
+    if (previous === session.b() && previousId === session.b().localBookId) return;
+    previousId = session.b().localBookId;
     previous = session.b();
     packet.set("");
     notice.set("");
@@ -98,11 +99,11 @@ export function createPiResources(
     if (!writable()) return;
     busy.set(true);
     clear();
-    const owner = session.b();
+    const owner = session.b(), ownerId = owner.localBookId;
     try {
       return await work();
     } catch (e) {
-      if (owner === session.b()) error.set(e instanceof Error ? e.message : "写作资源处理失败");
+      if (owner === session.b() && ownerId === owner.localBookId) error.set(e instanceof Error ? e.message : "写作资源处理失败");
     } finally {
       busy.set(false);
     }
@@ -162,7 +163,7 @@ export function createPiResources(
   }
   function save(value: unknown, prior: Row | null) {
     return act(async () => {
-      const origin = session.b();
+      const origin = session.b(), originId = origin.localBookId;
       if (prior && !sorted().includes(prior)) throw Error("请重新选择当前作品的资源");
       const input = normalizeResourceInput(value);
       if (prior && prior.current.scope !== input.scope &&
@@ -178,7 +179,7 @@ export function createPiResources(
         owner ? await binding(owner) : undefined,
       );
       await replace(prior, row);
-      if (origin === session.b()) notice.set("已保存资源 · 第 " + row.current.version + " 版");
+      if (origin === session.b() && originId === origin.localBookId) notice.set("已保存资源 · 第 " + row.current.version + " 版");
       return row;
     });
   }

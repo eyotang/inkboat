@@ -69,10 +69,10 @@ export function sparkTransfer(
     pending.set(file);
   }
   function guard() {
-    const book = session.b(),
+    const book = session.b(), id = book.localBookId,
       rev = generation();
     return () =>
-      book === session.b() && rev === generation() && session.ready();
+      book === session.b() && book.localBookId === id && rev === generation() && session.ready();
   }
   type Draft = ReturnType<typeof signal<string>>;
   async function drop(event: SparkDrop, draft: Draft) {
@@ -283,6 +283,7 @@ export function sparkTransfer(
     const current = guard(),
       owner = session.b();
     const target = bookLabel(session.data(), owner);
+    const revoke = card.sparkShared === true;
     const before = JSON.stringify(card);
     let closed = false;
     function valid() {
@@ -306,6 +307,12 @@ export function sparkTransfer(
       session.edit(() => {
         const shared = session.data().inspirations;
         const i = shared.indexOf(card);
+        // A confirmed share was a copy. Only remove that exact library
+        // object; neither title nor content identifies its private original.
+        if (revoke) {
+          shared.splice(i, 1);
+          return;
+        }
         // Never carry an archive binding or stale references into a work.
         const {
           title,
@@ -351,7 +358,9 @@ export function sparkTransfer(
       }
       if (current())
         message(
-          saved
+          revoke
+            ? saved ? "已撤销共享，未更改任何作品" : "撤销共享尚未完整保存，请重试保存，勿退出"
+            : saved
             ? "已收回本书，全库不再显示这条灵感"
             : "收回尚未完整保存，请重试保存，勿退出",
         );
@@ -361,6 +370,7 @@ export function sparkTransfer(
       valid,
       confirm,
       card,
+      revoke,
       target,
       cancel: () => {
         closed = true;
