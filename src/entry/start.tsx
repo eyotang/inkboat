@@ -1,7 +1,7 @@
 import { recoverSpeech } from "../platform/speech";
 import { mainWindow } from "../platform/panes";
 import { networkServices } from "../services/network";
-import { mount } from "nsh";
+import { mount, untracked } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { desktop } from "../platform/desktop";
 import { createSound } from "../platform/sound";
@@ -13,6 +13,11 @@ export function start(
 ) {
   recoverSpeech();
   function App() {
+    // Window inserts this function reactively. Startup reads must not
+    // recreate the session. Nested effects keep their own subscriptions.
+    return untracked(initialize);
+  }
+  function initialize() {
     const app = createApplication(
       { ...desktop, pi, restart: () => Application.restart() },
       { sound: createSound(), ...networkServices() },
