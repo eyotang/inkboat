@@ -184,6 +184,7 @@ function linked() {
 test("窄窗同名书按身份核对，独改必须明确选书，取消不写入", async () => {
   const data = linked();
   data.inspirations[0].content = "唯一改稿";
+  data.inspirations[0].title = "  独立标题  ";
   const a = await view(data);
   await a.setViewport(430, 780);
   await a.press("核对全库共享");
@@ -199,6 +200,7 @@ test("窄窗同名书按身份核对，独改必须明确选书，取消不写�
   await a.waitFor("已保留为私有并撤销共享 · 同名 #1");
   const saved = decode(a.storage()["library.v1"]);
   expect(saved.books[0].cards[1].content).toBe("唯一改稿");
+  expect(saved.books[0].cards[1].title).toBe("  独立标题  ");
   expect(saved.books[0].cards[0]).toEqual(data.books[0].cards[0]);
   expect(saved.books[1].cards).toEqual(data.books[1].cards);
   expect(saved.inspirations.length).toBe(0);
@@ -209,13 +211,15 @@ test("同文异卡、删除、附件或标签改变、旧共享无标识均不�
   s.ready.set(true);
   s.loading.set(false);
   const media = sparkTransfer({} as Desktop, s, () => {});
-  for (const mode of ["异卡", "删除", "附件", "标签", "旧共享", "重复标识"]) {
+  for (const mode of ["异卡", "删除", "标题", "全库置顶", "附件", "标签", "旧共享", "重复标识"]) {
     const data = linked(), c = data.books[0].cards[0];
     s.data.set(data);
     const stale = media.reclaim(data.inspirations[0]);
     expect(stale.needsTarget).toBe(false);
     if (mode === "异卡") data.books[0].cards[0] = {...c, sparkLink: crypto.randomUUID()};
     if (mode === "删除") c.removed = true;
+    if (mode === "标题") data.inspirations[0].title = "独改";
+    if (mode === "全库置顶") data.inspirations[0].pinned = true;
     if (mode === "附件") c.sparkMedia = { type: "图片", id: "b".repeat(64) };
     if (mode === "标签") c.tag = "改签";
     if (mode === "旧共享") delete data.inspirations[0].sparkLink;

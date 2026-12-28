@@ -637,3 +637,50 @@ test("书架实际切到乙书撤销甲书分享，不按当前作品归属", as
   expect(saved.books[1].cards.length).toBe(0);
   expect(saved.inspirations.length).toBe(0);
 });
+
+for (const pinned of [false, true]) for (const custom of [false, true]) {
+  test("本书置顶不外传，旧题逐字保留，两轮原书即时与同名乙书冷启撤销 " + pinned + "/" + custom, async () => {
+    let data = library();
+    data.books[1].name = data.books[0].name;
+    const content = "灯塔 #海岸", title = custom ? "  旧题  " : content;
+    data.books[0].cards.push({
+      kind: "灵感", title, content, removed: false,
+      tag: "海岸", sparkTagIndependent: true,
+    });
+    let link = "";
+    for (let round = 0; round < 2; round++) {
+      const a = await load({ ...data, index: 0 });
+      await a.press("灵感素材");
+      if (pinned && !round) await a.press("置顶");
+      await a.press("id:sparkShare-0");
+      await a.press("确认共享到全库");
+      await a.waitFor("已共享一份到全库，本书原件保留");
+      await a.wait(600);
+      const disk = a.storage(), shared = decode(disk["library.v1"]);
+      expect(shared.inspirations.length).toBe(1);
+      const copy = shared.inspirations[0], source = shared.books[0].cards[0];
+      expect(copy.title).toBe(title);
+      expect(copy.content).toBe(content);
+      expect(copy.tag).toBe("海岸");
+      expect(copy.sparkTagIndependent).toBe(true);
+      expect(!!copy.pinned).toBe(false);
+      expect(!!source.pinned).toBe(pinned);
+      expect(copy.sparkSourceBook).toBe(shared.books[0].localBookId);
+      expect(copy.sparkLink).toBe(source.sparkLink);
+      expect(!!copy.sparkLink && copy.sparkLink !== link).toBe(true);
+      link = copy.sparkLink!;
+      const actor = round ? await load({ ...shared, index: 1 }, disk) : a;
+      if (round) await actor.press("灵感素材");
+      await actor.press("核对全库共享");
+      await actor.press("撤销共享");
+      await actor.press("确认撤销并移除共享副本");
+      await actor.waitFor("已撤销共享，未更改任何作品");
+      const saved = actor.storage();
+      expect(saved["library.v1"]).toBe(saved["library.v1.backup"]);
+      data = decode(saved["library.v1"]);
+      expect(data.inspirations.length).toBe(0);
+      expect(data.books.map(b => b.cards.length)).toEqual([1, 0]);
+      expect(data.books[0].cards[0]).toEqual(source);
+    }
+  });
+}

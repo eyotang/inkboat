@@ -202,6 +202,9 @@ export function sparkTransfer(
   function review(card: Card) {
     const current = guard(),
       before = card.content,
+      title = card.title,
+      rawTag = card.tag,
+      independent = card.sparkTagIndependent,
       tag = independentTag(card),
       media = card.sparkMedia,
       stamp = card.sparkUpdated;
@@ -231,6 +234,8 @@ export function sparkTransfer(
         const bytes = media ? await store.read(media) : undefined;
         if (!active()) return false;
         if (mode === "library") {
+          if (card.title !== title || card.tag !== rawTag ||
+              card.sparkTagIndependent !== independent) return false;
           const rows = session.data().inspirations;
           if (
             rows.some(
@@ -249,6 +254,9 @@ export function sparkTransfer(
             card.sparkLink = link;
             rows.push({
               ...newInspiration(before, tag),
+              title,
+              tag: rawTag,
+              sparkTagIndependent: independent,
               sparkShared: true,
               sparkLink: link,
               sparkSourceBook: session.b().localBookId,
@@ -276,6 +284,7 @@ export function sparkTransfer(
       card,
       local,
       before,
+      title,
       tag,
       media,
       cancel: () => {
@@ -295,7 +304,8 @@ export function sparkTransfer(
     if (matches.length !== 1 || c.kind !== "灵感" || c.removed || c.sparkShared ||
         c.content !== copy.content || c.title !== copy.title || c.tag !== copy.tag ||
         !!c.sparkTagIndependent !== !!copy.sparkTagIndependent ||
-        !!c.pinned !== !!copy.pinned || c.sparkMedia?.id !== copy.sparkMedia?.id ||
+        // Book pinning stays local. A pinned library copy has its own change.
+        copy.pinned || c.sparkMedia?.id !== copy.sparkMedia?.id ||
         c.sparkMedia?.type !== copy.sparkMedia?.type) return;
     return c;
   }

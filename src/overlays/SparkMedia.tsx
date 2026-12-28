@@ -238,6 +238,9 @@ export function ShareNote(
       {current() ? (
         <View class="gap-1">
           <Text class={hint + " line-clamp-2"}>{current()!.before}</Text>
+          {current()!.local && current()!.title ? (
+            <Text class={hint}>{"全库共享同时包含标题 · " + current()!.title}</Text>
+          ) : null}
           {current()!.tag ? (
             <Text class={hint}>
               {"同时分享独立标签 · " +
