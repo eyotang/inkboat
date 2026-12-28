@@ -758,3 +758,77 @@ test("带图单条包取消零写入，确认仅导出一次并回读，不新�
   expect(packet.media.includes(pixel)).toBe(true);
   expect(session.data().inspirations.length).toBe(0);
 });
+
+test("桌面选图时初始化依赖变化不换页，连续取消及坏图保留已有附件", async () => {
+  const raw = JSON.stringify(library());
+  const a = await open("./PickerWindow.tsx", {
+    width: 540, height: 880, platform: "linux", network: {},
+    storage: { "library.v1": raw, "library.v1.backup": raw },
+  });
+  await a.waitFor("已保存");
+  await a.press("灵感素材");
+  await a.type("id:spark", "A04-SEABIRD");
+  const before = { ...a.storage() };
+  let calls = 0;
+  a.onPick(() => {
+    calls++;
+    if (calls === 1) return [{ name: "pixel.png", data: png }];
+    if (calls === 4) return [{ name: "bad.png", data: new Uint8Array(3) }];
+    return [];
+  });
+  for (let i = 1; i <= 4; i++) {
+    await a.press("添加图片");
+    await a.wait(250);
+    expect(calls).toBe(i);
+    expect(a.value("id:spark")).toBe("A04-SEABIRD");
+    expect(a.shows("移除附件")).toBe(true);
+  }
+  await a.setViewport(430, 860);
+  await a.type("id:spark", "A04-SEABIRDZ");
+  expect(a.value("id:spark")).toBe("A04-SEABIRDZ");
+  expect(a.shows("12/500")).toBe(true);
+  expect(a.storage()).toEqual(before);
+});
+
+test("同名书待选图时续写、并发、换书及离页不接收过期结果", async () => {
+  let next = pending<Awaited<ReturnType<Desktop["pick"]>>>();
+  let calls = 0, writes = 0;
+  const { session, media, app, change } = setup({
+    pick: () => { calls++; return next.promise; },
+    atomic: async () => { writes++; },
+  });
+  session.data().books[1].name = session.b().name;
+  const item = { name: "pixel.png", file: {
+    size: png.length, text: async () => "", arrayBuffer: async () => png.slice().buffer,
+  }};
+  app.draft.set("A04-SEABIRD");
+  const first = media.pick("图片", app.draft);
+  await media.pick("图片", app.draft);
+  expect(calls).toBe(1);
+  app.draft.set("A04-SEABIRDZ");
+  next.resolve(item);
+  await first;
+  expect(app.draft()).toBe("A04-SEABIRDZ");
+  const original = media.pending();
+  expect(original?.type).toBe("图片");
+  for (const route of ["switch", "leave", "error"]) {
+    next = pending<Awaited<ReturnType<Desktop["pick"]>>>();
+    const late = media.pick("图片", app.draft);
+    if (route === "switch") {
+      change(1);
+      expect(app.draft()).toBe("");
+      app.draft.set("乙");
+    } else if (route === "leave") media.invalidate();
+    next.resolve(route === "error" ? {name: "missing", file: null} : item);
+    await late;
+    if (route === "switch") {
+      expect(media.pending()).toBe(undefined);
+      expect(app.draft()).toBe("乙");
+      change(0);
+    }
+    expect(media.pending()).toBe(original);
+    expect(app.draft()).toBe("A04-SEABIRDZ");
+  }
+  expect(writes).toBe(0);
+  expect(session.data().books.map(b => b.cards.length)).toEqual([0, 0]);
+});
