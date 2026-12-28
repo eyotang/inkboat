@@ -58,6 +58,9 @@ export type Card = {
   sparkUpdated?: number;
   // Only a confirmed, per-note library share grants reuse in other books.
   sparkShared?: true;
+  // A private note and its confirmed copy share a random link, never a content key.
+  sparkLink?: string;
+  sparkSourceBook?: number;
   sparkWithdrawn?: true;
   sparkOrigin?: {source:string;batch:string;id:number};
   node?: number;

@@ -244,13 +244,17 @@ export function sparkTransfer(
             message("全库已有相同灵感");
             return false;
           }
-          session.edit(() =>
+          const link = crypto.randomUUID();
+          session.edit(() => {
+            card.sparkLink = link;
             rows.push({
               ...newInspiration(before, tag),
               sparkShared: true,
+              sparkLink: link,
+              sparkSourceBook: session.b().localBookId,
               sparkMedia: media ? { ...media } : undefined,
-            }),
-          );
+            });
+          });
           message("已共享一份到全库，本书原件保留");
         } else {
           const url = media && bytes ? mediaURL(media.type, bytes) : "";
@@ -279,11 +283,42 @@ export function sparkTransfer(
       },
     };
   }
+  function original(copy: Card) {
+    if (!copy.sparkShared || typeof copy.sparkLink !== "string" ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(copy.sparkLink) ||
+        !Number.isSafeInteger(copy.sparkSourceBook) || copy.removed) return;
+    const data = session.data();
+    const owners = data.books.filter(b => b.localBookId === copy.sparkSourceBook);
+    if (owners.length !== 1) return;
+    const matches = owners[0].cards.filter(c => c.sparkLink === copy.sparkLink);
+    const c = matches[0];
+    if (matches.length !== 1 || c.kind !== "灵感" || c.removed || c.sparkShared ||
+        c.content !== copy.content || c.title !== copy.title || c.tag !== copy.tag ||
+        !!c.sparkTagIndependent !== !!copy.sparkTagIndependent ||
+        !!c.pinned !== !!copy.pinned || c.sparkMedia?.id !== copy.sparkMedia?.id ||
+        c.sparkMedia?.type !== copy.sparkMedia?.type) return;
+    return c;
+  }
   function reclaim(card: Card) {
     const current = guard(),
       owner = session.b();
     const target = bookLabel(session.data(), owner);
     const revoke = card.sparkShared === true;
+    const source = original(card);
+    const sourceOwner = source && session.data().books.find(b => b.cards.includes(source));
+    const sourceLabel = sourceOwner ? bookLabel(session.data(), sourceOwner) : "";
+    const choices = session.data().books.filter(b => !b.studySource).map(book => ({
+      book, id: book.localBookId, label: bookLabel(session.data(), book),
+    }));
+    const selected = signal<typeof choices[number] | null>(null);
+    const destination = () => {
+      const choice = selected();
+      if (!choice || !choices.includes(choice)) return;
+      const data = session.data();
+      if (data.books.includes(choice.book) && !choice.book.studySource &&
+          choice.book.localBookId === choice.id &&
+          choice.label === bookLabel(data, choice.book)) return choice;
+    };
     const before = JSON.stringify(card);
     let closed = false;
     function valid() {
@@ -296,12 +331,16 @@ export function sparkTransfer(
         target === bookLabel(session.data(), owner) &&
         card.kind === "灵感" &&
         !card.sparkWithdrawn &&
+        (!source || (!!sourceOwner && session.data().books.includes(sourceOwner) &&
+          sourceOwner.cards.includes(source) && bookLabel(session.data(), sourceOwner) === sourceLabel &&
+          original(card) === source)) &&
         session.data().inspirations.includes(card) &&
         before === JSON.stringify(card)
       );
     }
     async function confirm() {
-      if (!valid() || working()) return false;
+      const keep = revoke && !source ? destination() : undefined;
+      if (!valid() || working() || (revoke && !source && !keep)) return false;
       closed = true;
       stop();
       session.edit(() => {
@@ -309,7 +348,7 @@ export function sparkTransfer(
         const i = shared.indexOf(card);
         // A confirmed share was a copy. Only remove that exact library
         // object; neither title nor content identifies its private original.
-        if (revoke) {
+        if (revoke && source) {
           shared.splice(i, 1);
           return;
         }
@@ -323,7 +362,7 @@ export function sparkTransfer(
           sparkUpdated,
           sparkMedia,
         } = card;
-        owner.cards.push({
+        (keep?.book ?? owner).cards.push({
           kind: "灵感",
           title,
           content,
@@ -346,20 +385,21 @@ export function sparkTransfer(
           };
         else shared.splice(i, 1);
       });
+      const revision = session.repo.current();
       let saved = false;
       try {
         const state = await session.repo.drain();
         saved =
           state.primary === "saved" &&
-          state.copy !== "failed" &&
+          state.copy === "saved" && state.revision === session.repo.current() &&
           !session.failed();
       } catch {
         /* Keep the private revision for the standard save retry. */
       }
-      if (current())
+      if (current() && revision === session.repo.current())
         message(
           revoke
-            ? saved ? "已撤销共享，未更改任何作品" : "撤销共享尚未完整保存，请重试保存，勿退出"
+            ? saved ? (keep ? "已保留为私有并撤销共享 · " + keep.label : "已撤销共享，未更改任何作品") : "撤销共享尚未完整保存，请重试保存，勿退出"
             : saved
             ? "已收回本书，全库不再显示这条灵感"
             : "收回尚未完整保存，请重试保存，勿退出",
@@ -371,6 +411,13 @@ export function sparkTransfer(
       confirm,
       card,
       revoke,
+      needsTarget: revoke && !source,
+      sourceLabel,
+      choices,
+      destination,
+      select: (choice: typeof choices[number]) => {
+        if (valid() && choices.includes(choice)) selected.set(choice);
+      },
       target,
       cancel: () => {
         closed = true;

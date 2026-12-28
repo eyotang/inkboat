@@ -75,7 +75,7 @@ export function appendLibrary(target: Library, source: Library) {
   for (const link of target.groupLinks ?? []) if (local.has(link.title)) link.local = true;
   const existingNotes = new Set(target.inspirations.map(c=>JSON.stringify(c)));
   // Sharing is a grant within one library, not permission for a merged library.
-  for(const {sparkShared: _grant, ...card} of source.inspirations){
+  for(const {sparkShared: _grant, sparkLink: _link, sparkSourceBook: _source, ...card} of source.inspirations){
     const link=card.sparkOrigin;
     if(link){
       const batch=replacements.get(keyOf(link))??link.batch;

@@ -611,3 +611,29 @@ test("同名甲书共享带图原件，乙书两轮撤销都不接收私有副�
     await a.waitFor("收起图片");
   }
 });
+
+test("书架实际切到乙书撤销甲书分享，不按当前作品归属", async () => {
+  const a = await load();
+  await a.press("灵感素材");
+  await a.type("id:spark", "甲书专属原件");
+  await a.press("保存灵感");
+  await a.waitFor("甲书专属原件");
+  await a.press("id:sparkShare-0");
+  await a.press("确认共享到全库");
+  await a.waitFor("已共享一份到全库，本书原件保留");
+  await a.press("返回首页");
+  await a.press("我的作品");
+  await a.press("乙书");
+  await a.press("书架");
+  await a.press("灵感素材");
+  await a.press("核对全库共享");
+  await a.press("撤销共享");
+  await a.waitFor("仅移除这份共享副本，保留《甲书》中一致的原件及附件。");
+  await a.press("确认撤销并移除共享副本");
+  await a.waitFor("已撤销共享，未更改任何作品");
+  const saved = decode(a.storage()["library.v1"]);
+  expect(saved.index).toBe(1);
+  expect(saved.books[0].cards.map(c => c.content)).toEqual(["甲书专属原件"]);
+  expect(saved.books[1].cards.length).toBe(0);
+  expect(saved.inspirations.length).toBe(0);
+});

@@ -309,17 +309,31 @@ export function ReclaimNote(p: Props & { card: Card; index: number }) {
           </Text>
           <Text class={hint}>
             {current()!.revoke
-              ? "将移除这份全库共享副本及其附件引用，副本上的独立修改也会移除。不会修改任何作品或恢复已删除的原件。"
+              ? current()!.needsTarget
+                ? "无法确认有完全一致的原件。请选择作品，新增私有卡并移除这份共享副本，保留文字、标签、附件及废稿状态，不覆盖原件。"
+                : "仅移除这份共享副本，保留《" + current()!.sourceLabel + "》中一致的原件及附件。"
               : "仅移动这条灵感，其他作品将无法查看。" +
               (p.card.removed ? "收回后仍在本书废稿中。" : "")}
           </Text>
+          {current()!.needsTarget ? (
+            <View class="gap-2">
+              {current()!.choices.map(choice => (
+                <Action compact label={"保留到《" + choice.label + "》"}
+                  selected={current()?.destination() === choice}
+                  run={() => current()?.select(choice)} />
+              ))}
+              <Text class={hint}>{current()?.destination()
+                ? "私有副本将保留到《" + current()!.destination()!.label + "》"
+                : "尚未选择作品，取消不会更改内容"}</Text>
+            </View>
+          ) : null}
           <View class="flex-row flex-wrap gap-2">
             <Action compact label={current()!.revoke ? "取消撤销" : "取消收回"} run={close} />
             <Action
               compact
               tone="primary"
-              label={current()!.revoke ? "确认撤销并移除共享副本" : "确认收回到《" + current()!.target + "》"}
-              disabled={media.working()}
+              label={current()!.needsTarget ? "保留为私有并撤销" : current()!.revoke ? "确认撤销并移除共享副本" : "确认收回到《" + current()!.target + "》"}
+              disabled={media.working() || !!(current()?.needsTarget && !current()?.destination())}
               run={() => void current()?.confirm()}
             />
           </View>
