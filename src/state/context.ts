@@ -1,3 +1,5 @@
+import { mayReferenceShared } from "../core/inspiration";
+import { createResourceForm } from "./piResourceForm";
 import {createMentions} from "./agentMentions";
 import {createPiResources} from "./piResources";
 import type {Desktop} from "../persistence/ports";
@@ -24,13 +26,44 @@ export function createContext(
     b().cards.filter(
       (x) => !x.removed && provenance.allowed(b(),x) && (x.content.trim() || describe(x.character)),
     );
-  const sharedNotes = () => session.data().inspirations.filter(c =>
-    !c.removed && c.kind === "灵感" && c.content.trim());
+  const sharedNotes = () => session.data().inspirations.filter(mayReferenceShared);
+  // Keep checking even after consume() clears the composer for a pending request.
+  const watches = new Set<() => void>();
+  effect(() => {
+    session.data();
+    untracked(() => { for (const check of watches) check(); });
+  });
+  function watchShared(controller: AbortController) {
+    const notes = resources().filter(c => session.data().inspirations.includes(c));
+    const owner = b();
+    const check = () => {
+      if (owner !== b() || notes.some(c => !mayReferenceShared(c) ||
+          !session.data().inspirations.includes(c))) controller.abort();
+    };
+    if (notes.length) watches.add(check);
+    return {
+      active: notes.length > 0,
+      verify() { if (notes.length) check(); controller.signal.throwIfAborted(); },
+      release() { watches.delete(check); },
+    };
+  }
   const choices = () => [...bookCards(), ...sharedNotes(), ...catalog.cards()];
   const catalog=createPiResources(session,disk,()=>{
     resources.set(resources().filter(row=>choices().includes(row)));
     invalidate();
   });
+  // Keep drafts across overlay unmounts, never across a restored book
+  // that happens to have the same title or numeric ID.
+  const forms = new WeakMap<ReturnType<typeof b>, ReturnType<typeof createResourceForm>>();
+  function resourceForm() {
+    const owner = b();
+    let form = forms.get(owner);
+    if (!form) {
+      form = createResourceForm(catalog);
+      forms.set(owner, form);
+    }
+    return form;
+  }
   // Shared notes can be withdrawn from another page. A preview prepared
   // before withdrawal must not remain sendable, even with the same title.
   effect(() => {
@@ -105,6 +138,7 @@ export function createContext(
       : text;
   }
   function consume() {
+    const owner = b();
     const prior = {
       mentions:mentions.picks(),
       skill: skills.active(),
@@ -116,6 +150,7 @@ export function createContext(
     };
     reset(false);
     return () => {
+      if (b() !== owner) return;
       mentions.restore(prior.mentions);
       skills.restore(prior.skill);
       query.set(prior.query);
@@ -140,6 +175,8 @@ export function createContext(
     materialCards:()=>b().cards.filter(c=>!c.removed&&provenance.allowed(b(),c)),
     choices,
     sharedNotes,
+    watchShared,
+    resourceForm,
     bookCards,
     skills,
     query,

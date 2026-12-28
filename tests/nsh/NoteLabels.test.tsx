@@ -15,7 +15,7 @@ function data() {
   const b = { ...book(2), localBookId: 2, name: "乙书" };
   b.cards.push({ ...newInspiration("外书隐文"), tag: "外书私签" });
   l.books.push(b);
-  l.inspirations.push({ ...newInspiration("共享的灯"), tag: "独立共" });
+  l.inspirations.push({ ...newInspiration("共享的灯"), tag: "独立共", sparkShared: true });
   return l;
 }
 async function start(lib = data(), panel = false) {

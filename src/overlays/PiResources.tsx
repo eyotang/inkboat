@@ -10,17 +10,25 @@ import {
   matchesResource,
 } from "../core/piResources";
 import { describe } from "../core/character";
-import { createResourceForm } from "../state/piResourceForm";
+import type { ResourceFormState } from "../state/piResourceForm";
 import { PiResourceForm } from "./PiResourceForm";
 const ink = "text-sm text-[#40352c] dark:text-[#f5ede2]";
 const hint = "text-[13px] text-[#6a6158] dark:text-[#cbc2b9]";
 const font = { fontFamily: interfaceFont };
 const regular = "rounded-lg gap-1.5 border p-3.5 hover:bg-[#bfa47c13] ";
 export function PiResources(p: { app: ApplicationState }) {
+  return (
+    <Each of={[p.app.studio.context.resourceForm()]} key={(draft) => draft}>
+      {(draft) => <OwnerResources app={p.app} form={draft()} />}
+    </Each>
+  );
+}
+
+function OwnerResources(p: { app: ApplicationState; form: ResourceFormState }) {
   const app = p.app,
     ctx = app.studio.context,
     m = ctx.catalog;
-  const form = createResourceForm(m);
+  const form = p.form;
   const expanded = signal(false);
   const usage = computed(() =>
     app.studio
@@ -109,7 +117,6 @@ export function PiResources(p: { app: ApplicationState }) {
             label="重新加载资源"
             compact
             run={() => {
-              form.close();
               void m.load();
             }}
           />

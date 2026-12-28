@@ -713,6 +713,8 @@ export function createStudio(
     const submitted = preview();
     const firstGroup = directory.draftGroup();
     const parent = timeline.selected();
+    const controller = new AbortController();
+    const guard = p.task === "写作对话" ? context.watchShared(controller) : undefined;
     let restore: (() => void) | undefined;
     if (p.task === "写作对话") {
       tasks.begin(p.owner, p.thread);
@@ -728,7 +730,7 @@ export function createStudio(
       controller: new AbortController(),
     };
     studyRun.set(study);
-    const signal = study?.controller.signal;
+    const signal = study?.controller.signal ?? (guard?.active ? controller.signal : undefined);
     busy.set(true);
     message.set("正在生成");
     try {
@@ -740,7 +742,9 @@ export function createStudio(
             throw Error("拆书材料已变化，请重新预览");
         },
       } : undefined;
+      guard?.verify();
       const r = await run(p.model, p.text, p.task, signal ? { signal, studyReview } : undefined);
+      guard?.verify();
       signal?.throwIfAborted();
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话") {
@@ -786,7 +790,7 @@ export function createStudio(
         restore?.();
         if (signal?.aborted) {
           preview.set(null);
-          message.set(p.task === "全书报告" ? "已停止生成全书报告" : "已停止拆解");
+          message.set(guard ? "共享引用已失效，请重新预览" : p.task === "全书报告" ? "已停止生成全书报告" : "已停止拆解");
           return;
         }
         message.set(
@@ -796,6 +800,7 @@ export function createStudio(
         );
       }
     } finally {
+      guard?.release();
       studyRun.set(null);
       inFlight = null;
       busy.set(false);

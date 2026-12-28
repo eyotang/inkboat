@@ -2,6 +2,7 @@ import {
   newInspiration,
   parseNote,
   recentInspirations,
+  mayReferenceShared,
 } from "../core/inspiration";
 import { computed, signal, effect } from "nsh";
 import { matchesNoteTag, noteTags, tagOf, type Card } from "../core/cards";
@@ -166,7 +167,7 @@ export function createInspirationPanel(
     const sources = new Set<string>();
     const allowed = recent()
       .filter((c) => {
-        if (library.inspirations.includes(c)) return true;
+        if (library.inspirations.includes(c)) return mayReferenceShared(c);
         const book = library.books.find((o) => o.cards.includes(c));
         return !!book && provenance.allowed(book, c);
       })
@@ -194,6 +195,7 @@ export function createInspirationPanel(
     return {
       owner,
       model: model(),
+      shared: allowed.filter(c => library.inspirations.includes(c)),
       sources: [...sources].join("、"),
       target: bookLabel(library, owner),
       prompt: system.text + "\n" + user,
@@ -221,6 +223,8 @@ export function createInspirationPanel(
     if (!ready() || b() !== r.owner || preview() !== r) return false;
     const now = request();
     return (
+      now.shared.length === r.shared.length &&
+      now.shared.every((card, i) => card === r.shared[i]) &&
       now.model === r.model &&
       now.sources === r.sources &&
       now.target === r.target &&
@@ -228,6 +232,11 @@ export function createInspirationPanel(
       now.prompt === r.prompt
     );
   }
+  effect(() => {
+    const p = preview();
+    if (p && p.shared.some(c => !data().inspirations.includes(c) || !mayReferenceShared(c)))
+      cancel();
+  });
   async function generate() {
     const r = preview();
     if (!r || busy() || !flush()) return;

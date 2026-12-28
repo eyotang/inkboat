@@ -1,6 +1,10 @@
 import { setIndependentTag, updateNoteText, tagOf, type Card } from "./cards.ts";
 import type { Library } from "./library.ts";
 
+export const mayReferenceShared = (card: Card) =>
+  card.kind === "灵感" && card.sparkShared === true && !card.removed &&
+  !card.sparkWithdrawn && !card.sparkOrigin && !!card.content.trim();
+
 // New notes stay private by default. Keep legacy cards on their original
 // books so book-local drafts, bindings and exports retain their identities.
 export const inspirationCards = (data: Library) => [

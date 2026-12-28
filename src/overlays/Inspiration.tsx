@@ -301,7 +301,7 @@ function Item(p: Layout & { card: Card; index: number }) {
     return card.sparkUpdated ? editTime(card.sparkUpdated) : "";
   };
   const origin = () =>
-    p.app.session.data().inspirations.includes(card) ? "全库共享" :
+    p.app.session.data().inspirations.includes(card) ? (card.sparkShared ? "全库共享" : "全库旧稿 · 未授权跨书引用") :
       "仅本书 · "+m.cards.source(card);
   async function copy() {
     if (!m.rows().includes(card)) return;

@@ -98,10 +98,11 @@ export function createPiResources(
     if (!writable()) return;
     busy.set(true);
     clear();
+    const owner = session.b();
     try {
       return await work();
     } catch (e) {
-      error.set(e instanceof Error ? e.message : "写作资源处理失败");
+      if (owner === session.b()) error.set(e instanceof Error ? e.message : "写作资源处理失败");
     } finally {
       busy.set(false);
     }
@@ -161,6 +162,7 @@ export function createPiResources(
   }
   function save(value: unknown, prior: Row | null) {
     return act(async () => {
+      const origin = session.b();
       if (prior && !sorted().includes(prior)) throw Error("请重新选择当前作品的资源");
       const input = normalizeResourceInput(value);
       if (prior && prior.current.scope !== input.scope &&
@@ -176,7 +178,7 @@ export function createPiResources(
         owner ? await binding(owner) : undefined,
       );
       await replace(prior, row);
-      notice.set("已保存资源 · 第 " + row.current.version + " 版");
+      if (origin === session.b()) notice.set("已保存资源 · 第 " + row.current.version + " 版");
       return row;
     });
   }
@@ -218,7 +220,9 @@ export function createPiResources(
           ),
         );
       }
+      if (owner !== session.b()) return;
       if (added.length) await commit([...added, ...rows()]);
+      if (owner !== session.b()) return;
       notice.set(
         "导入 " +
           added.length +
@@ -237,8 +241,10 @@ export function createPiResources(
         notice.set("可复制下方内容保存为写作资源.json");
         return;
       }
+      const owner = session.b();
       const path = disk!.dataDir + "/写作资源-" + Date.now() + ".json";
       await disk!.atomic(path, text);
+      if (owner !== session.b()) return;
       notice.set("已导出 " + path);
       await disk!.reveal(path).catch(() => {});
     });

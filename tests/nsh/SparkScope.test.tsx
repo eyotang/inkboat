@@ -122,6 +122,8 @@ test("切换列表范围不改变保存归属，共享只有经确认才复制�
   expect(l.books[0].cards[1].content).toBe("外发图片新稿");
   expect(l.inspirations.length).toBe(1);
   expect(l.inspirations[0].content).toBe("外发图片");
+  expect(l.inspirations[0].sparkShared).toBe(true);
+  expect(l.books[0].cards[1].sparkShared).toBe(undefined);
   l.index = 1;
   const b = await load(l, disk);
   await b.press("灵感素材");

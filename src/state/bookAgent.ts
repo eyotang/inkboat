@@ -826,6 +826,7 @@ export function createBookAgent(
       return;
     const controller = new AbortController();
     request = controller;
+    const guard = context.watchShared(controller);
     const timeout = setTimeout(() => controller.abort(), 90000);
     busy.set(true);
     message.set("正在请求所选模型");
@@ -873,6 +874,7 @@ export function createBookAgent(
               },
             }
           : undefined;
+      guard.verify();
       const reply = await ask(
         drafting ? p.writer : p.model,
         outgoing(p),
@@ -881,6 +883,7 @@ export function createBookAgent(
         undefined,
         pi,
       );
+      guard.verify();
       if (request !== controller) return jobs.settle(controller, reply);
       if (controller.signal.aborted || !valid(p)) throw Error();
       deliver(p, reply);
@@ -897,6 +900,7 @@ export function createBookAgent(
         );
       }
     } finally {
+      guard.release();
       clearTimeout(timeout);
       if (request === controller) {
         request = undefined;

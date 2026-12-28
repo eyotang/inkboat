@@ -56,6 +56,8 @@ export type Card = {
   pinned?: boolean;
   sparkMedia?: SparkMedia;
   sparkUpdated?: number;
+  // Only a confirmed, per-note library share grants reuse in other books.
+  sparkShared?: true;
   sparkWithdrawn?: true;
   sparkOrigin?: {source:string;batch:string;id:number};
   node?: number;
@@ -82,6 +84,8 @@ export function validateCards(cards: Card[]) {
             typeof c.tag !== "string" || !c.tag.trim())) ||
         (c.pinned !== undefined &&
           (typeof c.pinned !== "boolean" || c.kind !== "灵感")) ||
+        (c.sparkShared !== undefined &&
+          (c.sparkShared !== true || c.kind !== "灵感" || c.sparkWithdrawn || c.sparkOrigin)) ||
         (c.sparkWithdrawn !== undefined &&
           (c.sparkWithdrawn !== true || !c.removed || !c.sparkOrigin ||
            c.title !== "" || c.content !== "" || c.sparkMedia || c.tag)) ||

@@ -279,7 +279,7 @@ test("同库跨书重启不能看到、搜索、引用或导出私有全文",asy
 });
 test("搜索并显式引用共享灵感文字和本书材料，排除附件与异书私有卡",async()=>{
   const lib=JSON.parse(storage()["library.v1"]);
-  const row={kind:"灵感",title:"潮汐表",content:"风从海岸吹来",removed:false,
+  const row={kind:"灵感",title:"潮汐表",content:"风从海岸吹来",removed:false,sparkShared:true,
     sparkMedia:{type:"图片",id:"e".repeat(64)}};
   lib.inspirations.push(row);
   lib.books[1].cards.push({...row,title:"他书灵感",content:"外书资料"});
@@ -347,6 +347,7 @@ test("共享灵感收回时撤销其引用和旧预览，保留本书选择，�
   const s=createSession({} as Desktop);
   s.data.set(initial());
   const shared=newInspiration("共享短句"),local=newInspiration("本书保留");
+  shared.sparkShared=true;
   s.data().inspirations.push(shared);s.b().cards.push(local);s.ready.set(true);
   let preview="";
   const context=createContext(s,()=>{preview=""});
@@ -363,4 +364,142 @@ test("共享灵感收回时撤销其引用和旧预览，保留本书选择，�
   expect(ask().includes("本书保留")).toBe(true);
   context.choose(shared);
   expect(context.resources().length).toBe(1);
+});
+
+import { createInspirationPanel } from "../../src/state/inspirationPanel";
+import { decode } from "../../src/core/library";
+import { reviseInspiration, inspirationCards } from "../../src/core/inspiration";
+
+test("旧库灵感可原位改写，不能手选或自动摘录，撤回后即使同文重建也不复用旧授权", async () => {
+  const original = initial();
+  original.inspirations.push(newInspiration("未授权旧文"));
+  const data = decode(JSON.stringify(original));
+  const legacy = data.inspirations[0];
+  expect(inspirationCards(data).includes(legacy)).toBe(true);
+  reviseInspiration(legacy, "编辑后旧文");
+  const shared = newInspiration("逐条授权");
+  shared.sparkShared = true;
+  data.inspirations.push(shared);
+  const s = createSession({} as Desktop);
+  s.data.set(data);
+  s.ready.set(true);
+  const context = createContext(s, () => {});
+  context.choose(legacy);
+  expect(context.resources().length).toBe(0);
+  expect(context.visible().includes(legacy)).toBe(false);
+  context.choose(shared);
+  const body = () => context.attach(JSON.stringify({ 本轮: "提问" }));
+  expect(body().includes("逐条授权")).toBe(true);
+  expect(body().includes("编辑后旧文")).toBe(false);
+  let sends = 0;
+  const panel = createInspirationPanel(s, {} as never, {} as never,
+    async () => { sends++; throw Error("unexpected request"); }, () => "mock");
+  panel.prepare();
+  expect(panel.preview()?.prompt.includes("逐条授权")).toBe(true);
+  expect(panel.preview()?.prompt.includes("编辑后旧文")).toBe(false);
+  const controller = new AbortController();
+  const guard = context.watchShared(controller);
+  const restore = context.consume();
+  s.data.set({ ...data, inspirations: [legacy, { ...shared }] });
+  await Promise.resolve();
+  await panel.generate();
+  expect(sends).toBe(0);
+  expect(controller.signal.aborted).toBe(true);
+  restore();
+  expect(body().includes("逐条授权")).toBe(false);
+  expect(data.inspirations[0].content).toBe("编辑后旧文");
+  guard.release();
+});
+
+test("同名书新建与编辑草稿往返、失败重载、取消和迟到保存不串书", async () => {
+  const data = initial();
+  data.books.push({ ...book(2), localBookId: 2, name: data.books[0].name });
+  let raw = "[]", writes = 0, fail = true;
+  let finish: (() => void) | undefined;
+  const disk = { dataDir: null, storage: {
+    getItem: async () => raw,
+    setItem: async (_key: string, next: string) => {
+      writes++;
+      if (fail) throw Error("合成写失败");
+      await new Promise<void>(resolve => { finish = resolve; });
+      raw = next;
+    },
+  }} as unknown as Desktop;
+  const s = createSession(disk);
+  const switchTo = (index: number) => s.data.set({ ...data, index });
+  switchTo(0);
+  s.ready.set(true);
+  const ctx = createContext(s, () => {}, disk);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  const a = ctx.resourceForm();
+  a.select(null);
+  a.change({ ...sample(), title: "甲未保存" });
+  switchTo(1);
+  const b = ctx.resourceForm();
+  expect(b.open()).toBe(false);
+  b.select(null);
+  b.change({ title: "乙未保存" });
+  await a.save();
+  expect(writes).toBe(0);
+  switchTo(0);
+  expect(ctx.resourceForm().value().title).toBe("甲未保存");
+  await a.save();
+  expect(ctx.catalog.locked()).toBe(true);
+  expect(a.value().title).toBe("甲未保存");
+  await ctx.catalog.load();
+  fail = false;
+  const saving = a.save();
+  for (let i = 0; i < 20 && !finish; i++) await Promise.resolve();
+  if (!finish) throw Error("未到达写入阶段");
+  switchTo(1);
+  finish();
+  await saving;
+  expect(ctx.resourceForm().value().title).toBe("乙未保存");
+  expect(ctx.catalog.notice()).toBe("");
+  expect(writes).toBe(2);
+  expect(JSON.parse(raw).length).toBe(1);
+  b.close();
+  switchTo(0);
+  expect(a.selected()?.current.title).toBe("甲未保存");
+  a.change({ title: "甲编辑草稿" });
+  switchTo(1);
+  expect(ctx.resourceForm().open()).toBe(false);
+  await a.save();
+  expect(writes).toBe(2);
+  switchTo(0);
+  expect(ctx.resourceForm().value().title).toBe("甲编辑草稿");
+  a.close();
+  expect(JSON.parse(raw)[0].current.title).toBe("甲未保存");
+  s.data.set({ ...data, books: [{ ...data.books[0] }] });
+  expect(ctx.resourceForm() === a).toBe(false);
+});
+
+test("生成请求只含本书及已授权文字，撤回后迟到结果不落卡", async () => {
+  const s = createSession({} as Desktop);
+  const data = initial();
+  const granted = newInspiration("许可摘录");
+  granted.sparkShared = true;
+  data.inspirations.push(newInspiration("无授权内容"), granted);
+  data.books[0].cards.push(newInspiration("当前书片段"));
+  s.data.set(data);
+  s.ready.set(true);
+  const inputs: string[] = [];
+  let complete!: () => void;
+  const panel = createInspirationPanel(s, {} as never, {} as never,
+    async (_model, input) => {
+      inputs.push(input);
+      await new Promise<void>(resolve => { complete = resolve; });
+      return { output: "迟到灵感" } as never;
+    }, () => "mock");
+  panel.prepare();
+  const pending = panel.generate();
+  expect(inputs.length).toBe(1);
+  expect(inputs[0].includes("无授权内容")).toBe(false);
+  expect(inputs[0].includes("许可摘录")).toBe(true);
+  expect(inputs[0].includes("当前书片段")).toBe(true);
+  s.data.set({ ...data, inspirations: [data.inspirations[0]] });
+  complete();
+  await pending;
+  expect(s.b().cards.length).toBe(1);
+  expect(panel.preview()).toBe(null);
 });

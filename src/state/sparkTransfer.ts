@@ -235,7 +235,7 @@ export function sparkTransfer(
           if (
             rows.some(
               (row) =>
-                !row.removed &&
+                row.sparkShared === true && !row.removed &&
                 row.content === before &&
                 independentTag(row) === tag &&
                 row.sparkMedia?.id === media?.id,
@@ -247,6 +247,7 @@ export function sparkTransfer(
           session.edit(() =>
             rows.push({
               ...newInspiration(before, tag),
+              sparkShared: true,
               sparkMedia: media ? { ...media } : undefined,
             }),
           );
