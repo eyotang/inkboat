@@ -1,13 +1,16 @@
-import { tagOf, type Card } from "./cards.ts";
+import { setIndependentTag, updateNoteText, tagOf, type Card } from "./cards.ts";
 import type { Library } from "./library.ts";
 
-// New notes belong to the library. Keep legacy cards on their original
+export const mayReferenceShared = (card: Card) =>
+  card.kind === "灵感" && card.sparkShared === true && !card.removed &&
+  !card.sparkWithdrawn && !card.sparkOrigin && !!card.content.trim();
+
+// New notes stay private by default. Keep legacy cards on their original
 // books so book-local drafts, bindings and exports retain their identities.
 export const inspirationCards = (data: Library) => [
-  ...data.books.flatMap((book) =>
-    book.cards.filter((card) => card.kind === "灵感"),
-  ),
-  ...data.inspirations,
+  // Library-wide means explicitly shared notes plus this book, never sibling books.
+  ...data.books[data.index].cards.filter((card) => card.kind === "灵感"),
+  ...data.inspirations.filter((card) => !card.sparkWithdrawn),
 ];
 export const recentInspirations = (data: Library) =>
   inspirationCards(data)
@@ -30,8 +33,8 @@ export function parseNote(text: string) {
   return { tag, content, value };
 }
 
-export function newInspiration(content: string): Card {
-  return {
+export function newInspiration(content: string, label = ""): Card {
+  const card: Card = {
     kind: "灵感",
     title: Array.from(content).slice(0, 22).join(""),
     content,
@@ -39,13 +42,14 @@ export function newInspiration(content: string): Card {
     removed: false,
     sparkUpdated: Date.now(),
   };
+  if (label) setIndependentTag(card, label);
+  return card;
 }
 
 export function reviseInspiration(card: Card, value: string) {
   if (card.title === Array.from(card.content).slice(0, 22).join(""))
     card.title = Array.from(value).slice(0, 22).join("");
-  card.content = value;
-  card.tag = tagOf(value);
+  updateNoteText(card, value);
   card.sparkUpdated = Date.now();
 }
 

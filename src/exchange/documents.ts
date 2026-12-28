@@ -1,3 +1,4 @@
+import { checkPdfBody, StudyDocumentError } from "../core/studyScan.ts";
 import { book, chapter } from "../core/library.ts";
 import { markdownToText, referenceSections } from "../core/referenceText.ts";
 import {
@@ -192,7 +193,7 @@ const bookTitle = (filename: string) =>
     )
     .trim() || "参考书";
 
-export class StudyDocumentError extends Error {}
+export { StudyDocumentError };
 export function readStudyDocument(
   name: string,
   bytes: Uint8Array,
@@ -201,8 +202,14 @@ export function readStudyDocument(
   if (!bytes.length) throw new StudyDocumentError("文件是空的");
   const raw = documentText(name, bytes, documentLimit, "study");
   const text = /\.(md|markdown)$/i.test(name) ? markdownToText(raw) : raw;
+  if (!text.trim() && /\.docx$/i.test(name))
+    throw new StudyDocumentError("Word 文档没有可读正文，若为扫描页请另存 PDF 后识别");
+  return readStudyText(name,text,hash);
+}
+export function readStudyText(name:string,text:string,hash:StudyDigest, mode: "scan" | "document" = "document") {
   if (!text.trim()) throw new StudyDocumentError("文件是空的");
-  const sections = referenceSections(text);
+  if (mode === "scan" && /\.pdf$/i.test(name)) checkPdfBody(text);
+  const sections = referenceSections(text, mode === "scan");
   if (!sections.length || sections.length > 20000)
     throw new StudyDocumentError("章节数量无效，请检查目录和正文");
   const value = book(1);
@@ -213,7 +220,7 @@ export function readStudyDocument(
       (section.text.length > 240000 || Array.from(section.text).length > 120000)
     )
       throw new StudyDocumentError("章节过长，请重新分章");
-    const body = section.text
+    const body = mode === "scan" ? section.text : section.text
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean)

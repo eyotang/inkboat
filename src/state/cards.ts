@@ -5,6 +5,7 @@ import { signal, computed } from "nsh";
 import {
   cardLabels,
   tagOf,
+  noteTags,
   findCards,
   shiftCard,
   type Card,
@@ -25,7 +26,7 @@ export function createCards(
   const global = signal(false);
   const shared = () => global() && kind() === "提示词";
   const owner = () =>
-    global() ? data().books.find((x) => x.cards.includes(selected()!)) : b();
+    global() && kind() !== "灵感" ? data().books.find((x) => x.cards.includes(selected()!)) : b();
   const selected = signal<Card | null>(null);
   const collection = () => {
     if (shared()) return data().prompts;
@@ -110,12 +111,12 @@ export function createCards(
     ),
   );
   const results = () =>
-    matches().filter((c) => !tag() || tagOf(c.content) === tag());
+    matches().filter((c) => !tag() || noteTags(c).includes(tag()));
   const tags = () =>
     Array.from(
       new Set(
         matches()
-          .map((c) => tagOf(c.content))
+          .flatMap(noteTags)
           .filter(Boolean),
       ),
     );

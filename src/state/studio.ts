@@ -1,8 +1,10 @@
+import { createOCRReview, type ProofEdits } from "./ocrReview";
+import {type ScanResult,joinStudyPages,scanKind,scanLimit,scanTip} from "../core/studyScan";
 import { isRemote } from "../core/providers";
 import {submittedReferences} from "../core/agentMentions";
 import { workbenchMarkdown, reportFilename } from "../core/studyMarkdown";
 import { ChangedLibrary } from "../persistence/libraryLock";
-import { existingStudy, stageStudySource } from "../core/studyImport";
+import { inspectStudy, stageStudySource } from "../core/studyImport";
 import { threadEvent } from "../core/threadGroups";
 import type { RankingTools } from "./rankingTools";
 import { decideMaterial } from "./materials";
@@ -31,19 +33,18 @@ import { signal, effect, cleanup, type Signal } from "nsh";
 import {
   readDocument,
   readStudyDocument,
+  readStudyText,
   StudyDocumentError,
   documentLimit,
   documentLimitTip,
 } from "../exchange/documents";
 import { dialogue } from "../core/studio";
-import { digest } from "../exchange/archive";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
 import type { Services } from "./ports";
 import type { Run } from "../core/writing";
 type Book = ReturnType<Session["b"]>;
 type Mode = "拆解" | "全书报告" | "写作对话";
-const hash = (s: string) => digest(new TextEncoder().encode(s));
 export function createStudio(
   session: Session,
   disk: Desktop,
@@ -55,6 +56,7 @@ export function createStudio(
   writerModel?: () => string,
 ) {
   const { data, b, ready, edit, failed } = session;
+  const hash = (s: string) => disk.fingerprint(s);
   // A background batch keeps its own book’s selection when the user switches books.
   const overrides = new WeakMap<Book, { analysis: Signal<string | null>; index: Signal<string | null> }>();
   function studyChoice(index = false, owner = b()) {
@@ -86,6 +88,14 @@ export function createStudio(
   const readingStudy = signal(false);
   const studyStep = signal({ name: "", stage: "", percent: 0, cancellable: true });
   const reusedStudy = signal(false);
+  // Retry goes through the workspace, outside pick(). Keep the warning tied
+  // to that import, never to the lifetime of a general-purpose toast.
+  const pendingImport = signal<Book | null>(null);
+  effect(() => {
+    const project = pendingImport();
+    if (project && (session.status() === "已保存" || !data().books.includes(project)))
+      pendingImport.set(null);
+  });
   const preview = signal<{
     owner: Book;
     source?: { title: string; body: string; studyId?: number };
@@ -235,14 +245,30 @@ export function createStudio(
   const journal = createJournal(session, disk);
   const breakdown = createBreakdown(session, disk, studies, model, cancel);
   const report = createReport(disk, () => plan().markdown(), undefined, undefined, {
+    owner: b,
     read: () => workbenchMarkdown(b(), plan()),
     name: () => reportFilename(b().name, new Date()),
   });
+  const importReview = signal<{
+    input: Book; records: Book[]; index: number; editable: boolean; finish: (choice: boolean | "edit") => void;
+  } | null>(null);
+  function reviewPage(index: number) {
+    const row = importReview();
+    if (row) importReview.set({ ...row, index });
+  }
+  cleanup(() => importReview()?.finish(false));
   let pickId = 0;
+  const forceOCR=signal(false);
+  const ocr = createOCRReview();
+  let scanController:AbortController | undefined;
+  cleanup(()=>scanController?.abort());
   function reset() {
     directory.clearDraft();
     timeline.reset();
+    scanController?.abort();
+    importReview()?.finish(false);
     pickId++;
+    pendingImport.set(null);
     agent.cancel();
     breakdown.reset();
     journal.reset();
@@ -356,7 +382,10 @@ export function createStudio(
     opened.set(true);
   }
   function discardFile() {
+    scanController?.abort();
+    importReview()?.finish(false);
     pickId++;
+    pendingImport.set(null);
     studyFile.set(null);
     message.set("");
   }
@@ -367,9 +396,10 @@ export function createStudio(
     message.set("已取消");
   }
   async function pick(forStudy = false, dropped?: string) {
-    if ((forStudy ? studies.foreground() : busy()) || !ready() || (forStudy && failed())) return;
+    if (importReview() || (forStudy ? studies.foreground() : busy()) || !ready() || (forStudy && failed())) return;
     agent.cancel();
     if (forStudy) {
+      pendingImport.set(null);
       reusedStudy.set(false);
       studyStep.set({
         name: "",
@@ -403,7 +433,7 @@ export function createStudio(
         const path = decodeURIComponent(dropped.slice(7));
         name = path.slice(path.lastIndexOf("/") + 1);
         if (
-          !/\.(txt|md|markdown|docx|epub)$/i.test(name) ||
+          !/\.(txt|md|markdown|docx|epub|pdf|doc|png|jpg|jpeg|webp)$/i.test(name) ||
           /[\r\n\0\\]/.test(path) ||
           path.startsWith("//") ||
           path.split("/").some((part) => part === "." || part === "..")
@@ -420,8 +450,11 @@ export function createStudio(
         });
         bytes = await disk.readBytes(path);
       } else {
-        const file = await disk.pick();
-        if (!file?.file || ticket !== pickId) return;
+        const file = await disk.pick(documentLimit);
+        if (!file || ticket !== pickId) return;
+        if (!file.file) throw Error(documentLimitTip);
+        if (forStudy && /\.(doc|png|jpg|jpeg|webp)$/i.test(file.name) &&
+            (file.file.size ?? 0) > scanLimit) throw new StudyDocumentError(scanTip);
         if ((file.file.size ?? 0) > documentLimit)
           throw Error(documentLimitTip);
         name = file.name;
@@ -450,15 +483,61 @@ export function createStudio(
       progress("识别章节");
       await yieldFrame();
       if (!valid()) return;
-      const {value,fingerprint} = readStudyDocument(name,bytes,hash);
+      const kind=scanKind(name,bytes);
+      const edits: ProofEdits = {};
+      let recognized: ScanResult | undefined;
+      const scan=async()=>{
+        if (!disk.scanStudy) throw new StudyDocumentError("缺少本地识别工具，请转换为 TXT 或 DOCX 后重试");
+        const controller=new AbortController();
+        scanController=controller;
+        progress(recognized ? "继续校对" : "正在本机提取正文");
+        try{
+          const result=recognized ?? await disk.scanStudy(kind,bytes,forceOCR(),controller.signal,
+            (stage,n)=>{if(valid())progress(stage,n)});
+          if(!valid())throw new StudyDocumentError("已取消");
+          if (result.ocr) recognized = result;
+          const {text,pages,ocr:count,blank}=result;
+          const parsed = result.ocr
+            ? await ocr.review(name,result,bytes,kind,hash,controller.signal,valid,edits)
+            : readStudyText(name, result.review ? joinStudyPages(result.review.map(p => p.text)) : text, hash, "scan");
+          if(!valid()) throw new StudyDocumentError("已取消");
+          parsed.value.studyScan={pages,ocr:count,blank};
+          return parsed;
+        }finally{
+          if(scanController===controller)scanController=undefined;
+        }
+      };
+      let parsed = kind ? await scan() : readStudyDocument(name,bytes,hash);
       progress("检查已有书籍");
       await yieldFrame();
       if (!valid()) return;
-      const find = (books = data().books) =>
-        existingStudy(books, value, (item) => studyProgress(item).done, {
-          fingerprint, hash,
+      let check = inspectStudy(data().books, parsed.value, parsed.fingerprint);
+      while (check.review.length) {
+        const choice = await new Promise<boolean | "edit">(resolve => {
+          const finish = (action: boolean | "edit") => {
+            if (importReview()?.finish !== finish) return;
+            importReview.set(null);
+            resolve(action);
+          };
+          importReview.set({input: parsed.value, records: check.review, index: -1,
+            editable: !!recognized && !!edits.values, finish});
         });
-      let existing = find();
+        if (!choice || !valid()) return;
+        if (choice === true) break;
+        if (!recognized || !edits.values) return;
+        parsed = await scan();
+        if (!valid()) return;
+        check = inspectStudy(data().books, parsed.value, parsed.fingerprint);
+      }
+      const {value, fingerprint} = parsed;
+      let existing = check.existing;
+      const find = (books = data().books) => {
+        const next = inspectStudy(books, value, fingerprint);
+        if (next.review.some(row => !check.review.includes(row)) ||
+            (check.existing && next.existing !== check.existing) ||
+            (check.review.length && next.existing)) throw new ChangedLibrary();
+        return next.existing;
+      };
       if (!existing) {
         const revision = session.repo.current();
         let frame = -Infinity;
@@ -477,8 +556,9 @@ export function createStudio(
           const result = await session.repo.importStudy(data,value,find,next=>data.set(next),valid);
           const saved = await session.repo.drain();
           if (ticket !== pickId) return;
-          if(saved.primary==="failed") {message.set(saved.status);return;}
-          if(saved.copy==="failed") message.set("项目已保存，备份写入失败，请重试保存");
+          if (saved.revision === session.repo.current() && (saved.primary === "failed" || saved.copy === "failed"))
+            pendingImport.set(result.book);
+          if (saved.primary !== "saved") return;
           if(data().books.includes(result.book)){
             reusedStudy.set(result.reused);
             studyFile.set(result.book);
@@ -499,12 +579,9 @@ export function createStudio(
       });
       const saved = await session.repo.drain();
       if (ticket !== pickId) return;
-      if (saved.primary !== "saved") {
-        message.set("保存失败，项目仍在当前窗口，请先重试保存");
-        return;
-      }
-      if (saved.copy === "failed")
-        message.set("项目已保存，备份写入失败，请重试保存");
+      if (saved.revision === session.repo.current() && (saved.primary !== "saved" || saved.copy === "failed"))
+        pendingImport.set(value);
+      if (saved.primary !== "saved") return;
       if (data().books.includes(value)) studyFile.set(value);
     } catch (error) {
       if (ticket !== pickId) return;
@@ -517,7 +594,8 @@ export function createStudio(
         return;
       }
       message.set(
-        "文档无法读取，请检查 UTF-8、UTF-16、GB18030 文本、DOCX 或 EPUB",
+        forStudy ? "无法读取文档，请检查文件完整性、文字编码和格式后重试" :
+          "文档无法读取，请检查 UTF-8、UTF-16、GB18030 文本、DOCX 或 EPUB",
       );
     } finally {
       readingStudy.set(false);
@@ -635,6 +713,8 @@ export function createStudio(
     const submitted = preview();
     const firstGroup = directory.draftGroup();
     const parent = timeline.selected();
+    const controller = new AbortController();
+    const guard = p.task === "写作对话" ? context.watchShared(controller) : undefined;
     let restore: (() => void) | undefined;
     if (p.task === "写作对话") {
       tasks.begin(p.owner, p.thread);
@@ -650,7 +730,7 @@ export function createStudio(
       controller: new AbortController(),
     };
     studyRun.set(study);
-    const signal = study?.controller.signal;
+    const signal = study?.controller.signal ?? (guard?.active ? controller.signal : undefined);
     busy.set(true);
     message.set("正在生成");
     try {
@@ -662,7 +742,9 @@ export function createStudio(
             throw Error("拆书材料已变化，请重新预览");
         },
       } : undefined;
+      guard?.verify();
       const r = await run(p.model, p.text, p.task, signal ? { signal, studyReview } : undefined);
+      guard?.verify();
       signal?.throwIfAborted();
       if (!ready() || !data().books.includes(p.owner)) throw Error();
       if (p.task === "写作对话") {
@@ -708,7 +790,7 @@ export function createStudio(
         restore?.();
         if (signal?.aborted) {
           preview.set(null);
-          message.set(p.task === "全书报告" ? "已停止生成全书报告" : "已停止拆解");
+          message.set(guard ? "共享引用已失效，请重新预览" : p.task === "全书报告" ? "已停止生成全书报告" : "已停止拆解");
           return;
         }
         message.set(
@@ -718,6 +800,7 @@ export function createStudio(
         );
       }
     } finally {
+      guard?.release();
       studyRun.set(null);
       inFlight = null;
       busy.set(false);
@@ -799,6 +882,9 @@ export function createStudio(
     staged,
     studyFile,
     readingStudy,
+    forceOCR,
+    ocrReview: ocr.pending,
+    importReview, reviewPage, pendingImport,
     studyStep,
     reusedStudy,
     cancelUpload,

@@ -97,7 +97,10 @@ function desktop(tmp, windows) {
   manifest.dependencies = { "inkboat-updater": { path: bridge } };
   manifest.icon = { [target]: config.icon.macos };
   if (windows) delete manifest.capabilities.process;
-  else manifest.capabilities.process.execute = ["/usr/bin/sqlite3"];
+  else manifest.capabilities.process.execute = [
+    "/usr/bin/sqlite3", "/usr/bin/gst-inspect-1.0", "/usr/bin/pdfinfo", "/usr/bin/pdftotext", "/usr/bin/pdftoppm",
+    "/usr/bin/tesseract", "/usr/bin/antiword",
+  ];
   writeFileSync(join(stage, "nsh.json"), JSON.stringify(manifest));
   run("nsh", ["package", "--target", target, "--out", out], stage);
   const dir = join(out, app);
@@ -174,6 +177,7 @@ Section: editors
 Priority: optional
 Maintainer: InkBoat <eyotang@users.noreply.github.com>
 Depends: libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, sqlite3
+Recommends: gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, poppler-utils, tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng, antiword
 Description: 砚舟 — desktop writing workspace
 `,
   );

@@ -25,8 +25,9 @@ async function saved(a: App) {
   expect(disk["library.v1.backup"]).toBe(disk["library.v1"]);
   return decode(disk["library.v1"]);
 }
-test("空书架首页失焦保存全库便签，不产生作品，按加号在原处新建，放弃空白或仅标签还原", async () => {
+test("空书架明确提示保存到本书，失焦后产生私有作品，按加号在原处新建，放弃空白或仅标签还原", async () => {
   const a = await home();
+  expect(a.texts().some(t=>t.includes("保存将创建"))).toBe(true);
   await a.type(field, "#航线");
   await a.waitFor("暂无历史标签，回车创建");
   await a.keyboard.press("enter");
@@ -38,30 +39,32 @@ test("空书架首页失焦保存全库便签，不产生作品，按加号在�
   expect(notice.y).toBe(16);
   expect(Math.abs(notice.x + notice.width / 2 - opts.width / 2) < 1).toBe(true);
   const lib = await saved(a);
-  expect(emptyShelf(lib)).toBe(true);
-  expect(lib.inspirations.length).toBe(1);
-  expect(lib.inspirations[0].content).toBe("#航线 雾里传来两声汽笛。");
+  expect(emptyShelf(lib)).toBe(false);
+  expect(lib.inspirations.length).toBe(0);
+  expect(lib.books[0].cards[0].content).toBe("#航线 雾里传来两声汽笛。");
   await a.press("id:addNote");
   expect(a.value(field)).toBe("");
   expect(a.shows("id:noteUpdated")).toBe(false);
   await a.type(field, "#灯塔");
   await a.keyboard.press("tab");
-  expect(a.value(field)).toBe(lib.inspirations[0].content);
+  expect(a.value(field)).toBe(lib.books[0].cards[0].content);
   await a.press("id:addNote");
   await a.type(field, "第二条 #风向 北风");
   await a.press("id:quick-灵感速记");
   await a.waitFor("全部 · 2");
   expect(a.shows("#风向 第二条 北风")).toBe(true);
   const again = await saved(a);
-  expect(emptyShelf(again)).toBe(true);
+  expect(emptyShelf(again)).toBe(false);
   const b = await home(again);
   expect(b.value(field)).toBe("#风向 第二条 北风");
   expect(a.requests().length + b.requests().length).toBe(0);
 });
-test("全库按最近修改而非置顶取一条，支持方向键、回车、鼠标补全和跨书同步", async () => {
+test("仅从本书按最近修改取一条，支持方向键、回车、鼠标补全和本书同步", async () => {
   const lib = initial(),
     other = { ...book(2), localBookId: 2 };
   lib.books.push(other);
+  lib.index = 1;
+  lib.books[0].cards.push({ ...newInspiration("#私有 别书"), sparkUpdated: Date.now()+99999 });
   other.jot = "#灯塔 远行";
   other.cards.push({
     ...newInspiration(other.jot),
@@ -98,7 +101,7 @@ test("全库按最近修改而非置顶取一条，支持方向键、回车、�
   await a.waitFor("#航线 归来");
   expect((await saved(a)).books[1].jot).toBe("#航线 归来");
 });
-test("首页速记与写作侧栏同一条便签，保存不复制到作品，移至废稿后首页只取有效项", async () => {
+test("首页速记与写作侧栏同一条便签，保存不复制到全库，移至废稿后首页只取有效项", async () => {
   const a = await home(initial());
   await a.type(field, "远方的山");
   await a.press("继续写作");
@@ -116,8 +119,8 @@ test("首页速记与写作侧栏同一条便签，保存不复制到作品，�
   await a.waitFor(field);
   expect(a.value(field)).toBe("");
   const stored = await saved(a);
-  expect(stored.inspirations[0].removed).toBe(true);
-  expect(stored.books[0].cards).toEqual([]);
+  expect(stored.books[0].cards[0].removed).toBe(true);
+  expect(stored.inspirations).toEqual([]);
   expect(a.requests().length).toBe(0);
 });
 test("中文组词期间不建空白条目，正常关窗前提交速记", async () => {
@@ -131,14 +134,14 @@ test("中文组词期间不建空白条目，正常关窗前提交速记", async
   await a.window("main").pressClose();
   await a.wait(600);
   expect(a.windowIds().length).toBe(0);
-  expect(decode(a.storage()["library.v1"]).inspirations[0].content).toBe(
+  expect(decode(a.storage()["library.v1"]).books[0].cards[0].content).toBe(
     "风向转了",
   );
 });
 
 test("清空还原原文，连续打字到 300 字，退出候选后回车可以换行", async () => {
   const lib = initial();
-  lib.inspirations.push(newInspiration("旧便签"));
+  lib.books[0].cards.push(newInspiration("旧便签"));
   const a = await home(lib);
   await a.clear(field);
   await a.keyboard.press("tab");
@@ -154,7 +157,7 @@ test("清空还原原文，连续打字到 300 字，退出候选后回车可以
   await a.type(field, "雨".repeat(303));
   expect(a.value(field)).toBe("雨".repeat(300));
   await a.keyboard.press("tab");
-  expect((await saved(a)).inspirations.map((n) => n.content)).toEqual([
+  expect((await saved(a)).books[0].cards.map((n) => n.content)).toEqual([
     "旧便签",
     "雨".repeat(300),
   ]);

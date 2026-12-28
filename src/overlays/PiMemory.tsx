@@ -1,4 +1,5 @@
-import { Scroll, Text, View, signal } from "nsh";
+import { currentIssues } from "../core/memoryReview";
+import { computed, Scroll, Text, View, signal } from "nsh";
 import { Button, Input, Select } from "nsh/base";
 import { memoryAnchor } from "../core/agentMemory";
 import { bookLabel } from "../core/identity";
@@ -122,11 +123,33 @@ function MemoryList(p: { m: Editor; narrow: boolean }) {
     </View>
   );
 }
-export function PiMemory(p: { app: ApplicationState }) {
+export function PiMemory(p: { app: ApplicationState; back: () => void }) {
   const narrow = signal(true);
   const { session } = p.app,
     m = createMemoryEditor(session);
   const author = () => m.scope() === "author";
+  const review=p.app.memoryReview, studio=p.app.studio;
+  const issues = computed(() => {
+    const rows = m.rows();
+    return currentIssues(session.data(), author() ? undefined : m.owner()).flatMap(x => {
+      const row = rows.find(r => r.id === x.id);
+      return row ? [{row, reason:x.reason}] : [];
+    });
+  });
+  function organizeAI(){
+    const c=studio.context;
+    if (!review.available() || m.editing() || m.owner()!==session.b() || studio.question() ||
+      c.file() || c.skills.active() || c.selected().length || c.resources().length ||
+      c.mentions.picks().length || studio.attachments.hint() || studio.agent.jobs.items().length){
+      m.error.set("请切回当前作品，先处理正在编辑的内容、引用、附件或待确认对话");
+      return;
+    }
+    studio.newThread();
+    studio.question.set("请先读取记忆，整理"+(author()?"作者偏好":"本书作品事实")+
+      "。仅检查这个范围内的重复、矛盾和失效项，保留章节边界，逐条说明依据并提出修订建议。未经确认不要写入或删除。");
+    studio.previewTools(false);
+    p.back();
+  }
   const label = () =>
     m.available() ? bookLabel(session.data(), m.owner()) : "选择作品";
   return (
@@ -188,6 +211,23 @@ export function PiMemory(p: { app: ApplicationState }) {
             run={() => m.edit()}
             disabled={!m.available()}
           />
+        </View>
+        <View class="gap-2">
+          <View class={actions}>
+            <Action compact label="立即整理" disabled={!review.available()} run={() => review.check()} />
+            <Action compact label="AI 辅助整理" disabled={m.editing()} run={organizeAI} />
+            {([0,1,24] as const).map(hours=><Action compact
+              testID={"schedule-"+hours} label={hours===0?"关闭定时":hours===1?"每小时":"每天"}
+              selected={(review.state()?.hours ?? 0)===hours} disabled={!review.available()}
+              run={() => review.check(hours)}/>)}
+          </View>
+          <Text class={caption}>定时整理在本机按作品和章节标记重复、失效记忆，重开补查，不自动删除。AI 另开对话，读取作者和当前书的记忆后由你核对回传。</Text>
+          {review.state() ? <Text class={caption}>上次整理 {new Date(review.state()!.checked).toLocaleString()} · 当前筛选待核对 {issues().length} 条</Text> : null}
+          {issues().map(({row,reason})=><View class={actions}>
+            <Text class={caption+" flex-1 line-clamp-2"}>{reason+" · "+row.content}</Text>
+            <Action compact label="核对这条" disabled={m.editing()} run={()=>m.edit(row)}/>
+          </View>)}
+          {session.failed() ? <Text class={caption}>保存未完成，请先重试书库保存。</Text> : null}
         </View>
         {m.error() ? (
           <Text class="text-sm text-[#982f21] dark:text-[#ffa990]">

@@ -1,3 +1,4 @@
+import { BookQuery } from "./BookQuery";
 import { interfaceFont } from "../ui/typography";
 import {
   Scroll,
@@ -9,7 +10,7 @@ import {
   cleanup,
   type ScrollRef,
 } from "nsh";
-import { Button, Input, Menu, MenuItem, Tooltip } from "nsh/base";
+import { Button, Menu, MenuItem, Tooltip } from "nsh/base";
 import type { ApplicationState } from "../state/application";
 import { dark, feedback } from "../ui/Action";
 import {
@@ -51,7 +52,6 @@ export function MyBooks(p: { app: ApplicationState }) {
     count = signal(12);
   const available = signal(windowSize().width - 48),
     sort = signal<BookSort>("最近更新");
-  const focused = signal(false);
   const modal = signal<{ mode: BookDialog; item: Book } | null>(null);
   const colors = () => themes[dark() ? "dark" : app.desk.prefs().paperTone];
   const cols = () =>
@@ -262,42 +262,9 @@ export function MyBooks(p: { app: ApplicationState }) {
             class="flex-row flex-wrap items-center gap-4"
             style={{ width: Math.min(available(), 527) }}
           >
-            <View
-              testID="workSearch"
-              class="flex-1 flex-row gap-2 h-9 items-center px-2.5 rounded-md border"
-              style={{
-                minWidth: Math.min(154, available()),
-                backgroundColor: glass(),
-                boxShadow: bookShadow,
-                borderColor: focused() ? accent() : "#998e785e",
-              }}
-            >
-              <BookIcon icon="search" size={13} />
-              <Input
-                testID="findBooks"
-                class="flex-1 h-9 text-sm"
-                style={{
-                  fontFamily: interfaceFont,
-                  fontSize: 13,
-                  color: colors().ink,
-                  placeholderColor: colors().secondary + "bb",
-                }}
-                placeholder="搜索书名、分类、简介"
-                value={text()}
-                onChange={(e) => search(e.value)}
-                onFocus={() => focused.set(true)}
-                onBlur={() => focused.set(false)}
-              />
-              {text() ? (
-                <Button
-                  class={iconButton}
-                  accessibilityLabel="清空搜索"
-                  onPress={() => search("")}
-                >
-                  <BookIcon icon="close" size={12} />
-                </Button>
-              ) : null}
-            </View>
+            <BookQuery app={app} frame="workSearch" id="findBooks"
+              label="搜索书名、分类、简介" clear="清空搜索" value={text()}
+              change={search} grow minWidth={Math.min(154, available())} />
             <Button
               class={
                 "flex-row items-center justify-center rounded-md gap-2 py-1.5 px-3 hover:bg-[#998e781a]" +

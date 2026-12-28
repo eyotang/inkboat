@@ -1,8 +1,13 @@
 import { AudioPlayer } from "nsh";
 import process from "process";
-import { mkdir, writeFile, unlink } from "fs/promises";
+import { mkdir } from "fs/promises";
+import { writeSpeech, sweepSpeech } from "./speechFiles";
 import { maxSpeechBytes, type SpeechAudio } from "../core/speech";
 import { localSpeech } from "../core/reading";
+
+export function recoverSpeech() {
+  if (process.dataDir) void sweepSpeech(process.dataDir).catch(() => {});
+}
 
 export function speak(
   text: string,
@@ -35,7 +40,12 @@ export function speak(
 
 // AudioPlayer requires a file URL. Keep the authenticated response and the
 // remote URL out of the player. Release the temporary clip on every exit.
-export function playSpeech(audio: SpeechAudio, rate: number, volume: number) {
+export function playSpeech(
+  audio: SpeechAudio,
+  rate: number,
+  volume: number,
+  progress?: (seconds: number) => void,
+) {
   let stopped = false;
   let finish = (ok: boolean) => {};
   const done = (async () => {
@@ -47,16 +57,16 @@ export function playSpeech(audio: SpeechAudio, rate: number, volume: number) {
       audio.bytes.length > maxSpeechBytes
     )
       return false;
-    const path = base + "/speech-" + crypto.randomUUID() + "." + audio.format;
+    let file: Awaited<ReturnType<typeof writeSpeech>> | undefined;
     let player: AudioPlayer | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await mkdir(base, { recursive: true });
       if (stopped) return false;
-      await writeFile(path, audio.bytes);
+      file = await writeSpeech(base, audio);
       if (stopped) return false;
       player = new AudioPlayer(
-        "file://" + path.split("/").map(encodeURIComponent).join("/"),
+        "file://" + file.path.split("/").map(encodeURIComponent).join("/"),
         { rate, volume },
       );
       const ended = new Promise<boolean>((resolve) => {
@@ -64,7 +74,10 @@ export function playSpeech(audio: SpeechAudio, rate: number, volume: number) {
       });
       player.on("end", () => finish(true));
       player.on("error", () => finish(false));
-      timer = setTimeout(() => finish(false), 180000);
+      // Voice notes have an independent startup and inactivity deadline.
+      // Keep the existing total timeout only for synthesized reading.
+      if (progress) player.on("progress", (e) => progress(e.currentTime));
+      else timer = setTimeout(() => finish(false), 180000);
       void player.play().catch(() => finish(false));
       return await ended;
     } catch {
@@ -74,7 +87,7 @@ export function playSpeech(audio: SpeechAudio, rate: number, volume: number) {
       try {
         player?.dispose();
       } catch {}
-      await unlink(path).catch(() => {});
+      await file?.release();
     }
   })();
   return {

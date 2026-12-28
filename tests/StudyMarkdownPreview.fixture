@@ -58,7 +58,7 @@ test("工作台导出取消、失败后复制、重试和回读", async () => {
   expect(a.shows("id:reportMarkdown")).toBe(false);
   await a.press("id:studyMore");
   await a.press("导出 Markdown");
-  await a.waitFor("导出失败，请复制报告或重试");
+  await a.waitFor("保存结果未确认，请先检查目标文件。可复制报告或另选位置重试");
   const copy = a.value("id:reportMarkdown")!;
   expect(copy.includes("来信（1-2段）：旧信落在船头。【悬念】")).toBe(true);
   await a.screenshot("./fallback.png");

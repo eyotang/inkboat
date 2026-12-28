@@ -1,3 +1,4 @@
+import { catalogWidth } from "../core/catalogWidth";
 import { interfaceFont } from "../ui/typography";
 import { ListenPage } from "../overlays/ListenPage";
 import { AgentPage } from "../overlays/AgentPage";
@@ -444,7 +445,14 @@ export function Shelf(p: Props) {
           <AgentPage app={app} />
         </View>
       ) : (
-        <View class="flex-1 flex-row">
+        <View
+          class="flex-1 flex-row"
+          style={{
+            maxWidth: homeDetail(app) && app.palette.detail() === "书籍检索"
+              ? catalogWidth(windowSize().width, app.contentWidth())
+              : undefined,
+          }}
+        >
           {rail(app) ? (
             <HomeRail app={app} />
           ) : null}

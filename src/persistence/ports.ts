@@ -18,6 +18,7 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  scanStudy?: import("../core/studyScan").Scan;
   flushConfig?(): Promise<void>;
   cli?: import("../core/cliModels").CliBridge;
   updater?: {
@@ -40,7 +41,7 @@ export interface Desktop extends Disk {
     entries(id:string):Promise<string>;
     reveal(id:string):Promise<void>;
   };
-  saveStudyMarkdown?(name:string, text:string):Promise<boolean>;
+  saveStudyMarkdown?(name:string, text:string):Promise<string | false>;
   saveRankCsv?(name:string, csv:string):Promise<boolean>;
   promptExtras?(root:string):Promise<Record<string,string>>;
   comparePromptExtra?(root:string,name:string,expected:string|null,text:string|null):Promise<boolean>;
@@ -90,14 +91,16 @@ export interface Desktop extends Disk {
     pitch?: number,
     volume?: number,
   ): { done: Promise<boolean>; stop(): void };
+  voiceCheck?(format:import("../core/sparkAudio").VoiceFormat):Promise<string>;
   playSpeech?(
     audio: import("../core/speech").SpeechAudio,
     rate: number,
     volume: number,
+    progress?: (seconds: number) => void,
   ): { done: Promise<boolean>; stop(): void };
   scale(scale: number | "system"): void;
   scheme(theme: "system" | "light" | "dark"): void;
-  window(): { close(): void; mode(): Mode; set(mode: Mode): void };
+  window(): { contentWidth?(): number | undefined; close(): void; mode(): Mode; set(mode: Mode): void };
   pick(maxSize?: number): Promise<
     | {
         name: string;

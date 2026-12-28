@@ -263,7 +263,7 @@ export function resourceCard(r: WritingResource): Card {
   };
 }
 export function matchesResource(r: WritingResource, term: string) {
-  return [r.title, r.problem, ...r.tags, ...r.aliases].some((s) =>
+  return [r.title, r.problem, ...r.tags, ...r.aliases, r.content, r.explanation, r.context, r.source.title, r.source.locator, ...r.conditions, ...r.exclusions].some((s) =>
     s.toLowerCase().includes(term.trim().toLowerCase()),
   );
 }

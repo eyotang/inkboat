@@ -1,3 +1,5 @@
+import { createBookSearch } from "./bookSearch";
+import { createMemoryReview } from "./memoryReview";
 import { createUpdates } from "./updates";
 import { createToasts } from "./toasts";
 import { createChapterSnapshots } from "./chapterSnapshots";
@@ -321,7 +323,10 @@ export function createApplication(
         rewriteReview.show,
         begin,
       ),
-    sparks: createSparks(session, services.runLocal, assistant.model),
+    bookSearch: createBookSearch(session,disk,ports.searchBooks),
+    memoryReview: createMemoryReview(session, () => studio.busy() || !!studio.preview() ||
+      !!studio.agent.preview() || workflow.busy() || queue.busy() || !!remote.pending() || closing.busy()),
+    sparks: createSparks(session, disk, services.runLocal, assistant.model),
     workflow,
     plans: createPlans(
       session,
@@ -410,6 +415,7 @@ export function createApplication(
     toggleSound: appearance.toggleSound,
     desk,
     quickNote: createQuickNote(session),
+    contentWidth: () => win.contentWidth?.(),
     screen: createWritingScreen(win, navigation.shelf, desk.focus),
     manuscript,
     find: createFindReplace(

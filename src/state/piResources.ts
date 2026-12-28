@@ -1,4 +1,4 @@
-import { computed, signal } from "nsh";
+import { computed, signal, effect } from "nsh";
 import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
 import type { Card } from "../core/cards";
@@ -31,25 +31,31 @@ export function createPiResources(
     packet = signal("");
   // A restored library can reuse numeric IDs. Keep unmatched records on
   // disk without displaying, exporting or attaching them to a different book.
+  const inScope = (row: Row) =>
+    row.current.scope !== "book" ||
+    (!!row.binding && session.b().resourceScopeId === row.binding &&
+      String(session.b().localBookId) === row.current.bookId);
   const sorted = computed(() =>
-    rows()
-      .filter(
-        (row) =>
-          row.current.scope !== "book" ||
-          session
-            .data()
-            .books.some(
-              (b) =>
-                !!row.binding &&
-                b.resourceScopeId === row.binding &&
-                String(b.localBookId) === row.current.bookId,
-            ),
-      )
-      .sort((a, b) => b.current.updatedAt - a.current.updatedAt),
+    rows().filter(inScope).sort((a,b) => b.current.updatedAt - a.current.updatedAt),
   );
+  let previous: Book | undefined, previousId: number | undefined;
+  effect(() => {
+    if (previous === session.b() && previousId === session.b().localBookId) return;
+    previousId = session.b().localBookId;
+    previous = session.b();
+    packet.set("");
+    notice.set("");
+    if (!locked()) error.set("");
+  });
   const cache = new WeakMap<Row, Card>();
+  // Keep search labels out of the card text attached to a prompt.
+  const labels = new WeakMap<Card, string[]>();
   function projection(row: Row) {
-    if (!cache.has(row)) cache.set(row, resourceCard(row.current));
+    if (!cache.has(row)) {
+      const card = resourceCard(row.current);
+      cache.set(row, card);
+      labels.set(card, row.current.tags);
+    }
     return cache.get(row)!;
   }
   function allowed(row: Row) {
@@ -93,10 +99,11 @@ export function createPiResources(
     if (!writable()) return;
     busy.set(true);
     clear();
+    const owner = session.b(), ownerId = owner.localBookId;
     try {
       return await work();
     } catch (e) {
-      error.set(e instanceof Error ? e.message : "写作资源处理失败");
+      if (owner === session.b() && ownerId === owner.localBookId) error.set(e instanceof Error ? e.message : "写作资源处理失败");
     } finally {
       busy.set(false);
     }
@@ -105,7 +112,7 @@ export function createPiResources(
     if (
       !session.ready() ||
       session.failed() ||
-      !session.data().books.includes(owner)
+      !session.data().books.includes(owner) || session.b() !== owner
     )
       throw Error("目标作品不存在，请重新选择");
     const active = session.b(),
@@ -148,7 +155,7 @@ export function createPiResources(
     invalidate();
   }
   async function replace(old: Row | null, row: Row) {
-    if (old && !rows().includes(old)) throw Error("资源已变化，请重新载入");
+    if (!inScope(row) || (old && !sorted().includes(old))) throw Error("资源已变化，请重新载入");
     await commit(
       old ? rows().map((r) => (r === old ? row : r)) : [row, ...rows()],
     );
@@ -156,18 +163,23 @@ export function createPiResources(
   }
   function save(value: unknown, prior: Row | null) {
     return act(async () => {
+      const origin = session.b(), originId = origin.localBookId;
+      if (prior && !sorted().includes(prior)) throw Error("请重新选择当前作品的资源");
       const input = normalizeResourceInput(value);
+      if (prior && prior.current.scope !== input.scope &&
+          [prior.current.scope,input.scope].includes("book"))
+        throw Error("作品私有资源请在对应范围另建，避免带出历史版本");
       const owner = session
         .data()
         .books.find((b) => String(b.localBookId) === input.bookId);
-      if (input.scope === "book" && !owner) throw Error("请选择目标作品");
+      if (input.scope === "book" && owner !== session.b()) throw Error("请选择目标作品");
       const row = saveMaterial(
         input,
         prior ?? undefined,
         owner ? await binding(owner) : undefined,
       );
       await replace(prior, row);
-      notice.set("已保存资源 · 第 " + row.current.version + " 版");
+      if (origin === session.b() && originId === origin.localBookId) notice.set("已保存资源 · 第 " + row.current.version + " 版");
       return row;
     });
   }
@@ -209,7 +221,9 @@ export function createPiResources(
           ),
         );
       }
+      if (owner !== session.b()) return;
       if (added.length) await commit([...added, ...rows()]);
+      if (owner !== session.b()) return;
       notice.set(
         "导入 " +
           added.length +
@@ -228,18 +242,23 @@ export function createPiResources(
         notice.set("可复制下方内容保存为写作资源.json");
         return;
       }
+      const owner = session.b();
       const path = disk!.dataDir + "/写作资源-" + Date.now() + ".json";
       await disk!.atomic(path, text);
+      if (owner !== session.b()) return;
       notice.set("已导出 " + path);
       await disk!.reveal(path).catch(() => {});
     });
   }
   return {
     sorted,
-    rows,
+    rows: sorted,
+    owner: session.b,
     allowed,
     cards,
     projection,
+    matchesTag: (card: Card, term: string) =>
+      labels.get(card)?.some((tag) => ("#" + tag).toLowerCase().includes(term)),
     load,
     busy,
     locked,

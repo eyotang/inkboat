@@ -1,3 +1,4 @@
+import { BookSearch } from "./BookSearch";
 import { GlobalSearch } from "./GlobalSearch";
 import { Inspiration } from "./Inspiration";
 import { PromptScenes } from "./PromptScenes";
@@ -7,7 +8,7 @@ import { MyBooks } from "./MyBooks";
 import { Updates, Bot } from "../settings/Offline";
 import { Feedback } from "./Feedback";
 
-import { View, Text, Scroll, cleanup, keymap } from "nsh";
+import { View, Text, Scroll, type ScrollRef, cleanup, keymap } from "nsh";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
 import { Charts } from "./Charts";
@@ -33,6 +34,7 @@ export function SearchLayer(p: { app: ApplicationState }) {
   return <Results app={p.app} />;
 }
 export function Palette(p: { app: ApplicationState }) {
+  let detailScroll: ScrollRef | undefined;
   const app = p.app;
   const m = app.palette;
   cleanup(
@@ -51,7 +53,7 @@ export function Palette(p: { app: ApplicationState }) {
       {m.detail() === "我的作品" ? (
         <MyBooks app={app} />
       ) : m.detail() ? (
-        <Scroll class="flex-1" testID="paletteDetailScroll">
+        <Scroll class="flex-1" testID="paletteDetailScroll" ref={(v) => { detailScroll = v; }}>
           {m.detail() === "灵感素材" ? (
             <Inspiration app={app} />
           ) : m.detail() === "灵感速记" ? (
@@ -66,8 +68,10 @@ export function Palette(p: { app: ApplicationState }) {
             <BackupSettings app={app} statisticsOnly />
           ) : m.detail() === "榜单风向" ? (
             <Charts app={app} />
+          ) : m.detail() === "书籍检索" ? (
+            <BookSearch app={app} />
           ) : m.detail() === "竞品拆书" ? (
-            <StudyPage app={app} />
+            <StudyPage app={app} resetSourceScroll={() => detailScroll?.scrollTo({ y: 0, animated: false })} />
           ) : m.detail() === "提示词管理" ? (
             <PromptScenes app={app} />
           ) : (

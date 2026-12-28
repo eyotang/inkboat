@@ -25,9 +25,10 @@ export function markdownToText(markdown: string) {
 const SPLIT_ABOVE = 30_000;
 const SPLIT_SIZE = 20_000;
 const SEGMENT_SIZE = 5_000;
-const PREFACE_MAX = 1_500;
 
-const NUM = "[零〇一二三四五六七八九十百千万两\\d０-９]+";
+
+// PDF text layers can encode 一 as Kangxi radical U+2F00. Match in place only.
+const NUM = "[⼀零〇一二三四五六七八九十百千万两\\d０-９]+";
 const PREFIX = "(?:正文卷\\s*|正文\\s*|VIP\\s*章节\\s*)?";
 const chapterPattern = new RegExp(
   `^${PREFIX}第\\s*(${NUM})\\s*[章节回话](.*)$`,
@@ -111,8 +112,49 @@ const splitLongParagraph = (paragraph: string, size: number): string[] => {
   return pieces;
 };
 
+// Slice the reviewed source itself. A page/line break belongs to the source,
+// whereas a hard cut inside a paragraph contributes no character.
+function scanSegments(text: string, size: number) {
+  const parts: string[] = [];
+  let start = 0, used = 0, offset = 0;
+  for (const line of text.split("\n")) {
+    if (used && used + countChars(line) > size) {
+      parts.push(text.slice(start, offset));
+      start = offset;
+      used = 0;
+    }
+    // Bound each slice by the remaining UTF-16 budget. Skip whitespace only
+    // when locating the next split, retaining all original bytes in the parts.
+    const nextInk = /\S/g;
+    let at = 0;
+    while (at < line.length) {
+      let end = Math.min(line.length, at + size - used);
+      if (end > at && end < line.length &&
+          line.charCodeAt(end - 1) >= 0xd800 && line.charCodeAt(end - 1) <= 0xdbff &&
+          line.charCodeAt(end) >= 0xdc00 && line.charCodeAt(end) <= 0xdfff) end--;
+      if (end === at) {
+        nextInk.lastIndex = at;
+        const ink = nextInk.exec(line);
+        if (!ink) break;
+        at = ink.index;
+        parts.push(text.slice(start, offset + at));
+        start = offset + at;
+        used = 0;
+      } else {
+        used += countChars(line.slice(at, end));
+        at = end;
+      }
+    }
+    offset += line.length;
+    offset++; // original LF, if present
+  }
+  if (used) parts.push(text.slice(start));
+  return parts;
+}
+
 /** 在段落边界把一大段文字切成不超过 size 字的几块 */
-const splitByParagraphs = (text: string, size: number): string[] => {
+const splitByParagraphs = (text: string, size: number, preserve = false): string[] => {
+  if (preserve) return scanSegments(text, size);
   const parts: string[] = [];
   let current: string[] = [];
   let length = 0;
@@ -133,13 +175,14 @@ const splitByParagraphs = (text: string, size: number): string[] => {
 };
 
 // Keep the volume label for navigation, outside the chapter text and hash.
-export function referenceSections(raw: string) {
-  const parser = parseSections(raw);
+export function referenceSections(raw: string, preserve = false) {
+  const parser = parseSections(raw, undefined, preserve);
   let next = parser.next();
   while (!next.done) next = parser.next();
   return next.value;
 }
-export function* parseSections(raw: string, warnings?: string[]) {
+export function* parseSections(raw: string, warnings?: string[], preserve = false) {
+  const content = (value: string) => preserve && value.trim() ? value : value.trim();
   const text = raw
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\r\n?/g, "\n")
@@ -162,7 +205,7 @@ export function* parseSections(raw: string, warnings?: string[]) {
     }
     const long = countChars(body) > SPLIT_ABOVE;
     if (long) splits++;
-    const parts = long ? splitByParagraphs(body, SPLIT_SIZE) : [body];
+    const parts = long ? splitByParagraphs(body, SPLIT_SIZE, preserve) : [body];
     return parts.map((part, i) => ({
       title: label + (i ? "（续" + i + "）" : ""),
       volume: group,
@@ -176,7 +219,16 @@ export function* parseSections(raw: string, warnings?: string[]) {
       (title ? current : preface).push(line);
       continue;
     }
-    if (title) pieces.push(...split(title, current.join("\n").trim(), volume));
+    // Flush unheaded text where it occurred, including between volumes.
+    if (!title && preface.length) {
+      const opening = content(preface.join("\n"));
+      if (opening) {
+        pieces.push(...split("开篇", opening, volume));
+        warnings?.push("章节标题前的正文已保留为“开篇”");
+      }
+      preface = [];
+    }
+    if (title) pieces.push(...split(title, content(current.join("\n")), volume));
     current = [];
     if (h.kind === "volume") {
       volume = h.title;
@@ -188,9 +240,9 @@ export function* parseSections(raw: string, warnings?: string[]) {
       headed = true;
     }
   }
-  if (title) pieces.push(...split(title, current.join("\n").trim(), volume));
+  if (title) pieces.push(...split(title, content(current.join("\n")), volume));
   if (!headed) {
-    const segments = splitByParagraphs(text.trim(), SEGMENT_SIZE).map(
+    const segments = splitByParagraphs(content(text), SEGMENT_SIZE, preserve).map(
       (part, i) => ({
         title: "第 " + (i + 1) + " 段",
         volume: "第一卷",
@@ -208,11 +260,6 @@ export function* parseSections(raw: string, warnings?: string[]) {
     return segments;
   }
   if (priorEmpty) empty++;
-  const opening = preface.join("\n").trim();
-  if (countChars(opening) > PREFACE_MAX) {
-    warnings?.push("第一个章节标题之前有一大段正文，已单独作为“开篇”");
-    pieces.unshift(...split("开篇", opening, "第一卷"));
-  }
   if (warnings) {
     if (empty)
       warnings.push("跳过了 " + empty + " 个没有正文的标题（目录页或空章）");

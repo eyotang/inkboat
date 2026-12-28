@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { initial, decode } from "../src/core/library.ts";
 import { readDocument, readStudyDocument } from "../src/exchange/documents.ts";
-import { stageStudySource, existingStudy } from "../src/core/studyImport.ts";
+import { stageStudySource, existingStudy, inspectStudy } from "../src/core/studyImport.ts";
 import {
   fileFingerprint,
   currentFingerprint,
@@ -53,12 +53,13 @@ function find(books, name, text) {
     fingerprint: fileFingerprint(b, name, hash),
   });
 }
-test("原文优先，格式和空白可变，改稿、改名和移动章节使旧指纹失效", () => {
+test("逐章严格匹配，格式和空白不得猜配，改稿、改名和移动章节使旧指纹失效", () => {
   const a = make(),
     b = make("校对.txt", plain.replace("江水", "江 水"));
   b.runs.push({});
-  assert.equal(find([b, a], "原作.txt", plain), a);
-  assert.equal(find([b], "修订.txt", plain), b);
+  assert.equal(find([b, a], "原作.txt", plain), undefined);
+  assert.equal(find([b], "修订.txt", plain), undefined);
+  assert.equal(find([b, a], "江上.md", md), a);
   const saved = a.studyProject.fingerprint;
   a.name = "改名";
   assert.equal(currentFingerprint(a, hash), undefined);
@@ -71,23 +72,25 @@ test("原文优先，格式和空白可变，改稿、改名和移动章节使�
   assert.equal(find([a], "江上.md", md), undefined);
   assert.equal(projectRows(a)[0].value.sourceHash, null);
 });
-test("同名旧项目把正文中连写的章题重新分章，跨书名不猜测旧版映射", () => {
+test("同名旧项目连写章题需核对，跨书名不猜测旧版映射", () => {
   const a = make("江上.txt", plain);
   delete a.studyProject.fingerprint;
   a.chapters = [
     { ...a.chapters[0], title: "第一章 渡口", body: "江水\n第二章 回声\n晚霞" },
   ];
-  assert.equal(find([a], "江上.md", md), a);
+  assert.equal(find([a], "江上.md", md), undefined);
   a.chapters[0].title = "旧目录";
   a.chapters[0].body = plain;
-  assert.equal(find([a], "江上.md", md), a);
+  assert.equal(find([a], "江上.md", md), undefined);
+  assert.deepEqual(inspectStudy([a], read("江上.md", md)).review, [a]);
   assert.equal(find([a], "别册.md", md), undefined);
 });
 test("项目 ZIP 保留原始 Markdown 和指纹，目录换号后重算版本，原文改动不认旧版本", () => {
   const a = make(),
     b = make("别册.md", md + "。");
   const [copy] = readProjects(projectZip(a));
-  assert.equal(find([copy], "新名.txt", plain), copy);
+  assert.equal(find([copy], "新名.txt", plain), undefined);
+  assert.equal(find([copy], "江上.md", md), copy);
   assert.equal(copy.chapters.map((c) => c.body).join(""), md);
   b.chapters[0].studyChapterId = a.chapters[0].studyChapterId;
   const files = { [studyFile]: encodeStudies(projectRows(a)) };
@@ -97,7 +100,7 @@ test("项目 ZIP 保留原始 Markdown 和指纹，目录换号后重算版本�
     first.chapters[0].studyChapterId,
     second.chapters[0].studyChapterId,
   );
-  assert.equal(find([first, second], "校对版.txt", plain + "。"), second);
+  assert.equal(find([first, second], "校对版.txt", plain + "。"), undefined);
   const records = projectRows(a);
   records[0].value.chapters[0].title = "新标题";
   assert.equal(
@@ -129,7 +132,8 @@ test("带原始元数据的整库和 SQLite 往返可识别同书，修订后不
     const loaded = importArchive(bytes, "回读").data;
     const restored = loaded.books.find((b) => b.studySource);
     assert.ok(restored);
-    assert.equal(find(loaded.books, "新书名.txt", plain), restored);
+    assert.equal(find(loaded.books, "江上.md", md), restored);
+    assert.equal(find(loaded.books, "新书名.txt", plain), undefined);
     restored.chapters[0].body += "修订";
     const changed = exportArchive(loaded, bytes, false, true);
     const table = JSON.parse(
@@ -173,7 +177,7 @@ test("原版项目的指纹可读取，过期目录和未更新目录的正文�
     )[0];
   const first = load();
   assert.equal(currentFingerprint(first, hash).sourceHash, row.sourceHash);
-  assert.equal(find([first], "渡口.txt", "第一章 风\n白帆"), first);
+  assert.equal(find([first], "渡口.txt", "第一章 风\n白帆"), undefined);
   body.paragraphs = ["江船"];
   assert.equal(currentFingerprint(load(), hash), undefined);
   body.paragraphs = ["白帆"];
@@ -191,7 +195,7 @@ test("拆书存档分离章题和正文，复用旧项目与新项目均不改�
   const old = make();
   const resolve = (b) =>
     existingStudy([b], value, () => 0, { fingerprint, hash });
-  assert.equal(resolve(old), old);
+  assert.equal(resolve(old), undefined);
   assert.equal(old.chapters.map((c) => c.body).join(""), md);
   const [copy] = readProjects(projectZip(value));
   assert.equal(copy.name, "江上");
@@ -207,7 +211,7 @@ test("拆书存档分离章题和正文，复用旧项目与新项目均不改�
     copy.studyProject.fingerprint.sourceHash,
     fingerprint.sourceHash,
   );
-  assert.equal(find([copy], "渡口.txt", plain), copy);
+  assert.equal(find([copy], "渡口.txt", plain), undefined);
 });
 test("拆书无标题按段，分割点保护生僻字，目录空章、超长空白及章节上限报错", () => {
   const read = (text) =>

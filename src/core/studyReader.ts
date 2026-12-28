@@ -1,18 +1,24 @@
-import { paragraphs, type Analysis } from "./analysis.ts";
+import type { Analysis } from "./analysis.ts";
 
-export type Passage = { number: number; part: number; text: string };
+export type Passage = { number: number; part: number; blankBefore: number; blankAfter: number; text: string };
 // Bound each native text layout while preserving the paragraph numbers used
 // by chapterJob. A continuation gets no extra indentation or paragraph gap.
 export function readingPassages(body: string) {
   const rows: Passage[] = [];
-  paragraphs(body).forEach((line, index) => {
+  let number = 0, blankBefore = 0;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw;
+    if (!line.trim()) { blankBefore++; continue; }
+    number++;
     for (let start = 0, part = 0; start < line.length; part++) {
       let end = Math.min(line.length, start + 1600);
       if (end < line.length && /[\uD800-\uDBFF]/.test(line[end - 1])) end--;
-      rows.push({ number: index + 1, part, text: line.slice(start, end) });
+      rows.push({ number, part, blankBefore: part ? 0 : blankBefore, blankAfter: 0, text: line.slice(start, end) });
       start = end;
     }
-  });
+    blankBefore = 0;
+  }
+  if (rows.length) rows[rows.length - 1].blankAfter = blankBefore;
   return rows;
 }
 export function includesParagraph(

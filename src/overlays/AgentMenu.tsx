@@ -109,7 +109,7 @@ export function AgentSelections(p: Props) {
   const ctx = m.context;
   const tokens = () => ctx.mentions.tokens(m.question());
   const cards = () =>
-    ctx.cards().filter((row) => ctx.resources().includes(row));
+    ctx.choices().filter((row) => ctx.resources().includes(row));
   return (
     <>
       {ctx.skills.active() || cards().length || tokens().length ? (

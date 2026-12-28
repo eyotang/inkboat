@@ -281,3 +281,28 @@ test("拆书仅提交所选正文段落，排除目录、重复标题、图片�
   expect(c.title).toBe("第一章 出航");
   expect(c.volume).toBe("第一卷 西江");
 });
+
+test("破损 PDF、图片和旧 Word 均可重试，长章预览覆盖末尾且不切断字符",async()=>{
+  const a=await open("../../App.tsx",{...opts,network:{}});
+  await a.waitFor("尚未写入");
+  await a.press("竞品拆书");
+  await a.press("PDF 整页识别");
+  for(const [name,warning] of [["错.pdf","PDF 文件头无效，请重新选择完整文件"],
+    ["错.png","图片损坏或尺寸异常，请换用清晰的 PNG、JPEG 或 WebP"],
+    ["错.doc","未识别旧版 Word 文件，请另存为 DOCX 后重试"]]){
+    a.onPick(()=>[{name,data:new Uint8Array(64)}]);
+    await a.press("选择文件");
+    await a.waitFor(warning);
+    expect(a.shows("项目已创建")).toBe(false);
+  }
+  const body="雾".repeat(699)+"𠀀最后一行";
+  a.onPick(()=>[{name:"样本.txt",data:new TextEncoder().encode("第一章 雾\n"+body+"\n第二章 船\n海边")}]);
+  await a.press("选择文件");
+  await a.waitFor("项目已创建");
+  await a.press("查看章节预览");
+  await a.press("下页正文");
+  await a.waitFor("最后一行");
+  await a.press("下一章");
+  await a.waitFor("海边");
+  expect(a.requests().length).toBe(0);
+});

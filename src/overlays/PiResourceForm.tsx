@@ -140,9 +140,21 @@ export function PiResourceForm(p: Props) {
     );
   const blocked = () => !m.writable() || f.dirty();
   const current = () => selected()!.current;
+  const versions = () => selected()!.history.filter(r =>
+    r.scope !== "book" || (current().scope === "book" && r.bookId === current().bookId));
   const referenced = () => ctx.resources().includes(m.projection(selected()!));
   return (
     <View class="gap-4 pb-5">
+      {f.discard() ? (
+        <View class="gap-2">
+          <Text class={ink}>当前资源有未保存的修改，是否放弃？</Text>
+          <View class={wrap}>
+            <Action compact tone="primary" label="继续编辑" run={f.keep} />
+            <Action compact label="放弃修改" disabled={m.busy()} run={f.abandon} />
+          </View>
+        </View>
+      ) : (
+      <View class="gap-4">
       <View class={pair()}>
         <View class={col()}>
           {entry(
@@ -185,9 +197,7 @@ export function PiResourceForm(p: Props) {
               "所属作品",
               () =>
                 Object.fromEntries(
-                  app.session
-                    .data()
-                    .books.map((b) => [
+                  [app.session.b()].map((b) => [
                       String(b.localBookId),
                       bookLabel(app.session.data(), b),
                     ]),
@@ -457,19 +467,19 @@ export function PiResourceForm(p: Props) {
               run={() => f.apply({ type: "enable" })}
             />
           </View>
-          {selected()!.history.length ? (
+          {versions().length ? (
             <Action
               compact
               label={
                 f.history()
                   ? "收起历史版本"
-                  : "历史版本（" + selected()!.history.length + "）"
+                  : "历史版本（" + versions().length + "）"
               }
               run={() => f.history.set(!f.history())}
             />
           ) : null}
           {f.history()
-            ? [...selected()!.history].reverse().map((row) => (
+            ? versions().reverse().map((row) => (
                 <View class="gap-1">
                   <Text class={"font-bold " + ink}>
                     第 {row.version} 版 · {statusLabels[row.status]}
@@ -481,6 +491,8 @@ export function PiResourceForm(p: Props) {
             : null}
         </View>
       ) : null}
+      </View>
+      )}
     </View>
   );
 }

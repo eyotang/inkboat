@@ -3,7 +3,7 @@ import { initial } from "../../src/core/library";
 import { homeItems } from "../../src/core/palette";
 
 const options = { width: 500, height: 475, platform: "macos" as const };
-test("18 个入口均有对应页面，返回首页保持原作品，离线功能不发送", async () => {
+test("19 个入口均有对应页面，返回首页保持原作品，离线功能不发送", async () => {
   const l = initial();
   l.books[0].name = "临港";
   const a = await open("../../App.tsx", {
@@ -15,6 +15,7 @@ test("18 个入口均有对应页面，返回首页保持原作品，离线功�
     我的作品: "创建作品",
     "Agent 写作": "新对话",
     工作流建书: "新建工作流草稿",
+    书籍检索: "导入本地书目",
     竞品拆书: "筛选与选章",
     灵感速记: "灵感列表",
     工作流历史: "前往工作流建书",
@@ -31,7 +32,7 @@ test("18 个入口均有对应页面，返回首页保持原作品，离线功�
     榜单风向: "番茄阅读榜 · 男频 · 全部",
     码字统计: "今日概览 · 共 0 字",
   };
-  expect(homeItems.length).toBe(18);
+  expect(homeItems.length).toBe(19);
   for (const name of homeItems) {
     expect(typeof targets[name]).toBe("string");
     await a.press(name==="灵感速记"?"id:quick-灵感速记":name);

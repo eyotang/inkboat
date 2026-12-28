@@ -1,3 +1,4 @@
+import {noteInput} from "../core/sparkDrop";
 import { interfaceFont } from "../ui/typography";
 import { View, Text } from "nsh";
 import { Input } from "nsh/base";
@@ -37,7 +38,7 @@ export function HomeNote(p: { app: ApplicationState }) {
         }}
         placeholder="点击记录灵感… 用 #标签 归类"
         value={b().jot}
-        onChange={(e) => app.desk.jot(e.value)}
+        onChange={(e) => noteInput(b().jot,e.value,app.desk.jot,text=>app.toast.show("sparkDrop",text,"warning"))}
       />
       <View class="flex-row gap-2 items-center">
         <Text class="flex-1 text-xs text-[#696356] dark:text-[#c8d6d3]">

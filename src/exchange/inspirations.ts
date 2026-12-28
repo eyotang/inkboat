@@ -1,4 +1,4 @@
-import type { Card } from "../core/cards.ts";
+import { independentTag, type Card } from "../core/cards.ts";
 import { newInspiration, parseNote } from "../core/inspiration.ts";
 
 type Settings = Record<string, string>;
@@ -67,6 +67,10 @@ export function readInspirations(settings: Settings, origin: Origin): Card[] {
       sparkOrigin: { ...origin, id: row.id },
     }));
 }
+function fields(card: Card) {
+  const tag = independentTag(card);
+  return tag ? { content: card.content, tag } : parseNote(card.content);
+}
 function allocate(rows: Note[]) {
   let id = 0;
   for (const row of rows) id = Math.min(id, row.id);
@@ -108,7 +112,7 @@ export function saveInspirations(
       return false;
     }
     if (card.content !== display(row)) {
-      const { content, tag } = parseNote(card.content);
+      const { content, tag } = fields(card);
       row.content = content;
       if (tag) row.tag = tag;
       else delete row.tag;
@@ -124,7 +128,7 @@ export function saveInspirations(
   if (imported.size) throw Error("原包缺少对应灵感");
   if (!changed && !added.length) return false;
   const fresh = added.map((card) => {
-    const { content, tag } = parseNote(card.content);
+    const { content, tag } = fields(card);
     const time = date(card.sparkUpdated ?? 0);
     return {
       id: next(),

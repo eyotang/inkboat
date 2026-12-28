@@ -37,34 +37,15 @@ export function storedContent(b: Book) {
   return b.chapters.map((c) => (c.title + c.body).replace(/\s/g, "")).join("");
 }
 
-export function matchStudy(
-  b: Book,
-  candidate: Book,
-  incoming: StudyFingerprint,
-  hash: StudyDigest,
-) {
-  const cached = b.studyProject?.fingerprint;
-  // Ordinary non-matches do not need a second full read of a large manuscript.
-  if (
-    cached &&
-    cached.normalizedHashV2 &&
-    cached.normalizedHashV2 !== incoming.normalizedHashV2 &&
-    (!incoming.sourceHash || cached.sourceHash !== incoming.sourceHash) &&
-    b.name !== candidate.name
-  )
-    return 0;
-  const saved = currentFingerprint(b, hash);
-  if (incoming.sourceHash && saved?.sourceHash === incoming.sourceHash)
-    return 3;
-  const key = incoming.normalizedHashV2;
-  if (!key) return 0;
-  if (saved?.normalizedHashV2 === key || hash(storedContent(b)) === key)
-    return 2;
-  if (!saved?.normalizedHashV2 && b.name === candidate.name) {
-    const legacy = b.chapters
-      .map((c) => c.title + "\n" + c.body + "\n")
-      .join("\n");
-    if (hash(referenceContent(legacy)) === key) return 1;
-  }
-  return 0;
+// Exact comparison is separate from provenance. A normalized digest cannot
+// establish field boundaries, and stored metadata may predate an edit.
+export function matchStudy(b: Book, candidate: Book, incoming?: StudyFingerprint, _hash?: StudyDigest) {
+  const saved = b.studyProject?.fingerprint;
+  if (b.chapters.length !== candidate.chapters.length ||
+      !b.chapters.every((c, i) => {
+        const next = candidate.chapters[i];
+        return c.title === next.title && c.body === next.body && c.volume === next.volume;
+      })) return 0;
+  return b.name === candidate.name && incoming?.sourceHash &&
+    saved?.sourceHash === incoming.sourceHash && saved.revision === incoming.revision ? 3 : 1;
 }

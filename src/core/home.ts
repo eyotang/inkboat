@@ -7,6 +7,7 @@ export const menuIds = {
   工作流建书: "workflowBook",
   码字统计: "writeStatistics",
   榜单风向: "novelRank",
+  书籍检索: "bookSearch",
   竞品拆书: "breakdown",
   灵感素材: "inspiration",
   模型管理: "byokModels",
@@ -17,7 +18,7 @@ export const menuIds = {
 
 export const sideGroups: readonly (readonly Feature[])[] = [
   ["首页", "我的作品", "Agent 写作", "工作流建书", "码字统计"],
-  ["榜单风向", "竞品拆书", "灵感素材"],
+  ["榜单风向", "书籍检索", "竞品拆书", "灵感素材"],
   ["模型管理", "提示词管理"],
 ];
 export const sideFooter: readonly Feature[] = ["问题反馈", "检查更新", "设置"];

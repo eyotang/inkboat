@@ -222,3 +222,58 @@ test("旧版 SQLite 副本实读 app-settings 的全库灵感，修改后再写�
   assert.deepEqual(note.custom, original.custom);
   assert.deepEqual(read(base), [original]);
 });
+
+test("仅独立标签的本书与共享便签经重启和改字保留，正文井号仍按首个解析并可删除", () => {
+  const d = initial();
+  const note = { ...newInspiration("海风"), tag: "船灯" };
+  d.books[0].cards.push(note, newInspiration("#山 #云 雾"));
+  d.inspirations.push({ ...note, tag: "共享签", content: "#正文 共享文" });
+  const a = saved(d),
+    [local, inline] = a.books[0].cards;
+  assert.equal(local.tag, "船灯");
+  assert.equal(a.inspirations[0].tag, "共享签");
+  reviseInspiration(local, "新风");
+  reviseInspiration(inline, "霜");
+  reviseInspiration(a.inspirations[0], "#改 雪");
+  const b = saved(a);
+  assert.deepEqual(
+    b.books[0].cards.map((c) => [c.content, c.tag]),
+    [
+      ["新风", "船灯"],
+      ["霜", undefined],
+    ],
+  );
+  assert.equal(b.inspirations[0].tag, "共享签");
+});
+
+test("旧格式另存共享灵感时独立标签和正文分列，不挤掉正文里的井号", () => {
+  const data = initial();
+  data.inspirations.push({ ...newInspiration("#岸 雾"), tag: "航线" });
+  const [row] = read(exportArchive(data));
+  assert.equal(row.tag, "航线");
+  assert.equal(row.content, "#岸 雾");
+});
+
+import {
+  independentTag,
+  noteTags,
+  setIndependentTag,
+} from "../src/core/cards.ts";
+test("独立签改成现有首个井号，保留两种来源，改签或清除仅影响独立签", () => {
+  const lib = initial();
+  const card = newInspiration("#甲 海港", "乙");
+  lib.books[0].cards.push(card);
+  setIndependentTag(card, "甲");
+  const row = saved(lib).books[0].cards[0];
+  assert.deepEqual(noteTags(row), ["甲"]);
+  assert.equal(independentTag(row), "甲");
+  reviseInspiration(row, "#乙 海港");
+  assert.deepEqual(noteTags(row), ["甲", "乙"]);
+  reviseInspiration(row, "#甲 海港");
+  setIndependentTag(row, "");
+  assert.equal(independentTag(row), "");
+  assert.deepEqual(noteTags(row), ["甲"]);
+  reviseInspiration(row, "海港");
+  assert.equal(independentTag(row), "");
+  assert.deepEqual(noteTags(row), [""]);
+});

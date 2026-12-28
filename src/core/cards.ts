@@ -1,3 +1,4 @@
+import { validMedia, type SparkMedia } from "./sparkMedia.ts";
 import { eventFields } from "./dates.ts";
 import { referenceProjection } from "./referenceTreeHtml.ts";
 import { validWorld, worldInfo, type World } from "./world.ts";
@@ -49,9 +50,18 @@ export type Card = {
   reviewedGroup?:string;
   event?: EventFields;
   tag?: string;
+  // Only needed when a separate tag coincides with the inline cache.
+  sparkTagIndependent?: true;
   syncJot?: boolean;
   pinned?: boolean;
+  sparkMedia?: SparkMedia;
   sparkUpdated?: number;
+  // Only a confirmed, per-note library share grants reuse in other books.
+  sparkShared?: true;
+  // A private note and its confirmed copy share a random link, never a content key.
+  sparkLink?: string;
+  sparkSourceBook?: number;
+  sparkWithdrawn?: true;
   sparkOrigin?: {source:string;batch:string;id:number};
   node?: number;
   links?: { to: number; label: string; materialId?:number; relationType?:string }[];
@@ -72,12 +82,21 @@ export function validateCards(cards: Card[]) {
             !Number.isSafeInteger(c.canvasPosition.y))) ||
         (c.materialId!==undefined&&!Number.isSafeInteger(c.materialId))||
         (c.material!==undefined&&!validMeta(c.material))||
+        (c.sparkTagIndependent !== undefined &&
+          (c.kind !== "灵感" || c.sparkTagIndependent !== true ||
+            typeof c.tag !== "string" || !c.tag.trim())) ||
         (c.pinned !== undefined &&
           (typeof c.pinned !== "boolean" || c.kind !== "灵感")) ||
+        (c.sparkShared !== undefined &&
+          (c.sparkShared !== true || c.kind !== "灵感" || c.sparkWithdrawn || c.sparkOrigin)) ||
+        (c.sparkWithdrawn !== undefined &&
+          (c.sparkWithdrawn !== true || !c.removed || !c.sparkOrigin ||
+           c.title !== "" || c.content !== "" || c.sparkMedia || c.tag)) ||
         (c.sparkOrigin !== undefined &&
           (c.kind!=="灵感" || !c.sparkOrigin || typeof c.sparkOrigin.source!=="string" ||
            !/^[0-9a-f]{64}$/.test(c.sparkOrigin.source) ||
            typeof c.sparkOrigin.batch!=="string" || !Number.isSafeInteger(c.sparkOrigin.id))) ||
+        (c.sparkMedia !== undefined && (c.kind !== "灵感" || !validMedia(c.sparkMedia))) ||
         (c.sparkUpdated !== undefined &&
           (c.kind !== "灵感" || !Number.isSafeInteger(c.sparkUpdated) ||
             c.sparkUpdated < 0 || c.sparkUpdated > 8640000000000000)) ||
@@ -148,6 +167,7 @@ export function findCards(
       c.removed === removed &&
       (!term ||
         c.title.toLowerCase().includes(term) ||
+        (c.kind === "灵感" && matchesNoteTag(c, term)) ||
         worldInfo(c.world).toLowerCase().includes(term) ||
         describe(c.character).toLowerCase().includes(term) ||
         c.content.toLowerCase().includes(term)),
@@ -168,10 +188,38 @@ export function shiftCard(cards: Card[], card: Card, step: -1 | 1) {
 export function tagOf(text: string) {
   return text.match(/(?:^|\s)#([^#\s]+)(?=\s|$)/u)?.[1] ?? "";
 }
+// A legacy matching value without provenance is the first hashtag cache.
+// Only a known independent label can opt in to retaining both sources.
+export function independentTag(card: Card) {
+  const tag = typeof card.tag === "string" ? card.tag : "";
+  return tag.trim() && (card.sparkTagIndependent || tag !== tagOf(card.content))
+    ? tag : "";
+}
+export function setIndependentTag(card: Card, label: string) {
+  const inline = tagOf(card.content);
+  if (label || inline) card.tag = label || inline;
+  else delete card.tag;
+  if (label && label === inline) card.sparkTagIndependent = true;
+  else delete card.sparkTagIndependent;
+}
+export function updateNoteText(card: Card, value: string) {
+  const label = independentTag(card);
+  card.content = value;
+  setIndependentTag(card, label);
+}
+export function noteTags(card: Card) {
+  const inline = tagOf(card.content);
+  const stored = independentTag(card);
+  return stored && inline && stored !== inline ? [stored, inline] : [stored || inline];
+}
+export function matchesNoteTag(card: Card, needle: string) {
+  const tag = independentTag(card);
+  return !!tag && ("#" + tag).toLowerCase().includes(needle);
+}
 export function syncTags(cards: Card[]) {
   for (const c of cards)
     if (c.kind === "灵感") {
-      const tag = tagOf(c.content);
+      const tag = independentTag(c) || tagOf(c.content);
       if (tag) c.tag = tag;
       else delete c.tag;
     }
