@@ -27,14 +27,20 @@ pub struct ReportExport;
 
 #[module]
 impl ReportExport {
-    /// Save a report to a user-selected .md file. False means cancelled.
-    pub async fn save(name: String, markdown: String) -> Result<bool, String> {
+    /// Save a report to a user-selected .md file. Return the confirmed content, or an empty string on cancellation.
+    pub async fn save(name: String, markdown: String) -> Result<String, String> {
         if !valid_report(&name, &markdown) {
             return Err("拆书报告无效".into());
         }
-        blocking(move || save_dialog(name, markdown, "md"))
-            .await
-            .map_err(|_| "保存窗口不可用".to_string())?
+        blocking(move || {
+            if save_dialog(name, markdown.clone(), "md")? {
+                Ok(markdown)
+            } else {
+                Ok(String::new())
+            }
+        })
+        .await
+        .map_err(|_| "保存窗口不可用".to_string())?
     }
 }
 
@@ -108,6 +114,14 @@ fn write_text(url: &objc2_foundation::NSURL, content: &str, extension: &str) -> 
     {
         return Err(format!("请选择 .{extension} 文件"));
     }
+    if extension == "md" {
+        use std::io::Write;
+        let path = url.to_file_path().ok_or("无法确认报告路径")?;
+        return publish_report(&path, content.as_bytes(), |file| {
+            file.write_all(content.as_bytes())
+        })
+        .map_err(|_| "报告未通过写入核对".to_string());
+    }
     if !NSData::with_bytes(content.as_bytes()).writeToURL_atomically(url, true) {
         return Err(format!("无法写入 .{extension} 文件"));
     }
@@ -168,4 +182,112 @@ mod tests {
         std::fs::remove_file(dir.join("归航.md")).unwrap();
         std::fs::remove_dir(dir).unwrap();
     }
+}
+
+// Never open an existing destination for reading. Verify our own exclusive
+// sibling through its original handle, then check that the selected path
+// names that same object after the atomic rename.
+#[cfg(target_os = "macos")]
+fn publish_report(
+    path: &std::path::Path,
+    expected: &[u8],
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    use std::fs::{self, OpenOptions};
+    use std::io::{Error, ErrorKind, Read, Seek};
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let identity = |p: &std::path::Path| match fs::symlink_metadata(p) {
+        Ok(m) if m.is_file() => Ok(Some((m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec()))),
+        Ok(_) => Err(Error::other("not a regular file")),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    };
+    let previous = identity(path)?;
+    let name = objc2_foundation::NSUUID::UUID().UUIDString();
+    let tmp = path.with_file_name(format!(".inkboat-{name}.tmp"));
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    let own = file.metadata()?;
+    let same = |p: &std::path::Path| {
+        fs::symlink_metadata(p)
+            .is_ok_and(|m| m.dev() == own.dev() && m.ino() == own.ino() && m.nlink() == 1)
+    };
+    let verify = |f: &mut std::fs::File| -> std::io::Result<()> {
+        f.rewind()?;
+        let mut buf = [0; 8192];
+        for chunk in expected.chunks(buf.len()) {
+            f.read_exact(&mut buf[..chunk.len()])?;
+            if &buf[..chunk.len()] != chunk {
+                return Err(Error::other("report mismatch"));
+            }
+        }
+        if f.read(&mut buf[..1])? != 0 {
+            return Err(Error::other("unexpected suffix"));
+        }
+        Ok(())
+    };
+    let result = (|| {
+        write(&mut file)?;
+        file.sync_all()?;
+        verify(&mut file)?;
+        if !same(&tmp) || identity(path)? != previous {
+            return Err(Error::other("destination changed"));
+        }
+        fs::rename(&tmp, path)?;
+        verify(&mut file)?;
+        if !same(path) {
+            return Err(Error::other("unconfirmed destination"));
+        }
+        Ok(())
+    })();
+    if result.is_err() && same(&tmp) {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn verify_report_faults() {
+    use std::{fs, io::Write};
+    let dir = std::env::temp_dir().join(objc2_foundation::NSUUID::UUID().UUIDString().to_string());
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("报告.md");
+    let text = "第一行\n中文\n";
+    fs::write(&path, "保留").unwrap();
+    for bad in [
+        "第一行\n中文",
+        "第一行\n文\n",
+        "第一行\n中午\n",
+        "第一行\n中文\n!",
+    ] {
+        assert!(publish_report(&path, text.as_bytes(), |f| f.write_all(bad.as_bytes())).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "保留");
+    }
+    assert!(
+        publish_report(&path, text.as_bytes(), |f| {
+            f.write_all(text.as_bytes())?;
+            *f = fs::OpenOptions::new().write(true).open(&path)?;
+            Ok(())
+        })
+        .is_err()
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "保留");
+    assert!(
+        publish_report(&path, text.as_bytes(), |f| {
+            f.write_all(text.as_bytes())?;
+            fs::write(&path, "其他改动")
+        })
+        .is_err()
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "其他改动");
+    publish_report(&path, text.as_bytes(), |f| f.write_all(text.as_bytes())).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
 }

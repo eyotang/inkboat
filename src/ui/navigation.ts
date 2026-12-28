@@ -17,6 +17,7 @@ export const icons = {
   问题反馈: "message",
   检查更新: "sync",
   设置: "gear",
+  书籍检索: "search",
   竞品拆书: "study",
   封面制作: "image",
   灵感速记: "note",

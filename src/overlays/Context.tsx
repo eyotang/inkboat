@@ -33,7 +33,7 @@ export function Context(p: { app: ApplicationState }) {
           ))}
           <Field
             testID="resourceQuery"
-            placeholder="查资源名、内容、角色别名或分组"
+            placeholder="查资源名、标签、内容、角色别名或分组"
             value={m.query()}
             change={(v) => m.query.set(v)}
           />

@@ -277,7 +277,7 @@ function Workbench(p: Props & { start: () => void; switchBook: () => void }) {
   );
 }
 
-export function StudyPage(p: Props) {
+export function StudyPage(p: Props & { resetSourceScroll: () => void }) {
   const { studio: m, session, palette } = p.app;
   const browsing = signal(
     !palette.fromHome() && palette.text().includes("拆书历史"),
@@ -295,6 +295,8 @@ export function StudyPage(p: Props) {
       browsing.set(false);
       return;
     }
+    // The source picker and workbench share the outer viewport. Leave history resumes alone.
+    if (!work() && !browsing()) p.resetSourceScroll();
     if (browsing()) last = owner;
     browsing.set(false);
     if (m.breakdown.running() && owner === session.b()) {
@@ -347,21 +349,36 @@ export function StudyPage(p: Props) {
           <View testID="studyNavigation" class={compact() ? "flex-row gap-1" : "gap-1 pr-2"}>
             {["拆书工作台", "拆书历史"].map((name, i) => (
               <Button
+                testID={"studyTab" + i}
                 selected={browsing() === !!i}
                 disabled={i === 1 && m.studyLocked()}
                 onPress={() => i ? browse() : browsing() && closeHistory()}
-                class={"flex-row items-center gap-2 px-3 h-10 rounded-lg " +
-                  (browsing() === !!i ? "bg-[#b66a461c]" : "hover:bg-[#998e7816]") + feedback}
+                class={"flex-row items-center gap-1.5 px-2 h-10 rounded-lg " +
+                  (browsing() === !!i
+                    ? "bg-[#f1e2d8] dark:bg-[#57382e]"
+                    : "bg-[#fffefa] dark:bg-[#383631]") + feedback}
               >
+                <View testID={"studyMark" + i} class={"w-1 h-4 rounded-full " +
+                  (browsing() === !!i ? "bg-[#773228] dark:bg-[#ffd7c8]" : "opacity-0")} />
                 <Glyph name={i ? "history" : "featherPointed"} size={15}
-                  color={browsing() === !!i ? theme().accent : theme().secondary} />
-                <Text class="text-sm" style={{ color: browsing() === !!i ? theme().accent : theme().secondary }}>{name}</Text>
+                  color={browsing() === !!i ? (dark() ? "#ffd7c8" : "#773228") : (dark() ? "#eee7db" : "#494137")} />
+                <Text class={browsing() === !!i
+                  ? "text-sm font-bold text-[#773228] dark:text-[#ffd7c8]"
+                  : "text-sm text-[#494137] dark:text-[#eee7db]"}>{name}</Text>
               </Button>
             ))}
           </View>
         ) : null}
       </View>
       <View class={compact() ? "gap-3" : "flex-1 gap-3"}>
+        {m.pendingImport() && session.status() !== "已保存" ? (
+          <Text class={ink}>
+            《{m.pendingImport()!.name}》#{m.pendingImport()!.localBookId}
+            {session.failed()
+              ? " · 项目仍在当前窗口，尚未完成双份保存，请重试保存。"
+              : " · 正在保存，请保留当前窗口。"}
+          </Text>
+        ) : null}
         <View style={{ display: browsing() ? "none" : undefined }}>
           {work() ? (
             <Workbench app={p.app} start={start} switchBook={browse} />

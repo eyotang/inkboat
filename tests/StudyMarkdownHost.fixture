@@ -11,6 +11,6 @@ desktop.saveStudyMarkdown = async (name, text) => {
   const raw = await desktop.readText(path);
   if (raw !== text) throw Error("回读差异");
   await desktop.storage.setItem("probe.saved", raw);
-  return true;
+  return raw;
 };
 start(undefined, "desktop");

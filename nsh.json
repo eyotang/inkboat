@@ -9,6 +9,7 @@
     "webview": { "hosts": ["fanqienovel.com", "www.qimao.com", "www.qidian.com", "www.qdmm.com"] },
     "network": {
       "hosts": [
+        "openlibrary.org",
         "api.deepseek.com",
         "dashscope.aliyuncs.com",
         "dashscope-intl.aliyuncs.com",
@@ -45,7 +46,10 @@
         { "host": "127.0.0.1", "port": 7860 }
       ]
     },
-    "process": { "execute": ["/usr/bin/sqlite3", "/usr/bin/say", "/usr/bin/base64"] },
+    "process": { "execute": ["/usr/bin/sqlite3", "/usr/bin/say", "/usr/bin/base64",
+      "/usr/bin/gst-inspect-1.0", "/usr/bin/textutil", "/usr/bin/pdfinfo", "/usr/bin/pdftotext", "/usr/bin/pdftoppm", "/usr/bin/tesseract", "/usr/bin/antiword",
+      "/opt/homebrew/bin/pdfinfo", "/opt/homebrew/bin/pdftotext", "/opt/homebrew/bin/pdftoppm", "/opt/homebrew/bin/tesseract",
+      "/usr/local/bin/pdfinfo", "/usr/local/bin/pdftotext", "/usr/local/bin/pdftoppm", "/usr/local/bin/tesseract"] },
     "windows": true,
     "fs": {
       "read": ["${dataDir}"],

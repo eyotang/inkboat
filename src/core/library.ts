@@ -1,3 +1,5 @@
+import { validateCatalogue, type BookRecord } from "./bookSearch.ts";
+import { validateReview, type MemoryReview } from "./memoryReview.ts";
 import {sameJson} from "./sameJson.ts";
 export {sameJson} from "./sameJson.ts";
 import {chapterDraftLimit,validRevisionRange} from "./revisionFormat.ts";
@@ -85,7 +87,7 @@ export const book = (n: number) => ({
   ...({} as {stories?:Stories}),
   ...({} as { sectionTrash?: Recycled<ReturnType<typeof chapter>>[]; volumeAliases?: VolumeAlias[] }),
   ...({} as { profile?: BookProfile }),
-  ...({} as { studySource?: boolean; studyProject?:StudyProject }),
+  ...({} as { studySource?: boolean; studyScan?:{pages:number;ocr:number;blank:number}; studyProject?:StudyProject }),
   ...({} as { resourceScopeId?:string }),
   ...({} as {
     attachmentScopes?: { thread: string; key: string }[];
@@ -169,6 +171,8 @@ export const defaults = {
 };
 export const initial = () => ({
   ...({} as { starterId?: number }),
+  ...({} as {bibliography?: BookRecord[]}),
+  ...({} as {memoryReview?: MemoryReview}),
   ...({} as {authorMemories?:AgentMemory[]}),
   lastBookId:1,
   books: [{...book(1),localBookId:1}],
@@ -201,6 +205,8 @@ export function decode(raw: string | null | undefined, preferences?: Library["pr
   )
     throw Error("作品索引异常");
   data.promptEdits ??= {};
+  validateCatalogue(data.bibliography);
+  validateReview(data.memoryReview);
   validateMemories(data.authorMemories,"author");
   validatePromptEdits(data.promptEdits);
   if (data.inspirations === undefined) data.inspirations = [];
@@ -377,6 +383,9 @@ export function decode(raw: string | null | undefined, preferences?: Library["pr
       (b.volumeNames !== undefined &&
         (!Array.isArray(b.volumeNames) ||
           b.volumeNames.some((v) => typeof v !== "string"))) ||
+      (b.studyScan !== undefined && (!b.studyScan || !b.studySource ||
+        ![b.studyScan.pages,b.studyScan.ocr,b.studyScan.blank].every(n=>Number.isSafeInteger(n) && n>=0 && n<=2000) ||
+        !b.studyScan.pages || b.studyScan.ocr>b.studyScan.pages || b.studyScan.blank>b.studyScan.pages)) ||
       (b.studySource !== undefined && typeof b.studySource !== "boolean") ||
       typeof b.name !== "string" ||
       typeof b.notes !== "string" ||

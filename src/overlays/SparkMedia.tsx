@@ -1,0 +1,336 @@
+import { cleanup, Image, signal, Text, View } from "nsh";
+import { Action } from "../ui/Action";
+import type { ApplicationState } from "../state/application";
+import { independentTag, type Card } from "../core/cards";
+
+const hint = "text-xs text-[#655e56] dark:text-[#cec6bb]";
+type Props = { app: ApplicationState };
+
+export function SparkTools(p: Props) {
+  const s = p.app.sparks,
+    m = s.media;
+  const tools = signal(false);
+  cleanup(m.stop);
+  const over = signal(false);
+  return (
+    <View
+      testID="sparkDrop"
+      class="gap-2 rounded-lg border p-2"
+      style={{
+        borderColor: over() ? "#b76d46" : "#99867555",
+        borderStyle: "dashed",
+      }}
+      onFileDragEnter={() => over.set(true)}
+      onFileDragLeave={() => over.set(false)}
+      onFileDrop={(e) => {
+        over.set(false);
+        void m.drop(e, s.draft);
+      }}
+    >
+      <Text class={hint}>
+        {over()
+          ? "松开添加到本书草稿"
+          : "拖到此处添加一张图片、一段语音或一个 .inknote 包。也可点选文件。"}
+      </Text>
+      <View class="flex-row flex-wrap gap-2">
+        <Action
+          compact
+          label="添加图片"
+          disabled={m.working()}
+          run={() => void m.pick("图片", s.draft)}
+        />
+        <Action
+          compact
+          label="添加语音"
+          disabled={m.working()}
+          run={() => void m.pick("语音", s.draft)}
+        />
+        <Action
+          compact
+          label="跨端分享"
+          selected={tools()}
+          run={() => tools.set(!tools())}
+        />
+      </View>
+      {tools() ? (
+        <View class="gap-2">
+          <Text class={hint}>
+            手机用浏览器打开离线采集页，录音、选图或记文字。用系统分享传递
+            .inknote
+            文件，导入后请核对再保存。仅传单条明文，包含原附件及其元数据。
+          </Text>
+          <View class="flex-row flex-wrap gap-2">
+            <Action
+              compact
+              label="导入灵感包"
+              disabled={m.working()}
+              run={() => void m.pick("灵感包", s.draft)}
+            />
+            <Action
+              compact
+              label="导出手机采集页"
+              disabled={m.working()}
+              run={() => void m.pocket()}
+            />
+          </View>
+        </View>
+      ) : null}
+      {m.draftTag() ? (
+        <View class="flex-row flex-wrap items-center gap-2">
+          <Text class={hint}>独立标签 · {m.draftTag()}</Text>
+          <Action
+            compact
+            label="移除独立标签"
+            disabled={m.working()}
+            run={() => m.draftTag.set("")}
+          />
+        </View>
+      ) : null}
+      {m.pending() ? (
+        <View class="gap-2">
+          {m.pending()?.type === "图片" ? (
+            <Image
+              src={m.preview()}
+              style={{ height: 124, objectFit: "contain" }}
+            />
+          ) : null}
+          <View class="flex-row flex-wrap items-center gap-2">
+            <Text class={hint}>
+              {m.pending()?.type} ·{" "}
+              {Math.ceil((m.pending()?.bytes.length ?? 0) / 1024)} KiB
+            </Text>
+            {m.playingFor() ? (
+              <Text class={hint}>
+                {m.started() ? "正在播放" : "正在启动语音…"}
+              </Text>
+            ) : null}
+            {m.pending()?.type === "语音" ? (
+              <Action
+                compact
+                label={m.playingFor() ? "停止" : "试听"}
+                run={() => void m.play()}
+              />
+            ) : null}
+            <Action
+              compact
+              label="移除附件"
+              disabled={m.working()}
+              run={m.removeAttachment}
+            />
+          </View>
+        </View>
+      ) : null}
+      {m.working() ? <Text class={hint}>正在处理…</Text> : null}
+    </View>
+  );
+}
+
+export function SparkFile(
+  p: Props & { card: Card; index: number; panel?: boolean },
+) {
+  const m = p.app.sparks.media,
+    card = p.card;
+  cleanup(() => m.detach(card));
+  const src = signal(""),
+    loading = signal(false);
+  const active = () =>
+    !card.removed &&
+    (p.app.session.b().cards.includes(card) ||
+      p.app.session.data().inspirations.includes(card));
+  async function show() {
+    if (src()) return src.set("");
+    if (!active() || !card.sparkMedia) return;
+    loading.set(true);
+    try {
+      const url = await m.image(card.sparkMedia);
+      if (active()) src.set(url);
+    } catch {
+      p.app.toast.show(
+        "sparkFile",
+        "图片附件缺失，请从原设备重新导入",
+        "warning",
+      );
+    } finally {
+      loading.set(false);
+    }
+  }
+  return (
+    <View class="gap-1">
+      {src() ? (
+        <Image
+          src={src()}
+          style={{ height: 168, objectFit: "contain" }}
+          onError={() => {
+            src.set("");
+            p.app.toast.show("sparkFile", "图片无法显示，请重试", "warning");
+          }}
+        />
+      ) : null}
+      <View class="flex-row flex-wrap gap-1">
+        {card.sparkMedia?.type === "图片" ? (
+          <Action
+            compact
+            testID={"sparkImage-" + p.index}
+            label={src() ? "收起图片" : "查看图片"}
+            disabled={loading()}
+            run={() => void show()}
+          />
+        ) : null}
+        {m.playingFor(card) ? (
+          <Text class={hint}>{m.started() ? "正在播放" : "正在启动语音…"}</Text>
+        ) : null}
+        {card.sparkMedia?.type === "语音" ? (
+          <Action
+            compact
+            label={m.playingFor(card) ? "停止播放" : "播放语音"}
+            run={() => {
+              if (active()) void m.play(card.sparkMedia, card);
+            }}
+          />
+        ) : null}
+        {!p.panel ? (
+          <ShareNote app={p.app} card={() => card} index={p.index} />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+export function ShareNote(
+  p: Props & { card: () => Card | null; index?: number },
+) {
+  const m = p.app.sparks.media;
+  const review = signal<ReturnType<typeof m.review> | null>(null);
+  const current = () => {
+    const r = review();
+    return r?.card === p.card() && r?.valid() ? r : null;
+  };
+  function close() {
+    review()?.cancel();
+    review.set(null);
+  }
+  cleanup(close);
+  function start() {
+    const prior = current();
+    close();
+    const card = p.card();
+    if (!prior && card && card.content.trim()) review.set(m.review(card));
+  }
+  async function confirm(mode: "file" | "library") {
+    const r = current();
+    if (!r || m.working()) return;
+    await r.confirm(mode);
+    if (review() === r) close();
+  }
+  return (
+    <View class="gap-1">
+      <View class="flex-row flex-wrap gap-1">
+        <Action
+          compact
+          testID={
+            p.index === undefined ? "homeShareNote" : "sparkShare-" + p.index
+          }
+          disabled={m.working()}
+          label={current() ? "取消分享" : "分享此条"}
+          run={start}
+        />
+      </View>
+      {current() ? (
+        <View class="gap-1">
+          <Text class={hint + " line-clamp-2"}>{current()!.before}</Text>
+          {current()!.tag ? (
+            <Text class={hint}>
+              {"同时分享独立标签 · " +
+                current()!.tag +
+                "。接收端请使用新版砚舟或重新导出手机采集页。"}
+            </Text>
+          ) : null}
+          <Text class={hint}>
+            {(current()!.media
+              ? "含原附件，可能含定位信息。"
+              : current()!.tag
+                ? "不含附件。"
+                : "仅含这条文字。") +
+              (current()!.local
+                ? "共享副本对所有作品可见，保留本书原件。"
+                : "") +
+              "导出的单条包未加密。"}
+          </Text>
+          <View class="flex-row flex-wrap gap-2">
+            {current()!.local ? (
+              <Action
+                compact
+                tone="primary"
+                label="确认共享到全库"
+                disabled={m.working()}
+                run={() => void confirm("library")}
+              />
+            ) : null}
+            <Action
+              compact
+              label="导出单条灵感包"
+              disabled={m.working()}
+              run={() => void confirm("file")}
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function ReclaimNote(p: Props & { card: Card; index: number }) {
+  const media = p.app.sparks.media;
+  const pending = signal<ReturnType<typeof media.reclaim> | null>(null);
+  const current = () => {
+    const row = pending();
+    return row?.card === p.card && row?.valid() ? row : null;
+  };
+  function close() {
+    pending()?.cancel();
+    pending.set(null);
+  }
+  cleanup(close);
+  function start() {
+    close();
+    pending.set(media.reclaim(p.card));
+    if (!current()) p.app.sparks.message.set("请先完成保存，再核对这条灵感");
+  }
+  return (
+    <View class="gap-2">
+      {current() ? (
+        <View class="gap-2">
+          <Text class={hint}>
+            {(independentTag(p.card)
+              ? "独立标签 · " + independentTag(p.card) + "\n"
+              : "") +
+              p.card.content +
+              (p.card.sparkMedia ? "（含" + p.card.sparkMedia.type + "）" : "")}
+          </Text>
+          <Text class={hint}>
+            {"仅移动这条灵感，其他作品将无法查看。" +
+              (p.card.removed ? "收回后仍在本书废稿中。" : "")}
+          </Text>
+          <View class="flex-row flex-wrap gap-2">
+            <Action compact label="取消收回" run={close} />
+            <Action
+              compact
+              tone="primary"
+              label={"确认收回到《" + current()!.target + "》"}
+              disabled={media.working()}
+              run={() => void current()?.confirm()}
+            />
+          </View>
+        </View>
+      ) : (
+        <Action
+          compact
+          testID={"reclaim-" + p.index}
+          label="收回本书"
+          disabled={media.working()}
+          run={start}
+        />
+      )}
+    </View>
+  );
+}

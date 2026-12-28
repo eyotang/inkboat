@@ -1,6 +1,27 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+check_audio() {
+  if ! command -v gst-inspect-1.0 >/dev/null 2>&1; then
+    echo "找不到 gst-inspect-1.0，请检查 gstreamer、gst-plugins-base 和 gst-plugins-good。" >&2
+    return 1
+  fi
+  missing=""
+  for element in wavparse mpegaudioparse; do
+    gst-inspect-1.0 "$element" >/dev/null 2>&1 || missing="$missing $element"
+  done
+  gst-inspect-1.0 mpg123audiodec >/dev/null 2>&1 ||
+    gst-inspect-1.0 avdec_mp3 >/dev/null 2>&1 || missing="$missing mpg123audiodec"
+  if [ -n "$missing" ]; then
+    echo "缺少音频插件$missing，WAV 或 MP3 可能无声。请补齐 gst-plugins-good 后重试。" >&2
+    return 1
+  fi
+  echo "WAV 和 MP3 解码插件可用，音频输出需另行试听。"
+}
+if [ "$#" = 1 ] && [ "$1" = --check-audio ]; then
+  check_audio
+  exit 0
+fi
 data=${XDG_DATA_HOME:-"$HOME/.local/share"}
 case "$data" in /*) ;; *) echo 'XDG_DATA_HOME must be absolute' >&2; exit 1;; esac
 dir="$data/inkboat"
@@ -19,6 +40,7 @@ if [ "${1:-}" = --uninstall ]; then
   exit 0
 fi
 test "$#" = 0 || exit 2
+check_audio || echo "继续安装，稍后可执行 sh install.sh --check-audio 复查。" >&2
 test -x inkboat && test -s nsh/bundle.nshc && test -s local.inkboat.nsh.png || exit 1
 mkdir -p "$data" "$(dirname "$entry")" "$(dirname "$icon")"
 stage=$(mktemp -d "$data/.inkboat-XXXXXXXX")

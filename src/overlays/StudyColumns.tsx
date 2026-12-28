@@ -1,10 +1,11 @@
 import { StudyText } from "./StudyText";
 import { interfaceFont } from "../ui/typography";
 import { TopDialog } from "../ui/TopPrompt";
-import { studyLayout, visibleChapters } from "../core/studyLayout";
+import { studyLayout, chapterBlocks } from "../core/studyLayout";
 import {
   fontScale,
   type ScrollRef,
+  type ViewRef,
   type JSX,
   List,
   type ListRef,
@@ -39,6 +40,19 @@ function Directory(
   const caption = () => batchCaption(d.next());
   const offset = signal(0),
     viewport = signal(0);
+  // Measure the drawer slot once per layout, never chase wheel offsets.
+  const limit = signal<number | undefined>(undefined);
+  let slot: ViewRef | undefined;
+  let layoutId = 0;
+  async function fitSlot() {
+    const id = ++layoutId;
+    const frame = await slot?.measure();
+    if (!frame || id !== layoutId) return;
+    // Palette extends to the window bottom at home, with py-5 in overlay mode.
+    const outerBottom = windowSize().height - (p.app.palette.fromHome() ? 0 : 20);
+    const available = outerBottom - frame.pagePosition.y;
+    limit.set(available >= 48 ? Math.floor(available) : undefined);
+  }
   let list: ScrollRef | undefined,
     position = 0;
   const menu = signal<{
@@ -65,7 +79,7 @@ function Directory(
     }
   }
   const layout = computed(() => studyLayout(d.filtered(), fontScale()));
-  const group = computed(() => visibleChapters(layout(), offset(), viewport()));
+  const group = computed(() => chapterBlocks(layout(), offset(), viewport()));
   const target = computed(() => m.current());
   effect(() => {
     const current = target(),
@@ -116,9 +130,11 @@ function Directory(
           ) : null}
         </View>
       ) : null}
+      <View style={p.width ? { flex: 1 } : { height: 136 }}
+        ref={(v) => { slot = v; }} onLayout={() => void fitSlot()}>
       <Scroll
         testID="studyChapterList"
-        style={p.width ? { flex: 1 } : { height: 136 }}
+        style={{ flex: 1, maxHeight: limit() }}
         ref={(ref) => {
           list = ref;
         }}
@@ -133,88 +149,96 @@ function Directory(
           {!group().length ? (
             <Text class={subtle}>目录中没有匹配的章节</Text>
           ) : null}
-          <Each of={group()} key={(entry) => entry.row.chapter}>
-            {(entry) => (
-              <View
-                class="absolute left-0 right-0 gap-1"
-                style={{ top: entry().top }}
-                onContextMenu={(event) => {
-                  if (!m.running()) {
-                    if (m.current() !== entry().row.chapter)
-                      m.choose(entry().row.chapter);
-                    menu.set({
-                      chapter: entry().row.chapter,
-                      ...event.pagePosition,
-                      revision: p.app.session.repo.current(),
-                      deleting: false,
-                    });
-                  }
-                }}
-              >
-                <Button
-                  testID={"studyChapter-" + entry().row.number}
-                  selected={entry().row.chapter === m.current()}
-                  class={
-                    "flex-row items-center gap-2 rounded-md px-2 py-2 border" +
-                    (entry().row.chapter === m.current() ? active : idle) +
-                    feedback
-                  }
-                  onPress={() => {
-                    if (m.current() !== entry().row.chapter)
-                      m.choose(entry().row.chapter);
-                    p.selected();
-                  }}
-                >
-                  <Text class={"flex-1 line-clamp-1 " + ink}>
-                    {entry().row.chapter.title}
-                  </Text>
-                  <Glyph
-                    name={
-                      entry().row.error
-                        ? "circleExclamation"
-                        : entry().row.state === "拆解中"
-                          ? "rotateRight"
-                          : entry().row.done
-                            ? "check"
-                            : "clock"
-                    }
-                    size={11}
-                    color={
-                      entry().row.error || entry().row.state === "拆解中"
-                        ? "#bd5033"
-                        : entry().row.done
-                          ? "#478664"
-                          : "#998e78"
-                    }
-                  />
-                  <Text class={entry().row.error ? accent : subtle}>
-                    {entry().row.state === "拆解中" &&
-                    m.processing() &&
-                    m.processing() !== entry().row.chapter
-                      ? "排队中"
-                      : entry().row.state}
-                  </Text>
-                </Button>
-                {entry().row.error ? (
-                  <View class="flex-row gap-1 items-center px-1">
-                    <Text class={"flex-1 " + accent}>{entry().row.error}</Text>
-                    <Action
-                      compact
-                      label="重试"
-                      testID={"studyRetry-" + entry().row.number}
-                      disabled={m.running()}
-                      run={() => {
-                        m.choose(entry().row.chapter);
-                        m.prepare("chapter");
+          <Each of={group()} key={(block) => block.items[0].row.chapter}>
+            {(block) => (
+              <View class="absolute left-0 right-0"
+                style={{ top: block().top, height: block().height }}>
+                <Each of={block().items} key={(entry) => entry.row.chapter}>
+                  {(entry) => (
+                    <View
+                      class="absolute left-0 right-0 gap-1"
+                      style={{ top: entry().top - block().top }}
+                      onContextMenu={(event) => {
+                        if (!m.running()) {
+                          if (m.current() !== entry().row.chapter)
+                            m.choose(entry().row.chapter);
+                          menu.set({
+                            chapter: entry().row.chapter,
+                            ...event.pagePosition,
+                            revision: p.app.session.repo.current(),
+                            deleting: false,
+                          });
+                        }
                       }}
-                    />
-                  </View>
-                ) : null}
+                    >
+                      <Button
+                        testID={"studyChapter-" + entry().row.number}
+                        selected={entry().row.chapter === m.current()}
+                        class={
+                          "flex-row items-center gap-2 rounded-md px-2 py-2 border" +
+                          (entry().row.chapter === m.current() ? active : idle) +
+                          feedback
+                        }
+                        onPress={() => {
+                          if (m.current() !== entry().row.chapter)
+                            m.choose(entry().row.chapter);
+                          p.selected();
+                        }}
+                      >
+                        <Text class={"flex-1 line-clamp-1 " + ink}>
+                          {entry().row.chapter.title}
+                        </Text>
+                        <Glyph
+                          name={
+                            entry().row.error
+                              ? "circleExclamation"
+                              : entry().row.state === "拆解中"
+                                ? "rotateRight"
+                                : entry().row.done
+                                  ? "check"
+                                  : "clock"
+                          }
+                          size={11}
+                          color={
+                            entry().row.error || entry().row.state === "拆解中"
+                              ? "#bd5033"
+                              : entry().row.done
+                                ? "#478664"
+                                : "#998e78"
+                          }
+                        />
+                        <Text class={entry().row.error ? accent : subtle}>
+                          {entry().row.state === "拆解中" &&
+                          m.processing() &&
+                          m.processing() !== entry().row.chapter
+                            ? "排队中"
+                            : entry().row.state}
+                        </Text>
+                      </Button>
+                      {entry().row.error ? (
+                        <View class="flex-row gap-1 items-center px-1">
+                          <Text class={"flex-1 " + accent}>{entry().row.error}</Text>
+                          <Action
+                            compact
+                            label="重试"
+                            testID={"studyRetry-" + entry().row.number}
+                            disabled={m.running()}
+                            run={() => {
+                              m.choose(entry().row.chapter);
+                              m.prepare("chapter");
+                            }}
+                          />
+                        </View>
+                      ) : null}
+                    </View>
+                  )}
+                </Each>
               </View>
             )}
           </Each>
         </View>
       </Scroll>
+      </View>
       {d.next().length > 1 ? (
         <>
           <Text testID="studyEstimate" class={subtle}>
@@ -496,7 +520,8 @@ export function StudyColumns(
                 {(row) => (
                   <View
                     style={{
-                      paddingTop: row().part || row().number === 1 ? 0 : 16,
+                      paddingBottom: row().blankAfter * 27,
+                      paddingTop: (row().part || row().number === 1 ? 0 : 16) + row().blankBefore * 27,
                     }}
                   >
                     <Button
@@ -524,7 +549,7 @@ export function StudyColumns(
                           lineHeight: 27,
                         }}
                       >
-                        {(row().part ? "" : "　　") + row().text}
+                        {row().text}
                       </Text>
                     </Button>
                   </View>

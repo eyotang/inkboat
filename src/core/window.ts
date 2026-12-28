@@ -15,7 +15,8 @@ export function windowGeometry(
       height: fit(work.height, minHeight, 960),
     },
     minSize: {
-      width: Math.min(minWidth, work.width),
+      // Permit narrow Wayland tiles without changing the initial window size.
+      width: Math.min(linux ? 430 : minWidth, work.width),
       height: Math.min(minHeight, work.height),
     },
   };

@@ -298,7 +298,7 @@ export function AgentPage(p: Props) {
                   </View>
                 </Scroll>
               ) : section() === "记忆" ? (
-                <PiMemory app={app} />
+                <PiMemory app={app} back={chat} />
               ) : section() === "写作资源" ? (
                 <PiResources app={app} />
               ) : ledger() ? (

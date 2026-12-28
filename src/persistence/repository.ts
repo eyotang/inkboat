@@ -1,3 +1,4 @@
+import { checkLibrarySize, LibraryCapacity } from "./fileBudget.ts";
 import { libraryLock, ChangedLibrary } from "./libraryLock.ts";
 import { appendStudy, receiveStudies, receiveStudyProgress } from "../core/studyMerge.ts";
 import { appendLibrary } from "../core/identity.ts";
@@ -215,7 +216,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       primary: "failed",
       copy: "unchecked",
       status:
-        error instanceof ChangedLibrary
+        error instanceof LibraryCapacity ? error.message : error instanceof ChangedLibrary
           ? "保存失败，" + error.message
           : "保存失败，请复制备份",
     };
@@ -223,8 +224,10 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
   }
   // The lock spans the intent, primary rename, and recovery copy. Even when
   // another local edit arrives mid-write, finish this pair before releasing.
-  async function persistLocked(raw: string, id: number) {
+  async function persistLocked(raw: string, id: number, prefs?: string) {
     try {
+      checkLibrarySize(raw);
+      if (prefs) await savePreferences(prefs);
       await integrity.prepare(raw);
       await atomic(mainPath, raw);
       await storage.setItem(key, "@file");
@@ -363,8 +366,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
               }
             }
             if (id === revision) {
-              await savePreferences(prefs);
-              await persistLocked(raw, id);
+              await persistLocked(raw, id, prefs);
             }
           });
         })
@@ -378,6 +380,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
         if (id !== revision) return;
         await pending;
         if (id !== revision) return;
+        if (dataDir) checkLibrarySize(raw);
         await savePreferences(prefs);
         await integrity.prepare(raw);
         if (id !== revision) return;
@@ -414,15 +417,8 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
               }
             });
         },
-        () => {
-          if (id === revision) {
-            outcome = {
-              primary: "failed",
-              copy: "unchecked",
-              status: "保存失败，请复制备份",
-            };
-            report(outcome.status);
-          }
+        (error) => {
+          if (id === revision) failedWrite(error);
         },
       );
   }
@@ -458,6 +454,7 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
     prefs?: Library["preferences"],
   ) {
     if (!dataDir) throw Error();
+    checkLibrarySize(raw);
     const settled = await drain();
     if (settled.primary === "failed") throw new UnsavedRevision();
     return guard.exclusive(async () => {

@@ -18,44 +18,29 @@ export function* stageStudySource(owner: Book, fingerprint?: StudyFingerprint) {
   }
 }
 
-// Compare current chapter text, so an edit cannot reuse a stale import fingerprint.
-export function existingStudy(
-  books: Book[],
-  candidate: Book,
-  completed: (item: Book) => number,
-  incoming?: { fingerprint: StudyFingerprint; hash: StudyDigest },
-) {
-  const compact = (s: string) => s.replace(/\s/g, "");
-  const parts: string[] = [];
-  const part = (i: number) => {
-    const chapter = candidate.chapters[i];
-    return (parts[i] ??= compact(chapter.title + chapter.body));
-  };
-  let best: Book | undefined,
-    count = -1,
-    rank = 0;
+export function inspectStudy(books: Book[], candidate: Book, incoming?: StudyFingerprint) {
+  const review: Book[] = [];
+  const exact: Book[] = [];
   for (const item of books) {
     if (!item.studySource) continue;
-    let priority = incoming
-      ? matchStudy(item, candidate, incoming.fingerprint, incoming.hash)
-      : 0;
-    if (
-      !priority &&
-      item.chapters.length === candidate.chapters.length &&
-      item.chapters.every((c, i) => compact(c.title + c.body) === part(i))
-    )
-      priority = 2;
-    if (!priority || priority < rank) continue;
-    const score = completed(item);
-    if (priority > rank || score > count) {
-      best = item;
-      rank = priority;
-      count = score;
-    }
+    const rank = matchStudy(item, candidate, incoming);
+    if (rank === 3) exact.push(item);
+    else if (rank || (!item.studyProject?.fingerprint?.sourceHash && item.name === candidate.name))
+      review.push(item);
   }
-  return best;
+  // A previously confirmed independent import remains identifiable even
+  // alongside an older unverified copy. Never order ties by analysis progress.
+  if (exact.length === 1) return { existing: exact[0], review: [] as Book[] };
+  return { existing: undefined, review: exact.concat(review) };
 }
-export function studyImportSummary(owner: Book, state: string) {
+
+export function existingStudy(
+  books: Book[], candidate: Book, _completed: (item: Book) => number,
+  incoming?: { fingerprint: StudyFingerprint; hash: StudyDigest },
+) {
+  return inspectStudy(books, candidate, incoming?.fingerprint).existing;
+}
+export function studyImportSummary(owner: Book, state: string, reused = false) {
   const meta = owner.studyProject;
   const words = owner.chapters.reduce((sum, c) => sum + studyWords(c.body), 0);
   const done = state === "已完成",
@@ -73,12 +58,14 @@ export function studyImportSummary(owner: Book, state: string) {
       ["情感基调", meta?.mood || "待分析"],
     ],
     tags: meta?.tags.length ? meta.tags : ["大纲拆解", "节奏分析", "角色关系"],
-    stage: done ? "拆解完成" : failed ? "拆解失败" : "项目已创建",
-    progress: done ? "已完成" : failed ? "失败，可重试" : "待拆解",
+    stage: done ? "拆解完成" : failed ? "拆解失败" : reused ? "沿用已有项目" : "项目已创建",
+    progress: done ? "已完成" : failed ? "失败，可重试" : state === "拆解中" ? state : "待拆解",
     description: done
       ? "AI 已完成拆解，当前结果来自真实项目状态。"
       : failed
         ? "拆解任务已中断，可进入工作台查看失败章节并重试。"
-        : "项目已创建，您可以直接进入工作台发起拆解，也可以稍后在拆书历史中继续处理。",
+        : reused
+          ? "本次未新建项目，可进入工作台继续拆解。"
+          : "项目已创建，您可以直接进入工作台发起拆解，也可以稍后在拆书历史中继续处理。",
   };
 }

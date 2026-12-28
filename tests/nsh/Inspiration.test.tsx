@@ -55,13 +55,13 @@ test("首页灵感独立录入、分类、置顶、复制、废稿与重新打�
   await b.type("id:inspirationEdit", "潮声");
   await b.wait(1050);
   expect(
-    JSON.parse(b.storage()["library.v1"]).inspirations.at(-1).content,
+    JSON.parse(b.storage()["library.v1"]).books[0].cards.at(-1).content,
   ).toBe("#灯塔 落日潮声");
   await b.press("完成编辑");
   await b.waitFor("#灯塔 落日潮声");
 });
 
-test("窄窗跨书编辑同步回来源，推荐只用本书，确认前不请求", async () => {
+test("窄窗隔离其他书的灵感，推荐只用本书，确认前不请求", async () => {
   const a = await open("../../App.tsx", {
     ...opts,
     width: 500,
@@ -76,14 +76,13 @@ test("窄窗跨书编辑同步回来源，推荐只用本书，确认前不请�
   await a.waitFor("已保存");
   await a.press("灵感素材");
   await a.waitFor("灵感列表");
-  expect(a.shows("#航海 他书")).toBe(true);
+  expect(a.shows("#航海 他书")).toBe(false);
   await a.press("只看本书");
   expect(a.shows("#航海 他书")).toBe(false);
   await a.press("查看全库灵感");
-  await a.press("#航海 他书");
-  await a.type("id:inspirationEdit", "秘密");
-  await a.press("完成编辑");
-  await a.waitFor("#航海 他书秘密");
+  await a.type("id:inspirationQuery", "他书");
+  await a.waitFor("没有匹配的灵感");
+  await a.clear("id:inspirationQuery");
   await a.press("预览推荐输入");
   await a.type("id:sparkModel", "fixture");
   expect(a.requests().length).toBe(0);
@@ -98,8 +97,9 @@ test("窄窗跨书编辑同步回来源，推荐只用本书，确认前不请�
   expect(a.shows("#航海 他书秘密")).toBe(false);
   await a.wait(420);
   const l = JSON.parse(a.storage()["library.v1"]);
-  expect(l.inspirations.at(-1).tag).toBe("悬疑");
-  expect(l.books[1].jot).toBe("#航海 他书秘密");
+  expect(l.inspirations.length).toBe(0);
+  expect(l.books[0].cards.at(-1).tag).toBe("悬疑");
+  expect(l.books[1].jot).toBe("#航海 他书");
 });
 
 test("行内补全标签后继续编辑，保存跨过搜索和分类边界，失焦不丢末尾", async () => {

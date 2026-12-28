@@ -2,10 +2,10 @@ import {createMentions} from "./agentMentions";
 import {createPiResources} from "./piResources";
 import type {Desktop} from "../persistence/ports";
 import {createSkills} from "./skills";
-import { signal, computed } from "nsh";
+import { signal, computed, effect, untracked } from "nsh";
 import type { Session } from "./session";
 import { describe } from "../core/character";
-import { cardLabels, cardText, type Card } from "../core/cards";
+import { cardLabels, cardText, matchesNoteTag, type Card } from "../core/cards";
 export const fields = ["记忆", "故事状态", "技能指令"] as const;
 type Key = (typeof fields)[number];
 export function createContext(
@@ -24,19 +24,35 @@ export function createContext(
     b().cards.filter(
       (x) => !x.removed && provenance.allowed(b(),x) && (x.content.trim() || describe(x.character)),
     );
+  const sharedNotes = () => session.data().inspirations.filter(c =>
+    !c.removed && c.kind === "灵感" && c.content.trim());
+  const choices = () => [...bookCards(), ...sharedNotes(), ...catalog.cards()];
   const catalog=createPiResources(session,disk,()=>{
-    resources.set(resources().filter(row=>cards().includes(row)));
+    resources.set(resources().filter(row=>choices().includes(row)));
     invalidate();
+  });
+  // Shared notes can be withdrawn from another page. A preview prepared
+  // before withdrawal must not remain sendable, even with the same title.
+  effect(() => {
+    const picked = resources();
+    if (!picked.length) return;
+    const allowed = new Set(choices());
+    const kept = picked.filter(row => allowed.has(row));
+    if (kept.length === picked.length) return;
+    resources.set(kept);
+    untracked(invalidate);
   });
   const cards=()=>[...bookCards(),...catalog.cards()];
   const query = signal("");
-  const labels = computed<Map<Card, string>>(() => cardLabels(cards()));
+  const labels = computed<Map<Card, string>>(() => cardLabels(choices()));
   const visible = () => {
     const term = query().trim().toLowerCase();
-    return cards().filter(
+    return choices().filter(
       (c) =>
         resources().includes(c) ||
         !term ||
+        (c.kind === "灵感" && matchesNoteTag(c, term)) ||
+        catalog.matchesTag(c, term) ||
         [c.title, c.kind, c.content, describe(c.character)].some((s) =>
           s.toLowerCase().includes(term),
         ),
@@ -59,7 +75,7 @@ export function createContext(
     invalidate();
   }
   function choose(c: Card) {
-    if (!cards().includes(c)) return;
+    if (!choices().includes(c)) return;
     resources.set(
       resources().includes(c)
         ? resources().filter((x) => x !== c)
@@ -76,7 +92,7 @@ export function createContext(
     if(skill)input.技能={名称:skill.name,正文:skill.body};
     if (file()) input.文件 = file();
     for (const k of selected()) if (value(k).trim()) input[k] = value(k);
-    const refs = cards()
+    const refs = choices()
       .filter((c) => resources().includes(c))
       .map((c) => ({
         类别: c.kind,
@@ -104,7 +120,7 @@ export function createContext(
       skills.restore(prior.skill);
       query.set(prior.query);
       selected.set(prior.keys);
-      resources.set(prior.cards.filter(c=>cards().includes(c)));
+      resources.set(prior.cards.filter(c=>choices().includes(c)));
       file.set(prior.file);
       open.set(prior.open);
     };
@@ -122,6 +138,8 @@ export function createContext(
     mentions,
     catalog,
     materialCards:()=>b().cards.filter(c=>!c.removed&&provenance.allowed(b(),c)),
+    choices,
+    sharedNotes,
     bookCards,
     skills,
     query,

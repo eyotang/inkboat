@@ -1,3 +1,4 @@
+import { OCRReview } from "./OCRReview";
 import { studyPercent } from "../core/studyWork";
 import { interfaceFont } from "../ui/typography";
 import { historyEntry, filterHistory } from "../core/studyHistory";
@@ -38,7 +39,7 @@ function StudyResult(p: Props & { book: Book }) {
     stack = () => width() <= 920,
     narrow = () => width() <= 680;
   const info = computed(() =>
-    studyImportSummary(p.book, m.studyProgress(p.book).state),
+    studyImportSummary(p.book, m.studyProgress(p.book).state, m.reusedStudy()),
   );
   const accent = () => (dark() ? "#ffb896" : "#8c4030");
   const preview = signal(false);
@@ -86,6 +87,9 @@ function StudyResult(p: Props & { book: Book }) {
             <Text class={ink}>已找到相同内容，沿用已有拆书项目和进度。</Text>
           ) : null}
           <Text class={ink}>{info().description}</Text>
+          {p.book.studyScan ? <Text class={ink}>
+            {p.book.studyScan.pages} 页 · 本机 OCR {p.book.studyScan.ocr} 页 · 未读到文字 {p.book.studyScan.blank} 页。请预览正文，若图文混排有遗漏可重新上传并选择整页识别。
+          </Text> : null}
           {[0, 2].map((start) => (
             <View class={"gap-3.5 " + (narrow() ? "" : "flex-row")}>
               {info()
@@ -137,9 +141,12 @@ function StudyResult(p: Props & { book: Book }) {
 }
 
 function Preview(p: { book: Book }) {
-  const index = signal(0);
+  const index = signal(0), page=signal(0);
+  function chapter(i:number) {page.set(0); index.set(i);}
   const list = () => p.book.chapters,
     row = () => list()[index()];
+  const chars=computed(()=>Array.from(row().body));
+  const count=()=>Math.max(1,Math.ceil(chars().length/700));
   return (
     <View class={card + " p-5"}>
       <Text class={heading}>
@@ -147,24 +154,28 @@ function Preview(p: { book: Book }) {
       </Text>
       <Text class={subtle}>{row().volume}</Text>
       <Text class={ink}>
-        {row().body.slice(0, 260)}
-        {row().body.length > 260 ? "…" : ""}
+        {chars().slice(page()*700,page()*700+700).join("")}
       </Text>
       <View class="flex-row flex-wrap gap-2">
+        {count()>1?<View class="flex-row flex-wrap items-center gap-2">
+          <Action compact label="上页正文" disabled={!page()} run={()=>page.set(page()-1)}/>
+          <Text class={subtle}>{page()+1} / {count()}</Text>
+          <Action compact label="下页正文" disabled={page()+1>=count()} run={()=>page.set(page()+1)}/>
+        </View>:null}
         {index() ? (
-          <Action label="首章" compact run={() => index.set(0)} />
+          <Action label="首章" compact run={() => chapter(0)} />
         ) : null}
         {index() ? (
-          <Action label="上一章" compact run={() => index.set(index() - 1)} />
+          <Action label="上一章" compact run={() => chapter(index() - 1)} />
         ) : null}
         {index() + 1 < list().length ? (
-          <Action label="下一章" compact run={() => index.set(index() + 1)} />
+          <Action label="下一章" compact run={() => chapter(index() + 1)} />
         ) : null}
         {index() + 1 < list().length ? (
           <Action
             label="末章"
             compact
-            run={() => index.set(list().length - 1)}
+            run={() => chapter(list().length - 1)}
           />
         ) : null}
       </View>
@@ -351,6 +362,35 @@ export function StudySource(p: Props) {
   const palette = () => themes[dark() ? "dark" : desk.prefs().paperTone];
   const accent = () => (dark() ? "#e0a58d" : palette().accent);
   const label = () => bookLabel(session.data(), session.b());
+  function reviewCard(row: NonNullable<ReturnType<typeof m.importReview>>) {
+    const go = (index: number) => {
+      if (m.importReview() === row) m.reviewPage(index);
+    };
+    return (
+      <View class={card + " p-4 gap-3"}>
+        <Text class={heading}>请核对拆书记录 · 新输入尚未保存</Text>
+        <Text class={subtle}>来源不明、名称不同或有多条相似记录。另建不会继承旧进度，取消将放弃本次输入。</Text>
+        <Text class={ink}>本次《{row.input.name}》 · {row.input.chapters.length} 章 · {row.input.chapters[0]?.title} · {row.input.chapters[0]?.body.slice(0, 80)}</Text>
+        {row.index < 0 ? (
+          <Action label={"查看旧记录（" + row.records.length + "）"} run={() => go(0)} />
+        ) : row.records.slice(row.index, row.index + 1).map(old => (
+          <View class="gap-2">
+            <Text class={heading}>旧记录 #{old.localBookId} 《{old.name}》 · {old.chapters.length} 章</Text>
+            <Text class={ink}>{old.chapters[0]?.title} · {old.chapters[0]?.body.slice(0, 80)}</Text>
+            <View class="flex-row flex-wrap gap-2">
+              <Action label="返回本次输入" run={() => go(-1)} />
+              {row.records.length > 1 ? <Action label="下一条旧记录" run={() => go((row.index + 1) % row.records.length)} /> : null}
+            </View>
+          </View>
+        ))}
+        <View class="flex-row flex-wrap gap-2">
+          {row.editable ? <Action label="继续校对" run={() => { if (m.importReview() === row) row.finish("edit"); }} /> : null}
+          <Action label="另建独立项目" run={() => { if (m.importReview() === row) row.finish(true); }} />
+          <Action label="取消导入" run={() => { if (m.importReview() === row) m.cancelUpload(); }} />
+        </View>
+      </View>
+    );
+  }
   function pick() {
     if (m.studyLocked()) return;
     if (!m.breakdown.running()) m.breakdown.cancel();
@@ -428,6 +468,10 @@ export function StudySource(p: Props) {
       ))}
       {m.studyFile() ? (
         <StudyResult app={p.app} enter={p.enter} book={m.studyFile()!} />
+      ) : m.importReview() ? (
+        reviewCard(m.importReview()!)
+      ) : m.ocrReview() ? (
+        <OCRReview row={m.ocrReview()!} cancel={m.cancelUpload} name={m.studyStep().name} />
       ) : m.readingStudy() ? (
         <View class={card + " p-6 items-center"}>
           <Text class={heading}>{m.studyStep().name || "正在读取文件..."}</Text>
@@ -520,7 +564,7 @@ export function StudySource(p: Props) {
                 "px-3 py-1.5 rounded-full bg-[#998e7815] text-center " + subtle
               }
             >
-              支持 .txt、.md、.docx、.epub，单文件最大 50MB，本地解析不上传
+              TXT、Markdown、DOCX、EPUB 限 50 MB。PDF 按校对后正文计，UTF-8 上限 8 MiB，源文件读取上限 50 MiB。PNG、JPEG、WebP、DOC 限 8 MiB。本机解析，不上传。
             </Text>
             <View
               class="rounded-md px-5 py-2"
@@ -528,8 +572,12 @@ export function StudySource(p: Props) {
             >
               <Text class="text-sm text-white font-bold">选择文件</Text>
             </View>
-            <Text class={subtle}>支持自动识别目录与章节结构</Text>
+            <Text class={subtle}>自动分章，扫描页使用本机 OCR</Text>
           </Button>
+          <View class="flex-row flex-wrap gap-2 p-3 items-center">
+            <Action compact label="PDF 整页识别" selected={m.forceOCR()} run={()=>m.forceOCR.set(!m.forceOCR())}/>
+            <Text class={subtle+" flex-1"}>{m.forceOCR()?"每页重新识别，耗时较长":"优先提取文字，无文本页自动识别"}</Text>
+          </View>
         </View>
       )}
       {!session.untouched() &&

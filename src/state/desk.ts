@@ -5,7 +5,7 @@ import {
   toggleBuiltin,
   removeTerm,
 } from "../core/lexicon";
-import { tagOf } from "../core/cards";
+import { updateNoteText } from "../core/cards";
 import { defaults } from "../core/library";
 import { validInk } from "../core/skin";
 import {
@@ -140,8 +140,7 @@ export function createDesk({ b, c, data, edit }: Session, nav: Navigation) {
         b().jot = v;
         const linked = b().cards.find((x) => x.syncJot);
         if (linked) {
-          linked.content = v;
-          linked.tag = tagOf(v);
+          updateNoteText(linked, v);
           linked.sparkUpdated = Date.now();
         }
       }),

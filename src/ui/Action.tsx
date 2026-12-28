@@ -38,6 +38,7 @@ type ActionProps = State & {
   run: () => void;
   compact?: boolean;
   row?: boolean;
+  fieldHeight?: boolean;
 };
 export function Action(p: ActionProps) {
   return (
@@ -45,7 +46,7 @@ export function Action(p: ActionProps) {
       testID={p.testID}
       class={surface(p) +
         (p.row ? " self-stretch" : " items-center justify-center") +
-        (p.compact ? " px-2 py-1.5 min-h-8" : " px-3 py-[7px] min-h-9")}
+        (p.fieldHeight ? " px-3 min-h-10" : p.compact ? " px-2 py-1.5 min-h-8" : " px-3 py-[7px] min-h-9")}
       selected={p.selected}
       disabled={p.disabled}
       onPress={() => p.run()}

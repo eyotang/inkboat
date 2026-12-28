@@ -99,11 +99,11 @@ async function setup() {
     },
   };
 }
-test("同文改名跨格式并发只写一次，后到窗口复用同一项目", async () => {
+test("同名同源并发只写一次，后到窗口复用同一项目", async () => {
   const s = await setup();
   const [x, y] = await Promise.all([
     s.a.add("第一章 河\n舟"),
-    s.b.add("# 第一章 河\n**舟**", "海.md"),
+    s.b.add("第一章 河\n舟"),
   ]);
   assert.equal(x.reused, false);
   assert.equal(y.reused, true);
@@ -337,4 +337,15 @@ test("另一窗口在取消和失败后同步断点，后一本书冲突时整�
   await assert.rejects(sync, ChangedLibrary);
   assert.equal(original.studyWork.state, "unavailable");
   assert.equal(current.books[2].chapters[0].body, "孤鹜");
+});
+
+test("跨名跨格式不得自动合并进度", async () => {
+  const s = await setup();
+  const [x,y] = await Promise.all([
+    s.a.add("第一章 河\n舟"),
+    s.b.add("# 第一章 河\n**舟**", "海.md"),
+  ]);
+  assert.equal(y.reused, false);
+  assert.notEqual(x.book.studyProject.id, y.book.studyProject.id);
+  assert.equal(s.check().books.length, 3);
 });

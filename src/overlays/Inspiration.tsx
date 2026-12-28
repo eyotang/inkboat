@@ -1,18 +1,21 @@
+import { ReclaimNote, SparkFile, SparkTools } from "./SparkMedia";
 import { interfaceFont } from "../ui/typography";
 import { Glyph, type IconName } from "../ui/Glyph";
 import { InspirationInput } from "./InspirationInput";
 import { isRemote } from "../core/providers";
 import {
+  type ViewRef,
   Clipboard,
   Text,
   View,
   cleanup,
   computed,
+  effect,
   signal,
   windowSize,
 } from "nsh";
 import { Button, Input } from "nsh/base";
-import { type Card, tagOf } from "../core/cards";
+import { independentTag, type Card, tagOf } from "../core/cards";
 import { themes } from "../core/skin";
 import { editTime } from "../core/home";
 import { bookLabel } from "../core/identity";
@@ -39,7 +42,7 @@ function Compose(p: Layout) {
   const warn = (text: string) =>
     p.app.toast.show("inspirationInput", text, "warning");
   function submit() {
-    if (!withoutTag(value())) {
+    if (!withoutTag(value()) && !s.media.pending()) {
       warn("请输入灵感内容");
       return;
     }
@@ -50,7 +53,7 @@ function Compose(p: Layout) {
     warn("");
     m.search("");
     m.cards.removed.set(false);
-    s.save(m.cards.global());
+    void s.save();
   }
   return (
     <View class={panel} style={{ backgroundColor: palette(p.app).surface }}>
@@ -59,20 +62,17 @@ function Compose(p: Layout) {
           灵感输入
         </Text>
         <Text class={"flex-1 line-clamp-1 " + note}>
-          {m.cards.global()
-            ? ""
-            : "记在《" +
-              bookLabel(p.app.session.data(), p.app.session.b()) +
-              "》"}
+          {"仅本书 · 《"+bookLabel(p.app.session.data(),p.app.session.b())+"》"}
         </Text>
         <Text class={note}>{value().length}/500</Text>
       </View>
       <InspirationInput
+        rejectPath={text=>p.app.toast.show("sparkDrop",text,"warning")}
         input={{
           class: field,
           style: { height: 130, fontFamily: interfaceFont, lineHeight: 19.2 },
           testID: "spark",
-          placeholder: "在此记录一个脑洞，输入 #标签 空格生成标签...",
+          placeholder: "本书私有，保存后可选择分享。输入 #标签 空格生成标签…",
         }}
         value={value}
         limit={Math.max(500, value().length)}
@@ -84,6 +84,7 @@ function Compose(p: Layout) {
           value.set(v);
         }}
       />
+      <SparkTools app={p.app} />
       <View class="flex-row items-center gap-2">
         <Text class={"flex-1 line-clamp-1 " + note}>
           {tagOf(value()) ? "标签 · " + tagOf(value()) : ""}
@@ -94,6 +95,7 @@ function Compose(p: Layout) {
             feedback
           }
           style={{ backgroundColor: palette(p.app).accent }}
+          disabled={s.media.working()}
           onPress={submit}
         >
           <Text
@@ -231,9 +233,56 @@ function Tool(p: {
     </Button>
   );
 }
+function NoteLabel(p: Layout & { card: Card; focusBody: () => void }) {
+  const { m, card } = p;
+  const editing = signal<ReturnType<typeof m.editLabel> | null>(null);
+  const draft = signal("");
+  const label = () => {
+    m.rows();
+    return independentTag(card);
+  };
+  function begin() {
+    const next = m.editLabel(card);
+    if (!next.valid()) return;
+    draft.set(next.before);
+    editing.set(next);
+  }
+  function apply(value: string | null) {
+    if (editing()?.apply(value)) {
+      editing.set(null);
+      if (value === null) p.focusBody();
+    }
+  }
+  return (
+    <View class="gap-1">
+      <Text class={note}>{"独立标签 · " + label()}</Text>
+      {!card.removed && !m.auditing() && m.cards.active() !== card ? (
+        editing()?.valid() ? (
+          <View class="gap-1">
+            <Field testID="legacyTag" placeholder="独立标签" value={draft()} change={draft.set} />
+            <Text class={note}>只修改独立标签。正文中的井号标签会保留。</Text>
+            <View class="flex-row flex-wrap gap-1">
+              <Action compact tone="primary" label="保存标签" run={() => apply(draft())} />
+              <Action compact label="取消改签" run={() => editing.set(null)} />
+              <Action compact label="移除独立标签" run={() => apply(null)} />
+            </View>
+          </View>
+        ) : <Action compact label="修改独立标签" run={begin} />
+      ) : null}
+    </View>
+  );
+}
+
 function Item(p: Layout & { card: Card; index: number }) {
   const { m, card } = p;
   const expanded = signal(false);
+  let body: ViewRef | undefined;
+  // Transfer at activation only. A later save must not steal a new selection.
+  const focusBody = () => { void Promise.resolve().then(() => body?.focus()); };
+  const labelVisible = computed(() => {
+    p.app.session.data();
+    return !!independentTag(card);
+  });
   const editing = () => m.cards.active() === card;
   const text = () => {
     m.rows();
@@ -252,10 +301,10 @@ function Item(p: Layout & { card: Card; index: number }) {
     return card.sparkUpdated ? editTime(card.sparkUpdated) : "";
   };
   const origin = () =>
-    m.cards.global() && m.cards.source(card) !== "全库灵感"
-      ? m.cards.source(card)
-      : "";
+    p.app.session.data().inspirations.includes(card) ? "全库共享" :
+      "仅本书 · "+m.cards.source(card);
   async function copy() {
+    if (!m.rows().includes(card)) return;
     try {
       const state = await Clipboard.writeText(card.content);
       m.message.set(
@@ -275,8 +324,17 @@ function Item(p: Layout & { card: Card; index: number }) {
       class="group gap-3 py-4 px-[18px] rounded-[14px] border border-[#241f1b29] dark:border-[#ffffff29] bg-[#fffefa77] dark:bg-[#463e3477] hover:border-[#7a30285a] hover:shadow-md"
       style={{ width: p.width, zIndex: editing() ? 5 : 0 }}
     >
+      {m.clearing().has(card) ? (
+        <View class="gap-1">
+          <Action compact label="修改独立标签" disabled run={() => {}} />
+          {p.app.session.failed() ? (
+            <Action compact label="重试保存标签" run={() => { focusBody(); m.retryLabel(card); }} />
+          ) : <Text class={note}>正在保存标签变更</Text>}
+        </View>
+      ) : labelVisible() ? <NoteLabel {...p} focusBody={focusBody} /> : null}
       {editing() ? (
         <InspirationInput
+          rejectPath={text=>p.app.toast.show("sparkDrop",text,"warning")}
           value={m.draft}
           tags={m.tags}
           change={m.change}
@@ -297,9 +355,10 @@ function Item(p: Layout & { card: Card; index: number }) {
       ) : (
         <Button
           disabled={card.removed}
+          testID={"focusBody" + p.index} ref={(node) => { body = node; }}
           accessibilityLabel={text()}
           onPress={() => m.edit(card)}
-          class={"flex-row items-start min-h-[23px] gap-1.5 rounded" + feedback}
+          class={"flex-row items-start min-h-[23px] gap-1.5 rounded focus:ring-2 focus:ring-[#ad452f] dark:focus:ring-[#ffbd96]" + feedback}
         >
           {chip() ? (
             <Text
@@ -325,6 +384,9 @@ function Item(p: Layout & { card: Card; index: number }) {
           </Text>
         </Button>
       )}
+      {!editing() && m.auditing() && p.app.session.data().inspirations.includes(card) ?
+        <ReclaimNote app={p.app} card={card} index={p.index}/> : null}
+      {!editing() && !card.removed ? <SparkFile app={p.app} card={card} index={p.index}/> : null}
       <View class="flex-row items-center gap-1 border-t border-[#99867524] pt-2">
         <Text
           class={note + " flex-1 line-clamp-1"}
@@ -417,6 +479,16 @@ function Tab(p: {
 }
 function List(p: Layout) {
   const { m } = p;
+  function changeScope(trash: boolean) {
+    p.app.sparks.media.invalidate();
+    m.scope(trash);
+    if (!m.auditing()) p.app.sparks.rememberList(m.cards.global());
+  }
+  function audit() {
+    p.app.sparks.media.invalidate();
+    m.search("");
+    m.auditing.set(!m.auditing());
+  }
   const tile = () =>
     windowSize().width > 768 && p.width >= 580
       ? Math.floor((p.width - 50) / 2)
@@ -431,30 +503,23 @@ function List(p: Layout) {
         <Text class={title} style={{ fontFamily: interfaceFont }}>
           灵感列表
         </Text>
+        <Action compact label={m.auditing() ? "结束核对" : "核对全库共享"} run={audit} />
         <View class="flex-1" />
-        <View
-          class={
-            "flex-row gap-3" +
-            (m.cards.global() && !m.cards.removed() && windowSize().width > 768
-              ? " opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-              : "")
-          }
-        >
-          <Button class={feedback} onPress={() => m.scope(false)}>
-            <Text class={note}>
-              {m.cards.global() ? "只看本书" : "查看全库灵感"}
-            </Text>
-          </Button>
-          <Button class={feedback} onPress={() => m.scope(true)}>
-            <Text class={note}>
-              {m.cards.removed() ? "返回在用" : "查看废稿"}
-            </Text>
-          </Button>
-        </View>
+        <Text class={note} testID="sparkScopeState">
+          {(m.auditing() ? "共享核对" : m.cards.global() ? "本书及共享" : "仅本书") +
+            (m.cards.removed() ? " · 废稿" : " · 在用")}
+        </Text>
+        <Action compact testID="sparkScopeSwitch"
+          label={m.cards.global() ? "只看本书" : "查看全库灵感"}
+          run={() => changeScope(false)} />
+        <Action compact testID="sparkTrashSwitch"
+          label={m.cards.removed() ? "返回在用" : "查看废稿"}
+          run={() => changeScope(true)} />
         <Text class={note} style={{ fontFamily: interfaceFont }}>
           共 {m.rows().length} 条
         </Text>
       </View>
+      {m.auditing() ? <Text class={note}>旧版条目可能缺少来源。请先打开归属作品，再逐条收回。其他副本、历史备份和已导出的文件不会改变。废稿可单独核对。</Text> : null}
       <View class="flex-row flex-wrap gap-3.5 border-b border-[#a395824a]">
         <Tab m={m} name={null} count={m.rows().length} width={p.width} />
         {m.tabs().map(([name, n]) => (
@@ -495,7 +560,9 @@ export function Inspiration(p: Props) {
   const m = createInspiration(app.session, app.navigation, app.assistant);
   app.toast.bind("inspirationList", m.message);
   app.toast.bind("inspirationSave", app.sparks.message);
+  effect(() => { m.cards.global.set(m.auditing() || app.sparks.showLibrary()); });
   cleanup(m.finish);
+  cleanup(app.sparks.media.invalidate);
   cleanup(
     app.closing.beforeLeave(() => {
       m.finish();

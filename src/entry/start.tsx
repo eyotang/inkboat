@@ -1,3 +1,4 @@
+import { recoverSpeech } from "../platform/speech";
 import { mainWindow } from "../platform/panes";
 import { networkServices } from "../services/network";
 import { mount } from "nsh";
@@ -6,11 +7,11 @@ import { desktop } from "../platform/desktop";
 import { createSound } from "../platform/sound";
 import { createApplication } from "../state/application";
 import { Workspace } from "../workspace/Workspace";
-
 export function start(
   pi?: import("../core/pi").PiPort,
   layout: "portable" | "desktop" = "portable",
 ) {
+  recoverSpeech();
   function App() {
     const app = createApplication(
       { ...desktop, pi, restart: () => Application.restart() },

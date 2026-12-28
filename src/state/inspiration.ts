@@ -1,6 +1,7 @@
 import { inspirationCards, parseNote } from "../core/inspiration";
-import { computed, signal } from "nsh";
-import { tagOf, type Card } from "../core/cards";
+import { computed, effect, signal } from "nsh";
+import { validLabel } from "../core/sparkMedia";
+import { independentTag, setIndependentTag, noteTags, type Card } from "../core/cards";
 import { createCards } from "./cards";
 
 export const withoutTag = (text: string) =>
@@ -9,8 +10,7 @@ export const withoutTag = (text: string) =>
 function counts(rows: Card[]) {
   const all = new Map<string, number>();
   for (const card of rows) {
-    const tag = tagOf(card.content);
-    all.set(tag, (all.get(tag) ?? 0) + 1);
+    for (const tag of noteTags(card)) all.set(tag, (all.get(tag) ?? 0) + 1);
   }
   return [...all.entries()];
 }
@@ -26,23 +26,26 @@ export function createInspiration(...args: Parameters<typeof createCards>) {
   const limit = signal(16);
   const draft = signal("");
   const message = signal("");
-  const rows = computed(() =>
-    cards
+  const auditing = signal(false);
+  const rows = computed(() => {
+    const shared = auditing() ? new Set(session.data().inspirations) : null;
+    return cards
       .results()
+      .filter((c) => !shared || shared.has(c))
       .reverse()
       .sort(
         (a, b) =>
           Number(!!b.pinned) - Number(!!a.pinned) ||
           (b.sparkUpdated ?? 0) - (a.sparkUpdated ?? 0),
-      ),
-  );
+      );
+  });
   const tabs = computed(() => counts(rows()));
   const popular = computed(() => {
-    const pool = cards.global()
+    const pool = auditing() ? session.data().inspirations : cards.global()
       ? inspirationCards(session.data())
       : session.b().cards;
     return counts(pool.filter((c) => c.kind === "灵感" && !c.removed))
-      .filter(([tag]) => tag)
+      .filter(([tag]) => tag && !/[#\s]/u.test(tag))
       .sort((a, b) => b[1] - a[1]);
   });
   const tab = () =>
@@ -51,7 +54,7 @@ export function createInspiration(...args: Parameters<typeof createCards>) {
     const name = tab();
     return name === null
       ? rows()
-      : rows().filter((c) => tagOf(c.content) === name);
+      : rows().filter((c) => noteTags(c).includes(name));
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   let composing = false;
@@ -60,7 +63,9 @@ export function createInspiration(...args: Parameters<typeof createCards>) {
     if (timer !== undefined) clearTimeout(timer);
     timer = value ? undefined : setTimeout(commit, 600);
   }
+  let editorBook: ReturnType<typeof session.b> | undefined;
   function commit() {
+    if (editorBook && editorBook !== session.b()) { cards.selected.set(null); return; }
     if (composing) return;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
@@ -103,19 +108,62 @@ export function createInspiration(...args: Parameters<typeof createCards>) {
   function scope(trash: boolean) {
     search("");
     if (trash) cards.removed.set(!cards.removed());
-    else cards.global.set(!cards.global());
+    else {
+      const next = !cards.global();
+      auditing.set(false);
+      cards.global.set(next);
+    }
   }
   function edit(card: Card) {
     finish();
+    if (!rows().includes(card)) return;
+    editorBook = session.b();
     cards.selected.set(card);
     draft.set(card.content);
     message.set("");
   }
   function remove(card: Card) {
     finish();
+    if (!rows().includes(card)) return;
     cards.selected.set(card);
     cards.toggle();
     message.set(card.removed ? "已移至废稿" : "已恢复灵感");
+  }
+  // Keep the removal visible across list remounts until both copies are saved.
+  const clearing = signal(new Set<Card>());
+  effect(() => {
+    if (session.status() === "已保存" && clearing().size)
+      clearing.set(new Set<Card>());
+  });
+  function retryLabel(card: Card) {
+    if (clearing().has(card) && session.failed() && session.ready())
+      session.edit(() => {});
+  }
+  function editLabel(card: Card) {
+    finish();
+    const owner = session.b(), before = independentTag(card), body = card.content;
+    const stamp = card.sparkUpdated;
+    const valid = () => !!before && owner === session.b() && session.ready() &&
+      !card.removed && rows().includes(card) && !auditing() &&
+      independentTag(card) === before && card.content === body && card.sparkUpdated === stamp;
+    function apply(value: string | null) {
+      if (!valid()) return false;
+      const next = value === null ? "" : value.trim();
+      if (value !== null && !validLabel(next)) {
+        message.set("请输入 1–500 字符的单行标签，或选择移除独立标签");
+        return false;
+      }
+      if (next === before) return true;
+      session.edit(() => {
+        setIndependentTag(card, next);
+        card.sparkUpdated = Date.now();
+      });
+      if (value === null) clearing.set(new Set([...clearing(), card]));
+      if (!rows().includes(card)) cards.query.set("");
+      if (!filtered().includes(card)) category.set(null);
+      return true;
+    }
+    return {before,valid,apply};
   }
   function pin(card: Card) {
     finish();
@@ -126,6 +174,8 @@ export function createInspiration(...args: Parameters<typeof createCards>) {
   }
   return {
     cards,
+    editLabel, clearing, retryLabel,
+    auditing,
     rows,
     hot: () => popular().slice(0, 8),
     tags: () =>

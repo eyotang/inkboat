@@ -220,8 +220,9 @@ test("普通写作选区可加入灵感，正文不变", async () => {
   await a.waitFor("id:note-0");
   await a.wait(480);
   const stored = JSON.parse(a.storage()["library.v1"]);
-  expect(stored.inspirations.at(-1).content).toBe("#正文片段 江南的一场雨。");
-  expect(stored.inspirations.at(-1).tag).toBe("正文片段");
+  expect(stored.inspirations.length).toBe(0);
+  expect(stored.books[0].cards.at(-1).content).toBe("#正文片段 江南的一场雨。");
+  expect(stored.books[0].cards.at(-1).tag).toBe("正文片段");
   expect(a.value("id:draft")).toBe("江南的一场雨。");
   expect(a.requests().length).toBe(0);
 });

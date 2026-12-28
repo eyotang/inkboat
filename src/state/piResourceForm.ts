@@ -1,4 +1,4 @@
-import { signal, computed } from "nsh";
+import { signal, computed, effect } from "nsh";
 import {
   emptyResource,
   emptyEvaluation,
@@ -17,7 +17,17 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     notes = signal("");
   const expanded = signal(false),
     history = signal(false);
+  let owner: ReturnType<typeof m.owner> | undefined;
+  effect(() => {
+    if (m.owner() === owner) return;
+    owner = m.owner();
+    open.set(false);
+    selected.set(null);
+    value.set(emptyResource());
+    history.set(false);
+  });
   function start(row: WritingResourceRecord | null) {
+    if (row && !m.sorted().includes(row)) return;
     selected.set(row);
     value.set(row ? normalizeResourceInput(row.current) : emptyResource());
     reviewer.set("");
@@ -56,13 +66,15 @@ export function createResourceForm(m: ReturnType<typeof createPiResources>) {
     change({ source: { ...value().source, ...edit } });
   }
   async function save() {
+    const before = m.owner();
     const row = await m.save(input(), selected());
-    if (row) start(row);
+    if (row && before === m.owner()) start(row);
   }
   async function apply(op: ResourceAction) {
     if (!selected() || dirty()) return;
+    const before = m.owner();
     const row = await m.change(selected()!, op);
-    if (row) start(row);
+    if (row && before === m.owner()) start(row);
   }
   return {
     selected,

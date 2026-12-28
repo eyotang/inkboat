@@ -10,7 +10,10 @@ desktop.scanBackupFolder = () => BackupFolder.scan();
 desktop.backupFolder = BackupFolder;
 desktop.libraryLock = LibraryLock;
 desktop.studyLock = StudyLock;
-desktop.saveStudyMarkdown = (name, text) => ReportExport.save(name, text);
+desktop.saveStudyMarkdown = async (name, text) => {
+  const verified = await ReportExport.save(name, text);
+  return verified === "" ? false : verified;
+};
 desktop.saveRankCsv = (name, csv) => RankExport.save(name, csv);
 desktop.cli = CliModels;
 desktop.updater = {

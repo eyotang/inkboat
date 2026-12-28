@@ -35,8 +35,23 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 - macOS 需要 Xcode 命令行工具、Rust 和 Cargo。[原生脚本](../scripts/package-macos.sh)从本机读取 Pi 1.3.0 和 Node 22.21.1，也可设置 `INKBOAT_PI_ROOT`。CI 从已校验的砚舟 v1.0.13 macOS ZIP提取同一运行时。使用临时签名，未经 Apple 公证。仅构建 arm64。
 - Windows 需要 Inno Setup 6，NSH 生成安装脚本并调用 ISCC。按用户安装，当前未签名。便携包必须保留 exe 旁的 nsh 目录。
-- Ubuntu 使用 dpkg-deb，运行依赖 GTK 4.14+、WebKitGTK 6.0 和 sqlite3。Omarchy 需要 gtk4、webkitgtk-6.0 和 sqlite。Omarchy 是独立写作应用，使用桌面入口，在 `$XDG_DATA_HOME` 或默认的 `~/.local/share` 下安装。再次运行安装脚本可升级。用 `sh install.sh --uninstall` 移除程序和入口，保留应用数据。
+- Ubuntu 使用 dpkg-deb，运行依赖 GTK 4.14+、WebKitGTK 6.0 和 sqlite3。Omarchy 需要 gtk4、webkitgtk-6.0 和 sqlite，播放语音还需下述组件。Omarchy 是独立写作应用，使用桌面入口，在 `$XDG_DATA_HOME` 或默认的 `~/.local/share` 下安装。再次运行安装脚本可升级。用 `sh install.sh --uninstall` 移除程序和入口，保留应用数据。
 - Win32 和 GTK 使用[桌面入口](../packaging/App.tsx)。没有 macOS 版的 Pi 子进程、AppKit 备份目录、跨进程锁、系统朗读和原生导出面板。Windows 缺少系统 sqlite3 导出通道。两者均不支持 macOS 的大文件外部写入通道。不要用真实书库进行跨平台迁移测试。
+
+### Linux 灵感语音
+
+Omarchy 需提供 `gstreamer`、`gst-plugins-base` 和 `gst-plugins-good`。Ubuntu 的 DEB 在 Recommends 中列出 `gstreamer1.0-tools`、`gstreamer1.0-plugins-base` 和 `gstreamer1.0-plugins-good`。PDF 和扫描件另需 Poppler、Tesseract 中英文语言包，旧 DOC 另需 Antiword。dpkg -i 不会补装推荐包，通过安装验收后仍需分别核验识别和音频。安装前可在 Omarchy 解包目录运行下方命令，仅核对插件，不会安装程序或系统包。正常安装也会检查并提示，插件缺失仍可使用文字功能。
+
+```sh
+sh install.sh --check-audio
+```
+
+[Arch 的 gst-plugins-good 文件清单](https://archlinux.org/packages/extra/x86_64/gst-plugins-good/files/)包含 [wavparse](https://gstreamer.freedesktop.org/documentation/wavparse/index.html) 与 [MP3 解码器](https://gstreamer.freedesktop.org/documentation/mpg123/index.html)。灵感试听和已保存语音都先交给原生播放器。只有播放失败时才按格式调用 `/usr/bin/gst-inspect-1.0` 检查 WAV 的 wavparse 或 MP3 的 mpegaudioparse 和 mpg123audiodec，MP3 也接受 avdec_mp3。检查使用固定插件名，不传文件和内容。检查进程与播放器可见的插件可能不同，检查结果仅用于排错，不会拦截播放或自动安装插件。补齐组件后重新打开砚舟并试听。若检查通过但听不到声音，请分别检查 PipeWire 或 PulseAudio 输出、应用静音与设备选择。插件检查不能替代实际出声验收。
+
+试听或播放时，只有当前语音显示启动状态和停止按钮。启动后 5 秒内没有正向进度且未自然结束，或播放途中连续 20 秒进度没有前进，将停止该次播放并提示重试。持续前进的长音频没有总时长限制。失败后的插件诊断最多等待 1.2 秒，检查超时不代表缺少插件。验收时请分别检查缺插件、通过自定义路径加载插件、长音频、手动停止和两张卡切换。
+
+正常结束、停止或启动失败后释放临时音频。异常退出后，下一次启动只在应用数据目录顶层检查超过 24 小时的 `speech-<UUIDv4>.mp3` 或 `.wav` 文件，核对文件格式并避开活跃标记、符号链接和异常文件。复验清理请用独立数据目录和合成样例。
+
 
 ## 验收与发布
 

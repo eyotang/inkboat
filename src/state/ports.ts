@@ -1,3 +1,4 @@
+import type { BookQuery, BookRecord } from "../core/bookSearch";
 import type { WeixinChannel } from "../core/weixinChannel";
 import type { Authorization, StudyReview } from "../core/providers";
 import type { Chart, RankingRow } from "../core/charts";
@@ -12,6 +13,11 @@ type WritingConfig = InferenceConfig & {
   workflowScene?: string;
 };
 export interface Services {
+  searchBooks?: (
+    query: BookQuery,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<{rows: BookRecord[]; total: number}>;
   textList?: (code:string,signal:AbortSignal,authorize?:Authorization)=>Promise<string[]>;
   imageList?: (
     model: string,

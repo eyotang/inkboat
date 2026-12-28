@@ -1,3 +1,4 @@
+import { searchBooks } from "./bookSearch";
 import { listTextModels } from "./textModels";
 import type { Authorization } from "../core/providers";
 import { localModels } from "./models";
@@ -14,6 +15,7 @@ import { createWeixinClient } from "./weixin";
 
 export function networkServices() {
   return {
+    searchBooks,
     fanqie,
     qidian,
     synthesize,

@@ -1,3 +1,4 @@
+import {noteInput,dropTip} from "../core/sparkDrop";
 import { interfaceFont } from "../ui/typography";
 import {
   cleanup,
@@ -25,6 +26,7 @@ type Props = {
   attach?: (input: InputRef) => void;
   input: InputProps;
   home?: boolean;
+  rejectPath:(notice:string)=>void;
 };
 
 export function InspirationInput(p: Props) {
@@ -49,7 +51,7 @@ export function InspirationInput(p: Props) {
     return t
       ? p
           .tags()
-          .filter((s) => s && s.toLowerCase().includes(t.query.toLowerCase()))
+          .filter((s) => s && !/[#\s]/u.test(s) && s.toLowerCase().includes(t.query.toLowerCase()))
       : [];
   });
   const index = () => Math.min(selected(), Math.max(0, options().length - 1));
@@ -95,6 +97,7 @@ export function InspirationInput(p: Props) {
       class={p.home ? "relative grow" : "relative"}
       style={{ zIndex: trigger() ? 12 : 0 }}
       onLayout={(e) => width.set(e.bounds.size.width)}
+      onFileDrop={()=>p.rejectPath(dropTip)}
       onFocusIn={() => {
         active.set(true);
         p.focus?.();
@@ -130,7 +133,7 @@ export function InspirationInput(p: Props) {
         onChange={(e) => {
           hidden.set(false);
           selected.set(0);
-          p.change(e.value);
+          noteInput(p.value(),e.value,p.change,p.rejectPath);
         }}
       />
       {label() ? (

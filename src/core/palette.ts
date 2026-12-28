@@ -5,6 +5,7 @@ const features = [
   ["工作流历史", "workflow history 建书方案 草稿 gongzuoliulishi"],
   ["码字统计", "statistics mazitongji mztj tongji"],
   ["榜单风向", "rank bangdanfengxiang bdfx bangdan"],
+  ["书籍检索", "书目 书名 作者 图书 open library shujijiansuo"],
   ["竞品拆书", "breakdown jingpinchaishu jpcs chaishu"],
   ["灵感素材", "inspiration linggansucai lgsc linggan"],
   ["灵感速记", "quick note suji"],
@@ -34,7 +35,7 @@ export const homeGroups: { title: string; items: Feature[] }[] = [
   },
   {
     title: "素材",
-    items: ["榜单风向", "灵感素材", "参考与素材", "提示词管理"],
+    items: ["榜单风向", "书籍检索", "灵感素材", "参考与素材", "提示词管理"],
   },
   {
     title: "工具",
@@ -49,6 +50,7 @@ export const searchFeatures: ReadonlySet<Feature> = new Set<Feature>([
   "码字统计",
   "榜单风向",
   "竞品拆书",
+  "书籍检索",
   "灵感素材",
   "模型管理",
   "问题反馈",

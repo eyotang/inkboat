@@ -251,3 +251,116 @@ test("资源库损坏时保留原数据且不影响旧卡选择", async () => {
   expect(a.storage()[key]).toBe("{");
   expect(a.requests().length).toBe(0);
 });
+test("同库跨书重启不能看到、搜索、引用或导出私有全文",async()=>{
+  const a=await page();
+  packet(a,[{...sample(),scope:"book",content:"私有密文"},{...sample(),id:"author-item",title:"全局共享",scope:"author"}]);
+  await a.press("导入资源包");
+  await a.waitFor("风暴开场");
+  const saved=a.storage(),lib=JSON.parse(saved["library.v1"]);
+  lib.index=1;
+  const raw=JSON.stringify(lib);
+  const b=await page({...saved,"library.v1":raw,"library.v1.backup":raw});
+  expect(b.shows("风暴开场")).toBe(false);
+  await b.type("id:piResourceSearch","私有密文");
+  expect(b.shows("风暴开场")).toBe(false);
+  await b.clear("id:piResourceSearch");
+  await b.press("导出");
+  const data=b.value("id:piResourcePacket")!;
+  expect(data.includes("私有密文")).toBe(false);
+  expect(data.includes("全局共享")).toBe(true);
+  await b.press("返回对话");
+  await b.type("id:studioQuestion","@风暴");
+  expect(b.shows("引用 @风暴开场")).toBe(false);
+  const c=await page(saved);
+  await c.type("id:piResourceSearch","私有密文");
+  await c.press("风暴开场");
+  expect(c.value("id:resource-content")).toBe("私有密文");
+  expect(c.requests().length+b.requests().length).toBe(0);
+});
+test("搜索并显式引用共享灵感文字和本书材料，排除附件与异书私有卡",async()=>{
+  const lib=JSON.parse(storage()["library.v1"]);
+  const row={kind:"灵感",title:"潮汐表",content:"风从海岸吹来",removed:false,
+    sparkMedia:{type:"图片",id:"e".repeat(64)}};
+  lib.inspirations.push(row);
+  lib.books[1].cards.push({...row,title:"他书灵感",content:"外书资料"});
+  const raw=JSON.stringify(lib);
+  const a=await page({"library.v1":raw,"library.v1.backup":raw});
+  expect(a.shows("他书灵感")).toBe(false);
+  await a.press("掌柜");
+  await a.type("id:piResourceSearch","海岸");
+  await a.press("潮汐表");
+  await a.press("返回对话");
+  await a.waitFor("已引用 · 潮汐表 ×");
+  await a.type("id:studioQuestion","试写");
+  await a.press("预览对话输入");
+  const preview=a.texts().join("");
+  expect(preview.includes("风从海岸吹来")).toBe(true);
+  expect(preview.includes("门厅")).toBe(true);
+  expect(preview.includes("外书资料")).toBe(false);
+  expect(preview.includes("e".repeat(64))).toBe(false);
+  expect(a.requests().length).toBe(0);
+});
+
+import { createSession } from "../../src/state/session";
+import { createPiResources } from "../../src/state/piResources";
+import { saveMaterial } from "../../src/core/piResources";
+import type { Desktop } from "../../src/persistence/ports";
+test("作品切换时撤销旧导出和表单写权限，同名同编号替换绑定也无权访问",async()=>{
+  const data=initial(), owner=data.books[0];
+  data.books.push({...book(2),localBookId:2});
+  owner.resourceScopeId=crypto.randomUUID();
+  const record=saveMaterial({...sample(),scope:"book",bookId:"1"},undefined,owner.resourceScopeId);
+  const raw=JSON.stringify([record]);
+  let writes=0;
+  const port: Pick<Desktop,"dataDir"|"storage"> = {
+    dataDir:null,
+    storage:{
+      getItem:async()=>raw,
+      setItem:async()=>{writes++},
+      removeItem:async()=>{writes++},
+    },
+  };
+  const disk=port as Desktop;
+  const session=createSession(disk);
+  session.data.set(data);session.ready.set(true);
+  const m=createPiResources(session,disk,()=>{});
+  for(let i=0;i<10;i++)await Promise.resolve();
+  const previous=m.sorted()[0];
+  expect(m.allowed(previous)).toBe(true);
+  await m.exportPacket();
+  expect(m.packet().includes("演示片段")).toBe(true);
+  session.data.set({...data,index:1});
+  await Promise.resolve();
+  expect(m.packet()).toBe("");
+  expect(m.sorted().length).toBe(0);
+  expect(m.allowed(previous)).toBe(false);
+  await m.change(previous,{type:"enable"});
+  await m.save(previous.current,previous);
+  expect(writes).toBe(0);
+  session.data.set({...data,books:[{...owner,resourceScopeId:crypto.randomUUID()}]});
+  expect(m.sorted().length).toBe(0);
+});
+
+import { createContext } from "../../src/state/context";
+import { newInspiration } from "../../src/core/inspiration";
+test("共享灵感收回时撤销其引用和旧预览，保留本书选择，不自动绑定新副本",async()=>{
+  const s=createSession({} as Desktop);
+  s.data.set(initial());
+  const shared=newInspiration("共享短句"),local=newInspiration("本书保留");
+  s.data().inspirations.push(shared);s.b().cards.push(local);s.ready.set(true);
+  let preview="";
+  const context=createContext(s,()=>{preview=""});
+  context.choose(local);context.choose(shared);
+  const ask=()=>context.attach(JSON.stringify({本轮:"写风景"}));
+  preview=ask();
+  expect(preview.includes("共享短句")).toBe(true);
+  s.b().cards.push({...shared});
+  s.data.set({...s.data(),inspirations:[]});
+  await Promise.resolve();
+  expect(preview).toBe("");
+  expect(context.resources()).toEqual([local]);
+  expect(ask().includes("共享短句")).toBe(false);
+  expect(ask().includes("本书保留")).toBe(true);
+  context.choose(shared);
+  expect(context.resources().length).toBe(1);
+});

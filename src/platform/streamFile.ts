@@ -1,3 +1,4 @@
+import { readLimit, writeLimit } from "../persistence/fileBudget.ts";
 import process from "process";
 import { mkdir, readFile, writeFile, rename, unlink, rmdir } from "fs/promises";
 
@@ -93,37 +94,58 @@ function* encoded(bytes: Uint8Array) {
   for (let i = 0; i < bytes.length; i += 3 * 8192)
     yield btoa(String.fromCharCode(...bytes.subarray(i, i + 3 * 8192)));
 }
+// GNU base64 has no output-path option; the host decodes stdout as text.
+// Use the already permitted CLI with a fresh memory database, never a user
+// database. Only generated integer suffixes enter SQL, never paths or data.
+async function assemble(stage: string, bytes: Uint8Array, parts: string[]) {
+  for (let i = 0; i < bytes.length; i += writeLimit) {
+    const name = "chunk" + parts.length;
+    parts.push(name);
+    await writeFile(stage + "/" + name, bytes.slice(i, i + writeLimit));
+  }
+  const body = parts.map(name => "readfile('" + name + "')").join(" || ");
+  const result = await process.run("/usr/bin/sqlite3", [
+    "-init", "/dev/null", "-batch", "-bail", ":memory:",
+    "SELECT writefile('pending', CAST(" + body + " AS BLOB));",
+  ], { cwd: stage, timeoutMs: 180000 });
+  if (result.code !== 0 || result.stdout.trim() !== String(bytes.length))
+    throw Error("分块写入未完成");
+}
+
 export async function atomic(path: string, raw: string | Uint8Array) {
   const root = process.dataDir;
   if (!root) throw Error("缺少应用目录");
   await mkdir(root, { recursive: true });
-  const limit = 8 * 1024 * 1024;
-  const content =
-    typeof raw === "string" && raw.length > limit / 3
-      ? new TextEncoder().encode(raw)
-      : raw;
-  if (content.length <= limit || typeof content === "string") {
+  if (typeof raw === "string" && raw.length > readLimit)
+    throw Error("单个数据文件超过 64 MiB");
+  const content = typeof raw === "string" ? new TextEncoder().encode(raw) : raw;
+  if (content.length > readLimit) throw Error("单个数据文件超过 64 MiB");
+  if (content.length <= writeLimit && process.platform !== "linux") {
     await writeFile(path + ".tmp", content);
     await rename(path + ".tmp", path);
     return;
   }
-  // NSH 0.10.1 writes at most 8 MiB in one call and reads at most 64 MiB.
-  // The child receives a fresh, fixed destination under the app data dir.
-  if (content.length > 64 * 1024 * 1024) throw Error("单个数据文件超过 64 MiB");
   const stage =
     root + "/stream-" + Date.now() + "-" + Math.random().toString(36).slice(2);
   await mkdir(stage, { mode: 0o700 });
   const tmp = stage + "/pending";
+  const parts: string[] = [];
   try {
-    await pipe("/usr/bin/base64", ["-D", "-o", tmp], encoded(content));
+    if (content.length <= writeLimit) await writeFile(tmp, content);
+    else if (process.platform === "linux") await assemble(stage, content, parts);
+    else await pipe("/usr/bin/base64", ["-D", "-o", tmp], encoded(content));
     const saved = await readFile(tmp);
-    if (
-      saved.length !== content.length ||
-      !saved.every((v, i) => v === content[i])
-    )
-      throw Error("数据文件回读不一致");
+    if (saved.length !== content.length) throw Error("数据文件回读不一致");
+    for (let i = 0; i < saved.length; i++) {
+      if (saved[i] !== content[i]) throw Error("数据文件回读不一致");
+      if ((i & 0xfffff) === 0xfffff)
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
     await rename(tmp, path);
   } finally {
+    for (const part of parts) {
+      try { await unlink(stage + "/" + part); } catch {}
+    }
     try {
       await unlink(tmp);
     } catch {}

@@ -36,8 +36,7 @@ export function PiResources(p: { app: ApplicationState }) {
     m.sorted().filter((row) => matchesResource(row.current, query())),
   );
   const cards = computed(() =>
-    ctx
-      .bookCards()
+    [...ctx.bookCards(), ...ctx.sharedNotes()]
       .filter(
         (card) =>
           card.kind !== "提示词" &&
@@ -87,7 +86,7 @@ export function PiResources(p: { app: ApplicationState }) {
               ink
             }
             style={font}
-            placeholder="按名称、问题或标签筛选"
+            placeholder="搜索名称、正文、标签或出处"
             value={query()}
             onChange={(e) => {
               query.set(e.value);
@@ -97,7 +96,7 @@ export function PiResources(p: { app: ApplicationState }) {
           {toolbar()}
         </View>
         <Text class={hint} style={font}>
-          公共资源经人工核对和效果验证后才能推荐。作者私有材料可直接用于自己的任务。
+          仅显示当前作品的私有内容和共享资源。灵感只引用文字，附件不会随请求发送。公共资源须经核对和验证。
         </Text>
         {m.error() ? (
           <Text class="text-sm text-[#9c3728] dark:text-[#ffc1ab]">
@@ -175,7 +174,7 @@ export function PiResources(p: { app: ApplicationState }) {
                 );
               })}
             {cards().length ? (
-              <Text class={"font-bold pt-3 " + ink}>本书资料卡</Text>
+              <Text class={"font-bold pt-3 " + ink}>本书资料与共享灵感</Text>
             ) : null}
             {cards()
               .slice(0, limit())
@@ -186,6 +185,7 @@ export function PiResources(p: { app: ApplicationState }) {
                   onPress={() => ctx.choose(card)}
                 >
                   <Text class={ink}>{ctx.labels().get(card)}</Text>
+                  <Text class={hint+" line-clamp-2"}>{(ctx.sharedNotes().includes(card) ? "全库共享" : "本书") + " · " + card.kind + " · " + card.content.slice(0,80)}</Text>
                   <Text class={hint}>
                     {ctx.resources().includes(card)
                       ? "取消本轮引用"

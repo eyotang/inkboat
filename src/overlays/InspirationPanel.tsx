@@ -1,3 +1,4 @@
+import { SparkFile } from "./SparkMedia";
 import { interfaceFont } from "../ui/typography";
 import { Overlay } from "nsh";
 import { TopCard } from "../ui/TopPrompt";
@@ -7,7 +8,7 @@ import { Button, Input } from "nsh/base";
 import { Action, dark, feedback } from "../ui/Action";
 import { Glyph, type IconName } from "../ui/Glyph";
 import type { ApplicationState } from "../state/application";
-import type { Card } from "../core/cards";
+import { independentTag, type Card } from "../core/cards";
 import { themes } from "../core/skin";
 
 type Props = { app: ApplicationState };
@@ -50,6 +51,7 @@ function Note(p: Props & { card: Card; index: number }) {
   );
   const max = Math.max(500, card.content.length);
   async function copy() {
+    if (!m.canEdit(card)) return;
     try {
       const state = await Clipboard.writeText(text());
       m.message.set(
@@ -65,7 +67,9 @@ function Note(p: Props & { card: Card; index: number }) {
   }
   return (
     <View class="rounded-[14px] border border-[#97897328] bg-[#fffefa9c] dark:bg-[#463e3477] py-4 px-[18px] gap-3">
+      {independentTag(card) ? <Text class={small}>独立标签 · {independentTag(card)}</Text> : null}
       <InspirationInput
+        rejectPath={text=>p.app.toast.show("sparkDrop",text,"warning")}
         input={{
           testID: "note-" + p.index,
           accessibilityLabel: "编辑灵感 " + (p.index + 1),
@@ -101,6 +105,7 @@ function Note(p: Props & { card: Card; index: number }) {
         compose={(v) => compose(app, v)}
         change={(v) => m.change(card, v)}
       />
+      {card.sparkMedia ? <SparkFile app={app} card={card} index={p.index} panel/> : null}
       <View class="flex-row items-center gap-1">
         <Text class={small}>{m.displayTime(card)}</Text>
         <Text class={small + " flex-1 line-clamp-1"}>{m.source(card)}</Text>
@@ -137,6 +142,8 @@ export function InspirationPanel(p: Props) {
     limit = signal(24);
   app.toast.bind("inspirationNotice", () => m.draft() ? "" : m.message());
   cleanup(app.closing.beforeLeave(m.flush));
+  cleanup(app.sparks.media.stop);
+  app.toast.bind("panelMedia",app.sparks.message);
   cleanup(() => {
     if (m.composing()) app.closing.composing.set(false);
     m.leave();
@@ -205,7 +212,7 @@ export function InspirationPanel(p: Props) {
             color: m.tag() === null ? theme(app).secondary : theme(app).accent,
           }}
         >
-          {m.tag() === null ? "全部" : "已筛选 · " + (m.tag() || "未分类")}
+          {m.tag() === null ? "本书与共享 · 新增仅本书" : "已筛选 · " + (m.tag() || "未分类")}
         </Text>
         <Tool
           id="noteFilter"
@@ -304,12 +311,12 @@ export function InspirationPanel(p: Props) {
                   <Text class={ink + " font-bold"}>AI 生成灵感</Text>
                   <Text class={small}>
                     使用 {m.preview()!.model}
-                    ，生成后存入全库灵感。调用记录归入《{m.preview()!.target}
+                    ，生成后存入本书灵感。调用记录归入《{m.preview()!.target}
                     》。
                   </Text>
                   {m.preview()!.sources ? (
                     <Text class={small}>
-                      将使用全库最近 8 条灵感中的标签和每条前 60 字。来源为{" "}
+                      将使用本书与全库共享的最近 8 条灵感中的标签和每条前 60 字。来源为{" "}
                       {m.preview()!.sources}。
                     </Text>
                   ) : null}

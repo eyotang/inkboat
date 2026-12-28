@@ -16,6 +16,7 @@ export function visibleChapters(
   layout: ReturnType<typeof studyLayout>,
   offset: number,
   viewport: number,
+  block = 1,
 ) {
   const { items, height } = layout;
   const top = Math.max(0, Math.min(offset, height - viewport));
@@ -28,5 +29,19 @@ export function visibleChapters(
     else end = mid;
   }
   while (end < items.length && items[end].top < top + viewport + buffer) end++;
-  return items.slice(first, end);
+  return items.slice(Math.floor(first / block) * block, Math.ceil(end / block) * block);
+}
+
+// Mount whole, stable runs. A rolling keyed list can lose the newly added
+// siblings when the native host removes the previous leading rows.
+export function chapterBlocks(layout: ReturnType<typeof studyLayout>, offset: number, viewport: number) {
+  const size = 12;
+  const rows = visibleChapters(layout, offset, viewport, size);
+  const blocks = [];
+  for (let i = 0; i < rows.length; i += size) {
+    const items = rows.slice(i, i + size);
+    const top = items[0].top;
+    blocks.push({ top, height: items[items.length - 1].bottom - top, items });
+  }
+  return blocks;
 }

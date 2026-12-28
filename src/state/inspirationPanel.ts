@@ -3,8 +3,8 @@ import {
   parseNote,
   recentInspirations,
 } from "../core/inspiration";
-import { computed, signal } from "nsh";
-import { tagOf, type Card } from "../core/cards";
+import { computed, signal, effect } from "nsh";
+import { matchesNoteTag, noteTags, tagOf, type Card } from "../core/cards";
 import { bookLabel } from "../core/identity";
 import { resolvePrompt, promptMessages } from "../core/prompts/resolve";
 import { createCards } from "./cards";
@@ -63,14 +63,15 @@ export function createInspirationPanel(
   }
   const recent = computed(() => recentInspirations(data()));
   const allTags = computed(() => [
-    ...new Set(recent().map((c) => tagOf(c.content))),
+    ...new Set(recent().flatMap(noteTags)),
   ]);
   const rows = computed(() => {
     const needle = query().trim().toLowerCase();
     return recent().filter(
       (c) =>
-        (tag() === null || tagOf(c.content) === tag()) &&
+        (tag() === null || noteTags(c).includes(tag()!)) &&
         (!needle ||
+          matchesNoteTag(c, needle) ||
           c.content.toLowerCase().includes(needle) ||
           displayTime(c).includes(needle)),
     );
@@ -84,7 +85,7 @@ export function createInspirationPanel(
     !card.removed &&
     card.kind === "灵感" &&
     (data().inspirations.includes(card) ||
-      data().books.some((owner) => owner.cards.includes(card)));
+      b().cards.includes(card));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const forget = () => {
     if (timer !== undefined) clearTimeout(timer);
@@ -107,7 +108,7 @@ export function createInspirationPanel(
     }
     forget();
     // Keep the just-edited note accessible even if the author removed its filter tag.
-    if (tag() !== null && tagOf(card.content) !== tag()) tag.set(null);
+    if (tag() !== null && !noteTags(card).includes(tag()!)) tag.set(null);
     if (query().trim() && !rows().includes(card)) query.set("");
     return true;
   }
@@ -136,10 +137,12 @@ export function createInspirationPanel(
     query.set("");
     message.set("");
     if (content !== undefined) tag.set(null);
-    const text = content ?? (tag() ? "#" + tag() + " " : "");
-    const card = newInspiration(text);
+    const name = tag();
+    const standalone = name && /[#\s]/u.test(name);
+    const card = newInspiration(content ?? (name && !standalone ? "#" + name + " " : ""));
+    if (name && standalone) card.tag = name;
     focus.set(card);
-    edit(() => data().inspirations.push(card));
+    edit(() => b().cards.push(card));
   }
   function askRemove(card: Card) {
     if (flush() && canEdit(card)) deleting.set({ card, before: card.content });
@@ -278,7 +281,15 @@ export function createInspirationPanel(
     tag.set(null);
     if (!draft()) message.set("");
   }
+  let owner: ReturnType<typeof b> | undefined;
+  effect(() => {
+    if (b() === owner) return;
+    owner = b();
+    forget();
+    leave();
+  });
   return {
+    canEdit,
     rows,
     expanded,
     toggle,

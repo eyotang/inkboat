@@ -203,3 +203,69 @@ test("对话更正必须依据同一轮已读修订，确认后不再发送旧�
   expect(b.runs.length).toBe(0);
   expect(a.requests().length).toBe(3);
 });
+test("本机定时整理补查和核对，关闭重启保留，AI 整理只进入待确认请求",async()=>{
+  const data=JSON.parse(fixture(true)["library.v1"]);
+  const row=data.books[0].memories[0];
+  data.books[0].memories.push({...row,id:"00000000-0000-4000-8000-000000000003"});
+  data.memoryReview={hours:1,checked:1,issues:[]};
+  const raw=JSON.stringify(data);
+  const a=await open("../../App.tsx",{...options,storage:{"library.v1":raw,"library.v1.backup":raw,"model.local.scene.writer":"fixture","model.local.scene.chat":"fixture"}});
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.press("记忆");
+  await a.press("作品事实");
+  await a.waitFor("核对这条");
+  await a.press("核对这条");
+  await a.waitFor("取消");
+  await a.press("取消");
+  await a.press("关闭定时");
+  await a.wait(500);
+  const saved=JSON.parse(a.storage()["library.v1"]);
+  expect(saved.memoryReview.hours).toBe(0);
+  expect(saved.memoryReview.issues.length).toBe(1);
+  expect(saved.books[0].memories.length).toBe(2);
+  await a.press("AI 辅助整理");
+  await a.waitFor("确认请求工具对话");
+  expect(a.requests().length).toBe(0);
+  expect(a.texts().join("").includes("不发送异书资料")).toBe(false);
+  const b=await open("../../App.tsx",{...options,storage:a.storage()});
+  await b.waitFor("已保存");
+  await b.press("Agent 写作");await b.press("记忆");
+  expect(b.accessibility("id:schedule-0")?.selected).toBe(true);
+});
+
+test("重复的另一条已删除，旧定时报告不再把仅剩一条标为重复", async () => {
+  const data = JSON.parse(fixture(true)["library.v1"]);
+  data.memoryReview = { hours: 0, checked: 1,
+    issues: [{ book: 1, id, revision: 1, reason: "重复" }] };
+  const raw = JSON.stringify(data);
+  const a = await open("../../App.tsx", { ...options,
+    storage: { "library.v1": raw, "library.v1.backup": raw }, network: {} });
+  await a.waitFor("已保存");
+  await a.press("Agent 写作");
+  await a.press("记忆");
+  await a.press("作品事实");
+  await a.waitFor("船长没有上岸");
+  expect(a.shows("核对这条")).toBe(false);
+  expect(a.requests().length).toBe(0);
+});
+
+test("开着应用跨过小时边界，自动整理落盘但不改写事实、不联网", async () => {
+  const data = JSON.parse(fixture(true)["library.v1"]);
+  data.books[0].memories.push({ ...data.books[0].memories[0],
+    id: "00000000-0000-4000-8000-000000000003" });
+  const now = new Date("2026-01-19T13:00:00Z");
+  data.memoryReview = { hours: 1, checked: now.getTime() - 3550000, issues: [] };
+  const raw = JSON.stringify(data);
+  const a = await open("../../App.tsx", { ...options, clock:{time:now},
+    storage: { "library.v1": raw, "library.v1.backup": raw }, network: {} });
+  await a.waitFor("已保存");
+  expect(JSON.parse(a.storage()["library.v1"]).memoryReview.issues.length).toBe(0);
+  await a.clock!.fastForward(61000);
+  await a.wait(500);
+  const saved = JSON.parse(a.storage()["library.v1"]);
+  expect(saved.memoryReview.issues.length).toBe(1);
+  expect(saved.memoryReview.checked >= now.getTime() + 50000).toBe(true);
+  expect(saved.books[0].memories).toEqual(data.books[0].memories);
+  expect(a.requests().length).toBe(0);
+});

@@ -12,7 +12,7 @@ const sample = (name = "夜航", body = "第一行\n第 二 行") => {
   value.chapters = [{ ...chapter(1), title: "灯火", body }];
   return value;
 };
-test("查重排除作者原稿，忽略文件名和空白，优先选择有效卡片多的拆书项目", () => {
+test("查重排除作者原稿，不能按进度合并异名或有空白差异的旧稿", () => {
   const original = sample(),
     one = sample(),
     two = sample("第二份"),
@@ -23,9 +23,9 @@ test("查重排除作者原稿，忽略文件名和空白，优先选择有效�
     existingStudy([original, one, two], input, (item) =>
       item === original ? 9 : item === two ? 1 : 0,
     );
-  assert.equal(find(), two);
+  assert.equal(find(), undefined);
   two.chapters[0].body += "改稿";
-  assert.equal(find(), one);
+  assert.equal(find(), undefined);
   one.chapters[0].title = "其他章题";
   assert.equal(find(), undefined);
 });

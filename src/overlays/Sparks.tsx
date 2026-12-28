@@ -1,3 +1,4 @@
+import {noteInput} from "../core/sparkDrop";
 import { isRemote } from "../core/providers";
 import type { ApplicationState } from "../state/application";
 import { Action } from "../ui/Action";
@@ -17,7 +18,8 @@ export function Sparks(p: { app: ApplicationState }) {
         <Action
           compact selected={c.sparkOpen()} label="每日推荐与速存"
           run={() => {
-            m.reset();
+            m.preview.set("");
+            m.answer.set("");
             c.sparkOpen.set(!c.sparkOpen());
           }}
         />
@@ -28,15 +30,20 @@ export function Sparks(p: { app: ApplicationState }) {
             testID="spark"
             multiline
             class="h-16 dark:text-white"
-            placeholder="#标签 空格 灵感"
+            placeholder="仅本书 · #标签 空格 灵感"
             value={m.draft()}
-            onChange={(e) => m.draft.set(e.value)}
+            onChange={(e) => noteInput(m.draft(),e.value,m.draft.set,text=>p.app.toast.show("sparkDrop",text,"warning"))}
           />
           <Text class="dark:text-white">
             标签 · {tagOf(m.draft()) || "未分类"}
           </Text>
+          {m.media.draftTag() ? <Text class="dark:text-white">独立标签 · {m.media.draftTag()}</Text> : null}
+          {m.media.pending()?<View class="gap-1">
+            <Text class="dark:text-white">本书草稿含{m.media.pending()?.type}，将一并保存</Text>
+            <Action compact label="移除附件" run={m.media.removeAttachment}/>
+          </View>:null}
           <Action
-            tone="primary" label="保存灵感"
+            disabled={m.media.working()} tone="primary" label="保存灵感"
             run={() => {
               m.save();
               c.tag.set("");

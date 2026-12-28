@@ -1,3 +1,5 @@
+import { checkAudio } from "../core/sparkAudio";
+import {scanStudy} from "./studyScan";
 import { desktopConfig } from "./configFile";
 import { migratePromptFolder } from "./promptFolder";
 import { ensureDirectory, archiveEntries } from "./archives";
@@ -23,6 +25,12 @@ import {
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  scanStudy,
+  voiceCheck:process.platform==="linux" ? (format)=>checkAudio(format,async element=>{
+    const result=await process.run("/usr/bin/gst-inspect-1.0",[element],{timeoutMs:1200});
+    if(result.code==null || result.signal)throw Error();
+    return result.code===0;
+  }):undefined,
   promptExtras, comparePromptExtra,
   comparePromptFile,
   async removePiFile(id, expected) {
@@ -76,6 +84,7 @@ export const desktop: Desktop = {
   window: () => {
     const win = currentWindow();
     return {
+      contentWidth: () => win.state()?.contentBounds?.size.width,
       close: () => win.close(),
       mode: () => win.state()?.mode ?? "normal",
       set: (mode) => win.setMode(mode),

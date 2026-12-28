@@ -45,3 +45,36 @@ test("万章目录连续覆盖视口，含失败行、字体缩放和滚动分�
   }
   assert.deepEqual(visibleChapters(studyLayout([], 1), 500, 480), []);
 });
+
+import { chapterBlocks } from "../src/core/studyLayout.ts";
+test("稳定目录块跨桶不增删内部行，末端与从末章重开一致", () => {
+  for (const n of [30, 120, 10000]) {
+    const layout = studyLayout(Array.from({ length: n }, (_, i) => ({
+      number: i+1, error: n === 10000 && i % 7 === 0 ? "失败" : "",
+    })), 1);
+    let previous = new Map();
+    let peak = 0;
+    for (let offset=0; offset<layout.height; offset+=160) {
+      const groups = chapterBlocks(layout, offset, 518);
+      const numbers = groups.flatMap(g=>g.items.map(item=>item.row.number));
+      const current = new Map();
+      for (const g of groups) {
+        const k = g.items[0].row.number;
+        const value = g.items.map(item=>item.row.number).join(",");
+        if (previous.has(k)) assert.equal(previous.get(k),value);
+        current.set(k,value);
+      }
+      previous = current;
+      peak = Math.max(peak,numbers.length);
+      for(const item of visibleChapters(layout, offset, 518))
+        assert.ok(numbers.includes(item.row.number));
+      assert.ok(numbers.length<=60);
+    }
+    console.log(n, "peak", peak);
+    if(n===120) {
+      const rows = chapterBlocks(layout,4960,518).flatMap(g=>g.items);
+      assert.deepEqual(rows.map(i=>i.row.number),Array.from({length:24},(_,i)=>97+i));
+      assert.equal(rows.at(-1).top-5002+289,761);
+    }
+  }
+});
