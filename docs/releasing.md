@@ -32,3 +32,7 @@ test "$(gh release view --json tagName --jq .tagName)" = "$tag" &&
 ```
 
 `APP_UPDATE_CHECKOUT` 指向 `eyotang/app-update` 的独立干净检出目录。[同步脚本](../scripts/sync-update-feed.sh)只提交 `inkboat/latest.json`，校验稳定版签名和附件，拒绝降级。核对[部署任务](https://github.com/eyotang/app-update/actions/workflows/deploy.yml)对应提交，逐字节比较公网清单和发行附件，验证旧版匿名检查。若部署失败，保留已发布版本，排查并重试部署，分别报告 Release 与镜像状态。不要把推送成功当成上线成功。
+
+## 历史版本
+
+[保留工作流](../.github/workflows/release-retention.yml)在正式发布后运行，也可手动触发。按版本号倒序保留 10 个正式版，删除更早的 Release 和附件，保留 Git 标签。草稿、预发布和非标准版本不参与。检查运行结果，若 Latest 与最高版本不符，或待删除版本仍被构建引用，先修正 Latest 或更新并验证 macOS 运行时来源及摘要，再重新运行工作流。
