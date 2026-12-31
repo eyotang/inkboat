@@ -62,6 +62,7 @@ test(
       `#!/bin/sh
 case "$MODE" in
   all) exit 0 ;;
+  owned) [ "$1" != appsink ] || exit 255 ;;
   auto) [ "$1" != autoaudiosink ] || exit 255 ;;
   slow) exit 124 ;;
   mixed) case "$1" in autoaudiosink) exit 255 ;; wavparse) exit 124 ;; esac ;;
@@ -72,6 +73,10 @@ esac
 `,
       { mode: 0o755 },
     );
+    const owned = run("owned");
+    assert.equal(owned.status, 1);
+    assert.match(owned.stderr, /未检测到 appsink，/);
+    assert.doesNotMatch(owned.stderr, /autoaudiosink|wavparse/);
     const auto = run("auto");
     assert.equal(auto.status, 1);
     assert.match(auto.stderr, /未检测到 autoaudiosink，/);
@@ -94,7 +99,7 @@ esac
     );
     const complete = run("all");
     assert.equal(complete.status, 0);
-    assert.match(complete.stdout, /WAV 和 MP3/);
+    assert.match(complete.stdout, /WAV 和 MP3.*另行确认 PipeWire/);
     const packageScript = readFileSync("scripts/package-native.mjs", "utf8");
     assert.match(packageScript, /gstreamer1.0-plugins-good/);
     assert.match(packageScript, /\/usr\/bin\/gst-inspect-1.0/);

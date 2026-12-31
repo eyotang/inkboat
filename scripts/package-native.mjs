@@ -179,8 +179,9 @@ Architecture: amd64
 Section: editors
 Priority: optional
 Maintainer: InkBoat <eyotang@users.noreply.github.com>
-Depends: libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, libasound2t64, sqlite3
-Recommends: gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, poppler-utils, tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng, antiword
+Pre-Depends: libasound2t64
+Depends: libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, libglib2.0-0t64, sqlite3
+Recommends: libpipewire-0.3-0t64, libgstreamer-plugins-base1.0-0, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, poppler-utils, tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng, antiword
 Description: 砚舟 — desktop writing workspace
 `,
   );

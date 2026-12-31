@@ -7,7 +7,7 @@
 | Apple Silicon Mac | `node scripts/package-native.mjs --target macos` | 打开 DMG 将「InkBoat.app」（中文显示为「砚舟」）拖到 Applications，或解压 ZIP |
 | Windows x64 | `node scripts/package-native.mjs --target windows` | 运行安装 EXE，或解压整个便携 ZIP 后打开「砚舟.exe」 |
 | Ubuntu 24.04 x64 | `node scripts/package-native.mjs --target ubuntu` | 运行 `sudo apt install ./release-assets/*-ubuntu-amd64.deb`，从应用菜单或 `inkboat` 启动 |
-| Linux x64 | `node scripts/package-native.mjs --target omarchy` | 在 Omarchy 上解压 tar.gz，进入解压目录执行 `sh install.sh`，从启动器打开砚舟 |
+| Linux x64 | `INKBOAT_REQUIRE_PIPEWIRE=1 node scripts/package-native.mjs --target omarchy` | 在 Omarchy 上解压 tar.gz，进入解压目录执行 `sh install.sh`，从启动器打开砚舟 |
 
 默认写入 `release-assets/`。已有同名包时改用 `--output <新目录>`。在目标主机用相同命令加 `--verify` 验证文件与摘要。将三台主机上的产物与对应的 `.sha256` 放在同一目录后执行以下命令。
 
@@ -35,7 +35,7 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 - macOS 需要 Xcode 命令行工具、Rust 和 Cargo。[原生脚本](../scripts/package-macos.sh)从本机读取 Pi 1.3.0 和 Node 22.21.1，也可设置 `INKBOAT_PI_ROOT`。CI 从已校验的砚舟 v1.0.13 macOS ZIP提取同一运行时。使用临时签名，未经 Apple 公证。仅构建 arm64。
 - Windows 需要 Inno Setup 6，NSH 生成安装脚本并调用 ISCC。按用户安装，当前未签名。便携包必须保留 exe 旁的 nsh 目录。
-- Ubuntu 使用 dpkg-deb，运行依赖 GTK 4.14+、WebKitGTK 6.0 和 sqlite3。Omarchy 需要 gtk4、webkitgtk-6.0 和 sqlite，播放语音还需下述组件。Omarchy 是独立写作应用，使用桌面入口，在 `$XDG_DATA_HOME` 或默认的 `~/.local/share` 下安装。再次运行安装脚本可升级。用 `sh install.sh --uninstall` 移除程序和入口，保留应用数据。
+- Ubuntu 使用 dpkg-deb，运行依赖 GTK 4.14+、WebKitGTK 6.0 和 sqlite3。Omarchy 需要 gtk4、webkitgtk-6.0、sqlite、glib2 和 alsa-lib，播放语音还需下述组件。Omarchy 是独立写作应用，使用桌面入口，在 `$XDG_DATA_HOME` 或默认的 `~/.local/share` 下安装。再次运行安装脚本可升级。用 `sh install.sh --uninstall` 移除程序和入口，保留应用数据。
 - Win32 和 GTK 使用[桌面入口](../packaging/App.tsx)。没有 macOS 版的 Pi 子进程、AppKit 备份目录、跨进程锁、系统朗读和原生导出面板。Windows 缺少系统 sqlite3 导出通道。两者均不支持 macOS 的大文件外部写入通道。不要用真实书库进行跨平台迁移测试。
 
 ### 桌面灵感录音
@@ -50,13 +50,19 @@ xattr -dr com.apple.quarantine "/Applications/InkBoat.app"
 
 ### Linux 灵感语音
 
-Omarchy 需提供 `gstreamer`、`gst-plugins-base` 和 `gst-plugins-good`。Ubuntu 的 DEB 在 Recommends 中列出 `gstreamer1.0-tools`、`gstreamer1.0-plugins-base` 和 `gstreamer1.0-plugins-good`。PDF 和扫描件另需 Poppler、Tesseract 中英文语言包，旧 DOC 另需 Antiword。dpkg -i 不会补装推荐包，通过安装验收后仍需分别核验识别和音频。安装前可在 Omarchy 解包目录运行下方命令，仅核对插件，不会安装程序或系统包。正常安装也会检查并提示，插件缺失仍可使用文字功能。
+Linux 正式构建需要 `pkg-config`、ALSA 开发文件和 PipeWire 0.3.65 以上开发文件（Ubuntu 24.04 使用 `libasound2-dev` 和 `libpipewire-0.3-dev`）。原生矩阵在编译 inkboat-voice 时核对实际 rustc 参数。两个包均须编入 `inkboat_pw`，Omarchy 还须编入 `inkboat_require_pw` 并通过输出和观测接口的链接检查。Omarchy 构建与加 `--verify` 核包均使用表中的环境变量。Ubuntu 构建请移除该变量，设成 0 也会开启严格模式。核包检查版本和摘要，不能单凭核包确认编译选项或实际出声。
+
+在 Ubuntu 24.04，录音和标准 PCM 直出直接链接 ALSA。DEB 将 `libasound2t64` 列为 Pre-Depends，使旧更新器执行 `dpkg -i` 时在缺少该库的情况下先拒绝解包，保留旧版。安装或补齐依赖请使用表中的 apt 命令。若系统关闭了推荐依赖，请另核 `libpipewire-0.3-0t64`、`libgstreamer-plugins-base1.0-0` 和下列插件。
+
+等速编码音频通过 appsink 和 `libgstapp-1.0.so.0` 向本次播放的 PipeWire 流送样。请核对 `libpipewire-0.3.so.0`、用户会话及查看自身连接的权限。Omarchy 严格包若无法建立自持输出或确认观测能力，会提示检查运行库或连接观测，不会切回自动输出。Ubuntu 兼容包可在送样前改用自动输出，或在观测不可用时继续播放，此时不能据此确认断链监测有效。变速朗读仍用自动输出。验证本流时，先连接、撤下全部目标再接回，核对“当前无音频输出”出现、撤下及停止可用。没有同代路由证据时不能根据静音判断断链。
+
+Omarchy 需提供 `libpipewire`、`gstreamer`、`gst-plugins-base` 和 `gst-plugins-good`。Ubuntu 的 DEB 在 Recommends 中列出 `gstreamer1.0-tools`、`gstreamer1.0-plugins-base` 和 `gstreamer1.0-plugins-good`。PDF 和扫描件另需 Poppler、Tesseract 中英文语言包，旧 DOC 另需 Antiword。dpkg -i 不会补装推荐包，通过安装验收后仍需分别核验识别和音频。安装前可在 Omarchy 解包目录运行下方命令，仅核对插件，不会安装程序或系统包。正常安装也会检查并提示，插件缺失仍可使用文字功能。安装脚本在替换旧版前用 ldd 检查启动所需的动态库，检查失败或缺库时保留原版。
 
 ```sh
 sh install.sh --check-audio
 ```
 
-[Arch 的 gst-plugins-good 文件清单](https://archlinux.org/packages/extra/x86_64/gst-plugins-good/files/)包含 [wavparse](https://gstreamer.freedesktop.org/documentation/wavparse/index.html) 与 [MP3 解码器](https://gstreamer.freedesktop.org/documentation/mpg123/index.html)。Linux 规范 16 kHz 单声道 PCM16LE WAV 使用内存直出，无需 wavparse。其余语音和云端朗读由桌面包的 inkboat-voice 将字节交给 GIO 内存流，再经 GStreamer 的 giostreamsrc 和 decodebin 播放。使用无扩展开发入口时请切到带桥桌面包。若播放管线解析器明确报告缺少 autoaudiosink，请补齐 gst-plugins-good 并重启。若无法确定原因，播放失败后才会调用 `/usr/bin/gst-inspect-1.0` 作辅助检查。该检查和 `sh install.sh --check-audio` 都覆盖 giostreamsrc、decodebin、audioconvert、audioresample、volume 和 autoaudiosink。自检还检查 WAV 的 wavparse、MP3 的 mpegaudioparse 及 mpg123audiodec 或 avdec_mp3。应用内只追加当前格式的检查。命令行自检依赖 timeout，工具不可用或超时会单独提示。检查使用固定插件名，不传文件和内容。检查进程与播放器可见的插件可能不同，检查结果仅用于排错，不会拦截播放或自动安装插件。补齐组件后重新打开砚舟并试听。若检查通过但听不到声音，请分别检查 PipeWire 或 PulseAudio 输出、应用静音与设备选择。插件检查不能替代实际出声验收。
+[Arch 的 gst-plugins-good 文件清单](https://archlinux.org/packages/extra/x86_64/gst-plugins-good/files/)包含 [wavparse](https://gstreamer.freedesktop.org/documentation/wavparse/index.html) 与 [MP3 解码器](https://gstreamer.freedesktop.org/documentation/mpg123/index.html)。Linux 规范 16 kHz 单声道 PCM16LE WAV 使用内存直出，无需 wavparse。其余语音和云端朗读由桌面包的 inkboat-voice 将字节交给 GIO 内存流，再经 GStreamer 的 giostreamsrc 和 decodebin 播放。使用无扩展开发入口时请切到带桥桌面包。若播放管线解析器明确报告缺少 autoaudiosink，请补齐 gst-plugins-good 并重启。若无法确定原因，播放失败后才会调用 `/usr/bin/gst-inspect-1.0` 作辅助检查。该检查和 `sh install.sh --check-audio` 都覆盖 giostreamsrc、decodebin、audioconvert、audioresample、volume 和 autoaudiosink。安装脚本另查 appsink。自检还检查 WAV 的 wavparse、MP3 的 mpegaudioparse 及 mpg123audiodec 或 avdec_mp3。应用内只追加当前格式的检查。命令行自检依赖 timeout，工具不可用或超时会单独提示。检查使用固定插件名，不传文件和内容。检查进程与播放器可见的插件可能不同，检查结果仅用于排错，不会拦截播放或自动安装插件。补齐组件后重新打开砚舟并试听。若检查通过但听不到声音，请分别检查 PipeWire 或 PulseAudio 输出、应用静音与设备选择。插件检查不能替代实际出声验收。
 
 试听或播放时，只有当前语音显示启动状态和停止按钮。启动后 5 秒内没有正向进度且未自然结束，或播放途中连续 20 秒进度没有前进，将停止该次播放并提示重试。持续前进的长音频没有总时长限制。失败后的插件诊断最多等待 1.2 秒，检查超时不代表缺少插件。验收时请分别检查缺插件、通过自定义路径加载插件、长音频、手动停止和两张卡切换。
 

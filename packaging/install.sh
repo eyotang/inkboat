@@ -21,7 +21,7 @@ check_audio() {
   }
   missing=""
   problem=""
-  for element in giostreamsrc decodebin audioconvert audioresample volume autoaudiosink wavparse mpegaudioparse mpg123audiodec; do
+  for element in giostreamsrc decodebin audioconvert audioresample volume appsink autoaudiosink wavparse mpegaudioparse mpg123audiodec; do
     inspect_audio "$element" && continue
     [ "$?" = 1 ] || break
     if [ "$element" = mpg123audiodec ]; then
@@ -38,7 +38,7 @@ check_audio() {
     return 1
   fi
   [ -z "$missing" ] || return 1
-  echo "已检测到 WAV 和 MP3 播放组件，音频输出需另行试听。"
+  echo "已检测到 WAV 和 MP3 播放插件。请另行确认 PipeWire 服务、当前流的连接权限及实际出声。"
 }
 if [ "$#" = 1 ] && [ "$1" = --check-audio ]; then
   check_audio
@@ -64,6 +64,12 @@ fi
 test "$#" = 0 || exit 2
 check_audio || echo "继续安装，稍后可执行 sh install.sh --check-audio 复查。" >&2
 test -x inkboat && test -s nsh/bundle.nshc && test -s local.inkboat.nsh.png || exit 1
+# glibc's ldd checks the packaged ELF before replacing a working installation.
+# PipeWire and GStreamer are loaded on demand and are not startup dependencies.
+if ! deps=$(LC_ALL=C ldd ./inkboat 2>&1) || printf '%s\n' "$deps" | grep -q 'not found'; then
+  echo "无法确认砚舟启动依赖，未替换程序。请检查 glibc、alsa-lib、glib2、gtk4 和 webkitgtk-6.0，再运行安装脚本。" >&2
+  exit 1
+fi
 mkdir -p "$data" "$(dirname "$entry")" "$(dirname "$icon")"
 stage=$(mktemp -d "$data/.inkboat-XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
