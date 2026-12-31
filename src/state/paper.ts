@@ -51,7 +51,7 @@ export function createPaper(session: Session, disk: Desktop, navigation: Navigat
     // other deliberate jumps keep their explicitly chosen destination.
     open(index = data().index) {
       const target = data().books[index];
-      if (!ready() || !target) return;
+      if (!ready() || !target || (target !== session.b() && !session.canChangeBook())) return;
       const first = !positions.enabled() && !target.workflow && !target.prosePlan;
       if (index !== data().index || (first && target.index !== 0))
         edit(() => {

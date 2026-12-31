@@ -343,6 +343,10 @@ export function createCloudSpeech(
         settings().speed,
         settings().volume,
       );
+      if (player.released) {
+        const warn = () => disk.audioWarning?.("朗读播放器释放未确认，请保存草稿后重启砚舟");
+        void player.done.then(() => { if (!player.released?.()) warn(); }, warn);
+      }
       if (!sample) {
         const key = id + text;
         if (!next.clip) store(key, audio);

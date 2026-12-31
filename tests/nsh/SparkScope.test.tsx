@@ -172,7 +172,7 @@ import { newInspiration } from "../../src/core/inspiration";
 import { notePacket, mediaURL } from "../../src/core/sparkMedia";
 import { dropTip } from "../../src/core/sparkDrop";
 import { checkAudio, audioUnknown } from "../../src/core/sparkAudio";
-import { wave } from "../../src/core/wave";
+import { monoPcm, wave } from "../../src/core/wave";
 import type { Desktop } from "../../src/persistence/ports";
 
 function pending<T>() {
@@ -340,6 +340,28 @@ test("Linux 检查未发现插件但播放器可用，草稿与已保存附件�
   expect(media.pending()?.bytes).toBe(bytes);
   expect(app.draft()).toBe("原始草稿");
   expect(JSON.stringify(session.data())).toBe(before);
+});
+
+test("首个解码故障和释放告警同时保留，草稿可用且新播放被拦截", async () => {
+  const bytes = wave(0.1, () => 0.1);
+  let plays = 0;
+  const { media, app } = setup({
+    playSpeech: () => {
+      plays++;
+      return { done: Promise.resolve(false), stop() {}, failure: () => 9, released: () => false };
+    },
+    voiceCheck: async () => "其他错误",
+  });
+  app.draft.set("原稿");
+  media.restore({ type: "语音", bytes });
+  await media.play();
+  expect(app.message().startsWith("语音解码失败")).toBe(true);
+  expect(app.message().includes("释放未确认")).toBe(true);
+  expect(app.message().includes("其他错误")).toBe(false);
+  await media.play();
+  expect(plays).toBe(1);
+  expect(media.pending()?.bytes).toBe(bytes);
+  expect(app.draft()).toBe("原稿");
 });
 
 test("Linux 只在播放失败后诊断，区分缺失、工具异常、输出问题和重试成功", async () => {
@@ -783,11 +805,18 @@ test("桌面选图时初始化依赖变化不换页，连续取消及坏图保�
     expect(a.value("id:spark")).toBe("A04-SEABIRD");
     expect(a.shows("移除附件")).toBe(true);
   }
+  expect(a.storage()).toEqual(before);
   await a.setViewport(430, 860);
-  await a.type("id:spark", "A04-SEABIRDZ");
+  expect(a.value("id:spark")).toBe("A04-SEABIRD");
+  await a.type("id:spark", "Z");
   expect(a.value("id:spark")).toBe("A04-SEABIRDZ");
   expect(a.shows("12/500")).toBe(true);
-  expect(a.storage()).toEqual(before);
+  // NSH persists the window bounds on resize. No other key should change.
+  const after = a.storage();
+  const geometry = JSON.parse(before["nsh.window:main"]);
+  geometry.bounds.size = { width: 430, height: 860 };
+  expect(JSON.parse(after["nsh.window:main"])).toEqual(geometry);
+  expect({ ...after, "nsh.window:main": before["nsh.window:main"] }).toEqual(before);
 });
 
 test("同名书待选图时续写、并发、换书及离页不接收过期结果", async () => {
@@ -831,4 +860,142 @@ test("同名书待选图时续写、并发、换书及离页不接收过期结�
   }
   expect(writes).toBe(0);
   expect(session.data().books.map(b => b.cards.length)).toEqual([0, 0]);
+});
+
+test("Linux 两种来源及保存附件按字节只走一条路径，输出故障不回退", async () => {
+  const bytes = monoPcm(80, 16000);
+  bytes[44] = 39;
+  const sent: Uint8Array[] = [];
+  let result = -1, other = 0;
+  const { app, media, id } = setup({
+    sparkOutput: {
+      play(file) { sent.push(file); return sent.length; },
+      poll: () => result,
+    },
+    readBytes: async () => bytes,
+    playSpeech() { other++; return { done: Promise.resolve(true), stop() {} }; },
+    voiceCheck: async () => { other++; return "wavparse"; },
+  });
+  app.draft.set("原稿");
+  for (const recorded of [true, false]) {
+    media.restore({ type: "语音", bytes, recorded });
+    await media.play();
+    await media.play({ type: "语音", id });
+  }
+  expect(sent.length).toBe(4);
+  expect(sent.every(file => file === bytes && file[44] === 39)).toBe(true);
+  result = -7;
+  await media.play();
+  expect(app.message().includes("正忙")).toBe(true);
+  result = -5;
+  await media.play();
+  media.restore({ type: "语音", bytes: wave(0.1, () => 0) });
+  await media.play();
+  expect(app.message().includes("释放未确认")).toBe(true);
+  expect(other).toBe(0);
+  expect(sent.length).toBe(6);
+  expect(app.draft()).toBe("原稿");
+});
+
+test("Linux 旧播放器释放前取消中间请求，切书使未启动的 PCM 失效", async () => {
+  const calls: string[] = [];
+  const gate = pending<boolean>();
+  const { media, change, id, app } = setup({
+    readBytes: async () => monoPcm(80, 16000),
+    sparkOutput: {
+      play() { calls.push("pcm"); return 1; },
+      poll: () => -1,
+    },
+    playSpeech() {
+      calls.push("media");
+      return { done: gate.promise, stop() { calls.push("stop"); } };
+    },
+  });
+  media.restore({ type: "语音", bytes: wave(0.1, () => 0) });
+  const first = media.play();
+  const second = media.play({ type: "语音", id });
+  const last = media.play({ type: "语音", id });
+  expect(calls).toEqual(["media", "stop"]);
+  change(1);
+  app.message.set("乙书");
+  gate.resolve(false);
+  await Promise.all([first, second, last]);
+  expect(calls).toEqual(["media", "stop"]);
+  expect(app.message()).toBe("乙书");
+  await media.play({ type: "语音", id });
+  expect(calls).toEqual(["media", "stop", "pcm"]);
+});
+
+test("连续停止或取消排队后仍报告第一次销毁失败，切书不覆盖新稿", async () => {
+  for (const switchBook of [true, false]) {
+    const warnings: string[] = [];
+    const gate = pending<boolean>();
+    let plays = 0, stops = 0;
+    const { media, app, change, id } = setup({
+      audioWarning: text => warnings.push(text),
+      playSpeech() {
+        plays++;
+        return { done: gate.promise, stop: () => stops++, released: () => false };
+      },
+    });
+    const bytes = monoPcm(320, 16000);
+    media.restore({ recorded: true, type: "语音", bytes });
+    app.draft.set("甲书原稿");
+    const first = media.play();
+    media.stop();
+    const queued = media.play({ type: "语音", id });
+    media.stop();
+    media.stop();
+    if (switchBook) {
+      change(1);
+      app.draft.set("乙书新稿");
+      app.message.set("乙书提示");
+    }
+    gate.resolve(false);
+    await Promise.all([first, queued]);
+    expect(warnings.length).toBe(2);
+    expect(warnings[0].includes("正在停止")).toBe(true);
+    expect(warnings[1].includes("释放未确认")).toBe(true);
+    if (switchBook) {
+      expect(app.draft()).toBe("乙书新稿");
+      expect(app.message()).toBe("乙书提示");
+      change(0);
+    }
+    expect(app.draft()).toBe("甲书原稿");
+    expect(media.pending()?.bytes).toBe(bytes);
+    await media.play();
+    expect(warnings.at(-1)?.includes("释放未确认")).toBe(true);
+    expect([plays, stops]).toEqual([1, 1]);
+  }
+});
+
+test("书架选书必须等停播回执，迟返不执行旧选书或覆盖续写", async () => {
+  for (const released of [true, false]) {
+    const gate = pending<boolean>();
+    const notices: string[] = [];
+    let stops = 0;
+    const { media, app, session } = setup({
+      audioWarning: text => notices.push(text),
+      playSpeech: () => ({ done: gate.promise, stop: () => stops++, released: () => released }),
+    });
+    const { books } = session.data();
+    books[1].name = books[0].name;
+    const old = session.b();
+    const bytes = wave(0.2, () => 0);
+    media.restore({ type: "语音", bytes });
+    app.draft.set("原稿");
+    const task = media.play();
+    expect(session.canChangeBook()).toBe(false);
+    expect(session.canChangeBook()).toBe(false);
+    expect(stops).toBe(1);
+    expect(notices[0].includes("正在停止")).toBe(true);
+    app.draft.set("继续编辑");
+    gate.resolve(false);
+    await task;
+    expect(session.b()).toBe(old);
+    expect(app.draft()).toBe("继续编辑");
+    expect(media.pending()?.bytes).toBe(bytes);
+    expect(session.canChangeBook()).toBe(released);
+    if (!released) expect(notices.at(-1)?.includes("未确认")).toBe(true);
+  }
 });

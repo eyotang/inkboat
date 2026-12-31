@@ -1,5 +1,7 @@
 import { cleanup, Image, signal, Text, View } from "nsh";
-import { Action } from "../ui/Action";
+import { Button } from "nsh/base";
+import { Action, dark, ink, surface } from "../ui/Action";
+import { Glyph } from "../ui/Glyph";
 import type { ApplicationState } from "../state/application";
 import { independentTag, type Card } from "../core/cards";
 
@@ -8,9 +10,14 @@ type Props = { app: ApplicationState };
 
 export function SparkTools(p: Props) {
   const s = p.app.sparks,
-    m = s.media;
+    m = s.media,
+    mic = m.recording;
   const tools = signal(false);
   cleanup(m.stop);
+  cleanup(() => { mic.leave(); });
+  const blocked = () => !!m.pending() && !m.pending()?.recorded;
+  const unavailable = () => blocked() || m.working() || p.app.closing.busy();
+  const label = () => m.pending()?.recorded ? "重录" : "麦克风录音";
   const over = signal(false);
   return (
     <View
@@ -45,13 +52,35 @@ export function SparkTools(p: Props) {
           disabled={m.working()}
           run={() => void m.pick("语音", s.draft)}
         />
+        {mic.available && mic.phase() === "idle" ? (
+          <Button
+            testID="sparkMic"
+            accessibilityLabel={label()}
+            class={surface({ disabled: unavailable() }) + " flex-row items-center gap-1.5 px-2 py-1.5 min-h-8"}
+            disabled={unavailable()}
+            onPress={mic.begin}
+          >
+            <Glyph name="microphoneLines" size={14} color={dark() ? "#f7b3a5" : "#7a3028"} />
+            <Text class={ink({ disabled: unavailable() })}>{label()}</Text>
+          </Button>
+        ) : null}
         <Action
           compact
           label="跨端分享"
+          disabled={m.working()}
           selected={tools()}
           run={() => tools.set(!tools())}
         />
       </View>
+      {mic.available ? (
+        mic.phase() !== "idle" ? <Recorder app={p.app} /> : (
+          <Text class={hint}>
+            {blocked() ? "如需录音，请先保存灵感或移除已有附件" :
+              m.pending()?.recorded ? "重录成功后将替换草稿录音，取消会保留原录音" :
+              "本地录音最长约 2 分 11 秒，保存灵感后才写入本书"}
+          </Text>
+        )
+      ) : null}
       {tools() ? (
         <View class="gap-2">
           <Text class={hint}>
@@ -101,13 +130,14 @@ export function SparkTools(p: Props) {
             </Text>
             {m.playingFor() ? (
               <Text class={hint}>
-                {m.started() ? "正在播放" : "正在启动语音…"}
+                {m.silentRoute() ? "当前无音频输出" : m.started() ? "正在播放" : "正在启动语音…"}
               </Text>
             ) : null}
             {m.pending()?.type === "语音" ? (
               <Action
                 compact
                 label={m.playingFor() ? "停止" : "试听"}
+                disabled={m.working()}
                 run={() => void m.play()}
               />
             ) : null}
@@ -120,7 +150,50 @@ export function SparkTools(p: Props) {
           </View>
         </View>
       ) : null}
-      {m.working() ? <Text class={hint}>正在处理…</Text> : null}
+      {m.working() && mic.phase() === "idle" ? <Text class={hint}>正在处理…</Text> : null}
+    </View>
+  );
+}
+
+function Recorder(p: Props) {
+  const mic = p.app.sparks.media.recording;
+  return (
+    <View testID="sparkRecording" class="gap-2 rounded-lg p-2 bg-[#7a302812] dark:bg-[#ffe2da12]">
+      {mic.problem() ? (
+        <Text class={hint} role="status">{mic.problem()}</Text>
+      ) : mic.phase() === "stopping" || mic.phase() === "releasing" ? (
+        <Text class={hint} role="status">
+          {mic.phase() === "stopping" ? "正在处理录音，请稍候…" : "正在释放麦克风，请稍候…"}
+        </Text>
+      ) : mic.phase() === "waiting" ? (
+        <Text class={hint} role="status">正在等待麦克风权限和输入…</Text>
+      ) : (
+        <View class="gap-1">
+          <Text role="timer" testID="sparkTimer" class="text-sm font-bold text-[#7a3028] dark:text-[#ffc6b6]">
+            {"正在录音 " + mic.time() + " / 02:11"}
+          </Text>
+          <View testID="sparkWave" class="h-8 max-w-[360px] items-center flex-row gap-0.5" accessible={false}>
+            {mic.bars().map((value, i) => (
+              <View testID={"sparkBar-" + i} class="flex-1 rounded-full bg-[#994135] dark:bg-[#f7b3a5]"
+                style={{ height: 2 + Math.round(value * 30) }} />
+            ))}
+          </View>
+        </View>
+      )}
+      <View class="flex-row flex-wrap gap-2">
+        {mic.phase() === "recording" ? (
+          <Action compact tone="primary" testID="sparkStop" label="停止录音" run={mic.stop} />
+        ) : null}
+        {mic.phase() === "waiting" || mic.phase() === "recording" ? (
+          <Action compact testID="sparkCancel" label="取消录音" run={mic.cancel} />
+        ) : null}
+        {mic.phase() === "timeout" ? (
+          <Action compact label="重新检查释放状态" run={mic.retry} />
+        ) : null}
+        {mic.phase() === "timeout" && mic.processing() ? (
+          <Action compact label="放弃本次录音" run={mic.cancel} />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -177,7 +250,7 @@ export function SparkFile(
           />
         ) : null}
         {m.playingFor(card) ? (
-          <Text class={hint}>{m.started() ? "正在播放" : "正在启动语音…"}</Text>
+          <Text class={hint}>{m.silentRoute() ? "当前无音频输出" : m.started() ? "正在播放" : "正在启动语音…"}</Text>
         ) : null}
         {card.sparkMedia?.type === "语音" ? (
           <Action

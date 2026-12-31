@@ -13,9 +13,11 @@ import { createHash } from "crypto";
 import process from "process";
 import { readFile, lstat, readdir, unlink } from "fs/promises";
 import { atomic, buildDatabase } from "./streamFile";
+import { writeSpark } from "./sparkFile";
 import { comparePromptFile, promptExtras, comparePromptExtra } from "./promptDocument";
 import {
   Image,
+  platform,
   Picker,
   registerFont,
   Storage,
@@ -25,12 +27,16 @@ import {
 import { currentWindow, revealPath } from "nsh/desktop";
 import type { Desktop } from "../persistence/ports";
 export const desktop: Desktop = {
+  writeSpark,
   scanStudy,
-  voiceCheck:process.platform==="linux" ? (format)=>checkAudio(format,async element=>{
-    const result=await process.run("/usr/bin/gst-inspect-1.0",[element],{timeoutMs:1200});
-    if(result.code==null || result.signal)throw Error();
-    return result.code===0;
-  }):undefined,
+  voiceCheck: platform.os === "linux" ? async (format) => {
+    if (!desktop.memorySpeech) return "此 Linux 入口缺少内存播放桥，请改用带 inkboat-voice 的桌面包";
+    return checkAudio(format, async element => {
+      const result = await process.run("/usr/bin/gst-inspect-1.0", [element], { timeoutMs: 1200 });
+      if (result.signal || (result.code !== 0 && result.code !== 1 && result.code !== 255)) throw Error();
+      return result.code === 0;
+    });
+  } : undefined,
   promptExtras, comparePromptExtra,
   comparePromptFile,
   async removePiFile(id, expected) {
@@ -74,7 +80,12 @@ export const desktop: Desktop = {
       return [match[1].startsWith("Tingting") ? "Tingting" : match[1]];
     });
   },
-  playSpeech,
+  playSpeech: (audio, rate, volume, progress) => {
+    // GTK treats a data URI as a local filename. Fail closed in source-only hosts.
+    if (platform.os === "linux" && !desktop.memorySpeech)
+      return { done: Promise.resolve(false), stop() {} };
+    return playSpeech(audio, rate, volume, progress, desktop.memorySpeech);
+  },
   fingerprint: (raw) => createHash("sha256").update(raw).digest("hex"),
   fingerprintBytes: (raw) => createHash("sha256").update(raw).digest("hex"),
   dataDir: process.dataDir,

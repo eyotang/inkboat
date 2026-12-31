@@ -40,7 +40,7 @@ type Job = WizardRequest & {
 };
 
 export function createPlans(
-  { b, data, edit, ready }: Session,
+  { b, data, edit, ready, canChangeBook }: Session,
   nav: Navigation,
   run: Services["runLocal"],
   model: () => string,
@@ -190,6 +190,7 @@ export function createPlans(
       message.set(error);
       return;
     }
+    if (!canChangeBook()) return;
     const outline = parseOutline(row.outline);
     const details = chapterDetails(outline.titles, row.details);
     const prosePlan = workflowProsePlan(row);

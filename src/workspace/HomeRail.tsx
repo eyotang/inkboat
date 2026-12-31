@@ -20,7 +20,9 @@ const iconButton =
   "w-9 h-9 items-center justify-center rounded-lg hover:bg-[#80786e20] dark:hover:bg-[#e2d7c51f]" +
   feedback;
 
-function hint(label: string) {
+function hint(app: ApplicationState, label: string) {
+  // Detach the trigger to clear both visible hints and pending hover timers.
+  if (app.closing.warning()) return undefined;
   return (
     <Tooltip
       placement="right"
@@ -77,7 +79,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
     <Button
       testID={"rail-" + name}
       accessibilityLabel={name}
-      tooltip={hint(hasUpdate(name) ? name + " · " + updateHint() : name)}
+      tooltip={hint(app, hasUpdate(name) ? name + " · " + updateHint() : name)}
       selected={selected(name)}
       onPress={() => navigate(name)}
       class={iconButton}
@@ -157,7 +159,7 @@ export function HomeRail(p: { app: ApplicationState; close?: () => void }) {
       <Button
         testID="搜索作品或功能"
         accessibilityLabel="搜索作品或功能"
-        tooltip={hint("全局搜索")}
+        tooltip={hint(app, "全局搜索")}
         class={iconButton}
         onPress={app.palette.toggleSearch}
       >

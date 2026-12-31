@@ -1,7 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import { initial, decode } from "../../src/core/library";
 import { wave } from "../../src/core/wave";
-import { notePacket } from "../../src/core/sparkMedia";
+import { mediaURL, notePacket } from "../../src/core/sparkMedia";
 const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const image = new Uint8Array([...atob(pixel)].map(c=>c.charCodeAt(0)));
 const raw = JSON.stringify(initial());
@@ -106,4 +106,37 @@ test("切书失效旧编辑、删除和分享，授权的单条不携带书名�
   expect(panel.rows().map(c=>c.content)).toEqual(["全库共享"]);
   expect(chosen.content).toBe("单条样例");
   expect(chosen.removed).toBe(false);
+});
+
+test("macOS 无语音桥时提示完整版入口，试听和重开都不传音频地址", async () => {
+  const a = await page();
+  const text = "保留这条灵感";
+  const bytes = wave(.1, t => .1 * Math.sin(440 * t));
+  const tip = "当前 macOS 开发入口未加载语音播放桥。请先保存草稿，再从 mac-target.mjs 生成的目录启动完整版。";
+  await a.type("id:spark", text);
+  a.onPick(() => [{ name: "note.wav", data: bytes }]);
+  await a.press("添加语音");
+  await a.waitFor("试听");
+  const before = a.audio().length;
+  await a.press("试听");
+  await a.waitFor(tip);
+  expect(a.audio().length).toBe(before);
+  expect(a.value("id:spark")).toBe(text);
+  expect(a.shows("试听")).toBe(true);
+  expect(decode(a.storage()["library.v1"]).books[0].cards.length).toBe(0);
+  await a.press("保存灵感");
+  await a.waitFor("播放语音");
+  await a.wait(620);
+  const saved = a.storage();
+  const cards = decode(saved["library.v1"]).books[0].cards;
+  expect(cards.length).toBe(1);
+  const key = "spark." + cards[0].sparkMedia!.id;
+  expect(saved[key] === mediaURL("语音", bytes)).toBe(true);
+  const b = await page(saved);
+  const afterRestart = b.audio().length;
+  await b.press("播放语音");
+  await b.waitFor(tip);
+  expect(b.audio().length).toBe(afterRestart);
+  expect(b.storage()[key] === saved[key]).toBe(true);
+  expect(b.shows("播放语音")).toBe(true);
 });

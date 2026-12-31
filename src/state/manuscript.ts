@@ -25,6 +25,7 @@ export function createManuscript(
     c,
     edit,
     ledger,
+    canChangeBook,
     untouched,
     ready,
     failed,
@@ -146,12 +147,14 @@ export function createManuscript(
     };
   }
   function selectBook(index: number) {
+    if (index !== data().index && !canChangeBook()) return;
     edit(() => {
       data().index = index;
     });
     nav.enter();
   }
   function newBook() {
+    if (!canChangeBook()) return;
     edit(() => {
       if (untouched()) delete data().starterId;
       else data().index = data().books.push(book(data().books.length + 1)) - 1;

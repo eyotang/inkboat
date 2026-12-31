@@ -32,6 +32,16 @@ async function view(scenario = "silent") {
 }
 const first = "id:inspirationCard0 >> ",
   second = "id:inspirationCard1 >> ";
+test("实际缺少自动输出组件时显示补齐建议，不被检查工具的多项缺失覆盖", async () => {
+  const a = await view("sink");
+  await a.press(first + "播放语音");
+  await a.wait(180);
+  const text = a.texts().join("");
+  expect(text.includes("缺少自动音频输出组件")).toBe(true);
+  expect(text.includes("gst-plugins-good")).toBe(true);
+  expect(text.includes("wavparse")).toBe(false);
+  expect(a.shows(first + "播放语音")).toBe(true);
+});
 test("无进度按启动时限反馈，失败后可重试，不依赖检查器发现解码器", async () => {
   const a = await view("retry");
   await a.press(first + "播放语音");

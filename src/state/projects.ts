@@ -6,7 +6,7 @@ import type { Session } from "./session";
 import type { Desktop } from "../persistence/ports";
 
 export function createProjects(
-  { b, ready, failed, edit, data }: Session,
+  { b, ready, failed, edit, data, canChangeBook }: Session,
   disk: Desktop,
   busy: Signal<boolean>,
 ) {
@@ -49,7 +49,7 @@ export function createProjects(
     }
   }
   function add(project: ReturnType<Session["b"]>) {
-    if (!staged().includes(project) || busy() || !ready() || failed()) return;
+    if (!staged().includes(project) || busy() || !ready() || failed() || !canChangeBook()) return;
     reset();
     edit(() => {
       project.studySource = true;

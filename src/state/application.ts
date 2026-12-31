@@ -72,6 +72,7 @@ export function createApplication(
   layout: "portable" | "desktop" = "portable",
 ) {
   const toast = createToasts();
+  disk = { ...disk, audioWarning: text => toast.show("voiceRelease", text, "warning") };
   const { diagnostic, restore, ...remote } = createRemote(disk.credentials,
     message => toast.show("modelCredentials", message, "warning"));
   const session = createSession(disk, restore);
@@ -164,6 +165,8 @@ export function createApplication(
     session,
     navigation,
   );
+  const sparks = createSparks(session, disk, services.runLocal, assistant.model,
+    (): boolean => closing.busy() || !!closing.warning());
   const closing = createClosing(
     session,
     () => {
@@ -180,10 +183,13 @@ export function createApplication(
       await paper.position.drain();
       await reading.drain();
       await promptFiles.drain();
+      await sparks.drain();
     },
     snapshots.supported ? snapshots.exit : undefined,
     disk.restart,
     studio.breakdown.resumeAfterCancelledClose,
+    sparks.media.recording.prepareExit,
+    sparks.exitDraft,
   );
   const desk = createDesk(session, navigation);
   const appearance = createAppearance(session, disk, services.sound);
@@ -326,7 +332,7 @@ export function createApplication(
     bookSearch: createBookSearch(session,disk,ports.searchBooks),
     memoryReview: createMemoryReview(session, () => studio.busy() || !!studio.preview() ||
       !!studio.agent.preview() || workflow.busy() || queue.busy() || !!remote.pending() || closing.busy()),
-    sparks: createSparks(session, disk, services.runLocal, assistant.model),
+    sparks,
     workflow,
     plans: createPlans(
       session,
@@ -345,9 +351,12 @@ export function createApplication(
       artist.rememberCover,
     ),
     closing,
-    leave: () => {
-      if (closing.canLeave()) win.close();
-      else closing.cancel();
+    leave: async () => {
+      const allowed = closing.confirmLeave();
+      if (!allowed) return;
+      // A failed ownership check keeps the file. Never block an explicit exit.
+      await sparks.abandon(allowed).catch(() => {});
+      if (allowed()) win.close();
     },
     panes: createPanes(disk, session, navigation),
     studio,

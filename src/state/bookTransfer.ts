@@ -326,6 +326,7 @@ export function createBookTransfer(session: Session, disk: Desktop) {
           .map((v) => v.title);
         item.index = 0;
       }
+      if (session.untouched() && !session.canChangeBook()) return;
       session.edit(() => {
         const library = session.data();
         if (session.untouched()) {

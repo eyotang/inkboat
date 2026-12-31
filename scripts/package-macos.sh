@@ -14,6 +14,8 @@ test -f "$runtime/pi/dist/bundle/index.js"
 target=$(node scripts/mac-target.mjs)
 (cd "$target" && nsh package --target macos --out "$out")
 app="$out/InkBoat.app"
+plutil -replace NSMicrophoneUsageDescription -string '仅在你点击麦克风录音后录制本地语音，供试听并随灵感保存。' "$app/Contents/Info.plist"
+plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist" >/dev/null
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$(node --input-type=module -e 'import {bundledVersion} from "./src/core/release.ts";console.log(bundledVersion)')" || { echo "应用版本与更新面板不一致"; exit 1; }
 test "$(plutil -extract CFBundleName raw "$app/Contents/Info.plist")" = InkBoat
 for locale in zh-Hans zh-Hant; do

@@ -94,7 +94,7 @@ function Compose(p: Layout) {
             "w-[98px] h-[38px] items-center justify-center rounded-md shadow-md hover:opacity-85" +
             feedback
           }
-          style={{ backgroundColor: palette(p.app).accent }}
+          style={{ backgroundColor: palette(p.app).accent, opacity: s.media.working() ? 0.5 : 1 }}
           disabled={s.media.working()}
           onPress={submit}
         >
@@ -565,6 +565,7 @@ export function Inspiration(p: Props) {
   cleanup(app.sparks.media.invalidate);
   cleanup(
     app.closing.beforeLeave(() => {
+      if (!app.sparks.media.recording.leave()) return false;
       m.finish();
       return true;
     }),

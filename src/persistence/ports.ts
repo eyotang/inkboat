@@ -18,6 +18,18 @@ export interface Disk {
 }
 type Mode = "normal" | "maximized" | "fullScreen";
 export interface Desktop extends Disk {
+  // Only a newly created, still identical attachment may be retracted.
+  writeSpark?(id: string, bytes: Uint8Array): Promise<((valid: () => boolean) => Promise<void>) | undefined>;
+  memorySpeech?: import("../core/speechPlayer").MemorySpeech;
+  audioWarning?(text: string): void;
+  sparkOutput?: import("../core/sparkAudio").PcmPort;
+  microphone?: {
+    begin(): number;
+    read(id: number): Uint8Array;
+    stop(id: number): void;
+    // Revoke and check release: 0 pending, 1 closed, 5 unconfirmed, 6 reset error after close.
+    cancel(id: number): number;
+  };
   scanStudy?: import("../core/studyScan").Scan;
   flushConfig?(): Promise<void>;
   cli?: import("../core/cliModels").CliBridge;
@@ -97,7 +109,7 @@ export interface Desktop extends Disk {
     rate: number,
     volume: number,
     progress?: (seconds: number) => void,
-  ): { done: Promise<boolean>; stop(): void };
+  ): { done: Promise<boolean>; stop(): void; receipt?(): import("../core/speechPlayer").SpeechReceipt; failure?(): number; released?(): boolean };
   scale(scale: number | "system"): void;
   scheme(theme: "system" | "light" | "dark"): void;
   window(): { contentWidth?(): number | undefined; close(): void; mode(): Mode; set(mode: Mode): void };

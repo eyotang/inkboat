@@ -18,9 +18,14 @@ desktop.playSpeech = (_audio, _rate, _volume, progress) => {
   const n = ++sequence;
   let timer: ReturnType<typeof setInterval> | undefined;
   let elapsed = 0;
-  let stopped = false;
+  let stopped = false, failure = 0;
   void desktop.storage.getItem("scenario").then((mode) => {
     if (stopped) return;
+    if (mode === "sink") {
+      failure = 3;
+      complete(false);
+      return;
+    }
     timer = setInterval(() => {
       elapsed++;
       progress?.(mode === "long" || (mode === "retry" && n > 1) ? elapsed : 0);
@@ -34,6 +39,7 @@ desktop.playSpeech = (_audio, _rate, _volume, progress) => {
   });
   return {
     done,
+    failure: () => failure,
     stop() {
       stopped = true;
       clearInterval(timer);

@@ -456,6 +456,10 @@ AI 调用记录沿用 Nex 的分层思路。核心层 `records` 负责筛选、�
 
 ## 全库灵感与作品速记
 
+[灵感录音](src/state/sparkRecording.ts)通过桌面端口按需打开[本机输入](ext/inkboat-voice/src/lib.rs)。每次点击产生独立会话。读取只返回状态和新增的单声道 16 kHz PCM16，结束帧等原生设备释放后才发出。[音量与封装](src/core/sparkRecording.ts)每累计 640 个采样计算一次均方根，强声立即抬升，较弱帧逐步衰减。计时、波形和 WAV 使用同一份音频，空轮询不推进时间。
+
+录音期间沿用 [sparkTransfer](src/state/sparkTransfer.ts) 的附件互斥和作品、修订校验。取消、离页、切书及关窗使会话失效。重录成功前保留上一段录音。达到 4 MiB 自动停止并留作草稿。明确保存后走 [sparkStore](src/persistence/sparkMedia.ts) 的指纹校验、原子写入与回读，文件和卡片结构沿用原有格式。
+
 沿用 Nex 的窗口状态与视图分工。每个窗口在 [application](src/state/application.ts) 创建一份 [quickNote](src/state/quickNote.ts)。首页、[素材页](src/state/inspiration.ts)和[写作侧栏](src/state/inspirationPanel.ts)各自维护编辑状态和筛选条件，共享书库对象与 [inspiration](src/core/inspiration.ts) 的标签、排序及更新规则。
 
 - 旧库缺失 `Library.inspirations` 时补空集合。原作品的卡片与 `syncJot` 留在原处。聚合查询使用原对象，更新时按归属写入，防止同名作品串写。首页开始编辑时保存原对象和原文，若另一面板已改动同一条则另存为新灵感。

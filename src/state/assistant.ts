@@ -234,6 +234,7 @@ export function createAssistant(
     const run = activeRun();
     if (!result || !ready() || !run || run.applied || !b().runs?.includes(run))
       return;
+    if (!session.canChangeBook()) return;
     edit(() => {
       run.applied = true;
       data().index =

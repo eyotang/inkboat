@@ -49,12 +49,14 @@ export function createCatalog(
       target.set(owner);
       return;
     }
+    if (!session.canChangeBook()) return;
     edit(() => recycle(data(), owner));
     target.set(null);
     message.set("已移入回收站");
     filter.set("");
   }
   function restore(i: number) {
+    if (!session.canChangeBook()) return;
     edit(() => bringBack(data(), i));
     target.set(null);
     message.set("已恢复作品");
@@ -145,6 +147,7 @@ export function createCatalog(
   }
   function recycleBook(item: ReturnType<typeof b>) {
     if (!data().books.includes(item) || session.untouched()) return;
+    if (item === b() && !session.canChangeBook()) return;
     edit(() => {
       recycle(data(), item);
     });
