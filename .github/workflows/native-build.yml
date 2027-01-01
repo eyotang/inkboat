@@ -105,19 +105,60 @@ jobs:
       - name: Windows unattended installation
         if: runner.os == 'Windows'
         run: |
+          function Assert-NoInkBoat {
+            if ([Diagnostics.Process]::GetProcessesByName('砚舟').Length) { throw 'Another InkBoat instance is running' }
+          }
+
+          function Assert-InkBoatWindow([string]$variant, [string]$exe) {
+            $exe = (Resolve-Path -LiteralPath $exe).ProviderPath
+            $dir = [IO.Path]::GetDirectoryName($exe)
+            if (!(Test-Path -LiteralPath "$dir\nsh\bundle.nshc" -PathType Leaf)) { throw "$variant missing bundle" }
+            Assert-NoInkBoat
+
+            $start = [Diagnostics.ProcessStartInfo]::new($exe)
+            $start.UseShellExecute = $false
+            $start.WorkingDirectory = $dir
+            foreach ($key in 'APPDATA','LOCALAPPDATA','USERPROFILE','TEMP','TMP') {
+              $start.Environment[$key] = [IO.Directory]::CreateDirectory("$root\$variant\$key").FullName
+            }
+            $app = [Diagnostics.Process]::Start($start)
+            try {
+              if (!$app.WaitForInputIdle(30000)) { throw "$variant window not ready" }
+              if ($app.WaitForExit(5000)) { throw "$variant exited early" }
+              $app.Refresh()
+              if ($app.HasExited -or $app.MainWindowHandle -eq 0) { throw "$variant has no application window" }
+              $image = [IO.Path]::GetFullPath($app.MainModule.FileName)
+              if (![StringComparer]::OrdinalIgnoreCase.Equals($image, $exe)) { throw "$variant wrong process image" }
+              Write-Host "$variant image and window verified (PID $($app.Id))"
+            } catch {
+              if ($app.HasExited) { throw "$variant exited early with code $($app.ExitCode)" }
+              throw
+            } finally {
+              try {
+                if (!$app.HasExited) { $app.Kill() }
+              } finally {
+                if (!$app.WaitForExit(10000)) { throw "$variant failed to stop (PID $($app.Id))" }
+                Write-Host "$variant stopped (PID $($app.Id), exit $($app.ExitCode))"
+                $app.Dispose()
+              }
+            }
+          }
+
+          Assert-NoInkBoat
+          $root = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))).FullName
           $setup = (Get-ChildItem release-assets/*-setup.exe).FullName
           $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
-          $dir = "$env:LOCALAPPDATA\Programs\砚舟"
-          if (!(Test-Path "$dir\nsh\bundle.nshc")) { throw "No bundle" }
-          $app = Start-Process "$dir\砚舟.exe" -PassThru
-          if (!$app.WaitForInputIdle(30000)) { throw 'Window not ready' }
-          Start-Sleep 5
-          $app.Refresh()
-          if ($app.HasExited -or $app.MainWindowHandle -eq 0) { throw 'No application window' }
-          $app.Kill()
-          Expand-Archive -Path (Get-ChildItem release-assets/*portable.zip).FullName -DestinationPath .tools/portable
-          if (!(Get-ChildItem .tools/portable -Recurse -Filter 砚舟.exe)) { throw 'No portable executable' }
+          Assert-InkBoatWindow 'installed' "$env:LOCALAPPDATA\Programs\砚舟\砚舟.exe"
+
+          $zip = @(Get-ChildItem release-assets/*portable.zip -File)
+          if ($zip.Count -ne 1) { throw 'Expected one portable ZIP' }
+          $unpacked = "$root\unpacked"
+          Expand-Archive -LiteralPath ($zip[0].FullName) -DestinationPath $unpacked
+          if (Get-ChildItem -LiteralPath $unpacked -Recurse -Force -Attributes ReparsePoint) { throw 'Portable archive contains links' }
+          $files = @(Get-ChildItem -LiteralPath $unpacked -Recurse -Force -File -Filter '砚舟.exe')
+          if ($files.Count -ne 1) { throw 'Expected one portable executable' }
+          Assert-InkBoatWindow 'portable' ($files[0].FullName)
       - name: Build Omarchy with mandatory PipeWire observation
         if: runner.os == 'Linux'
         env:
