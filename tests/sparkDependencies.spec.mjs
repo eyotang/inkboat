@@ -47,9 +47,9 @@ test(
     const root = mkdtempSync(join(tmpdir(), "inkboat-gst-")),
       bin = join(root, "bin");
     mkdirSync(bin);
-    const run = (mode) =>
+    const run = (mode, locale = "C") =>
       spawnSync("/bin/sh", ["packaging/install.sh", "--check-audio"], {
-        env: { PATH: bin, HOME: root, MODE: mode },
+        env: { PATH: bin, HOME: root, MODE: mode, LC_ALL: locale },
         encoding: "utf8",
       });
     writeFileSync(join(bin, "dirname"), "#!/bin/sh\necho packaging\n", {
@@ -73,7 +73,7 @@ esac
 `,
       { mode: 0o755 },
     );
-    const owned = run("owned");
+    const owned = run("owned", process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8");
     assert.equal(owned.status, 1);
     assert.match(owned.stderr, /未检测到 appsink，/);
     assert.doesNotMatch(owned.stderr, /autoaudiosink|wavparse/);

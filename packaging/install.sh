@@ -31,7 +31,7 @@ check_audio() {
     missing="$missing $element"
   done
   if [ -n "$missing" ]; then
-    echo "检查工具未检测到$missing，部分 WAV 或 MP3 可能无声。请补齐 gst-plugins-base 和 gst-plugins-good 后重试。" >&2
+    echo "检查工具未检测到${missing}，部分 WAV 或 MP3 可能无声。请补齐 gst-plugins-base 和 gst-plugins-good 后重试。" >&2
   fi
   if [ -n "$problem" ]; then
     echo "$problem" >&2
