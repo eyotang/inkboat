@@ -9,20 +9,38 @@ export function validMedia(m: SparkMedia) {
     (m.type === "图片" || m.type === "语音");
 }
 
-export function voice(bytes: Uint8Array): SpeechAudio {
+export function voice(bytes: Uint8Array): SpeechAudio & { pcm16k?: boolean } {
   const tag = (at: number, s: string) => [...s].every((c,i) => bytes[at+i] === c.charCodeAt(0));
   if (bytes.length > mediaLimit || bytes.length < 32) throw Error("录音长度异常");
   if (tag(0, "RIFF") && tag(8, "WAVE")) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    let pcm = false;
-    for (let i = 12; i + 8 <= bytes.length;) {
-      const n = view.getUint32(i + 4, true);
-      if (i + 8 + n > bytes.length) break;
-      if (tag(i, "fmt ") && n >= 16)
-        pcm = view.getUint16(i + 8, true) === 1 && [1,2].includes(view.getUint16(i + 10, true));
-      if (pcm && n && tag(i, "data")) return { format:"wav", bytes };
-      i += 8 + n + (n % 2);
+    const u16 = (i: number) => view.getUint16(i, true);
+    const u32 = (i: number) => view.getUint32(i, true);
+    if (u32(4) !== bytes.length - 8) throw Error("RIFF 长度异常");
+    let align = 0, data = 0, canonical = false;
+    for (let i = 12; i < bytes.length;) {
+      if (i + 8 > bytes.length) throw Error("WAV 块头损坏");
+      const code = view.getUint32(i), n = u32(i + 4), end = i + 8 + n;
+      if (!code) throw Error("WAV 块标识异常");
+      if (end > bytes.length) throw Error("WAV 块长度异常");
+      if (code === 0x666d7420) { // "fmt "
+        if (align || n < 16 || n === 17 || (n >= 18 && u16(i + 24) > n - 18) ||
+            u16(i + 8) !== 1) throw Error("WAV 编码异常");
+        const channels = u16(i + 10), rate = u32(i + 12), bits = u16(i + 22);
+        align = u16(i + 20);
+        if (![1, 2].includes(channels) || !rate || !bits ||
+            align !== channels * Math.ceil(bits / 8) || u32(i + 16) !== rate * align)
+          throw Error("PCM 参数异常");
+        canonical = i === 12 && n === 16 && channels === 1 && rate === 16000 && bits === 16;
+      } else if (code === 0x64617461) { // data
+        if (!align || data || !n || n % align) throw Error("PCM 帧异常");
+        data = n;
+        canonical = canonical && i === 36 && end === bytes.length;
+      }
+      // Other PCM WAVs may have ancillary chunks and word padding.
+      i = end + (n % 2);
     }
+    if (data) return { format: "wav", bytes, pcm16k: canonical };
   } else {
     let i = 0;
     if (tag(0, "ID3"))

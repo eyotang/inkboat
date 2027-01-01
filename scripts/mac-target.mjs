@@ -55,6 +55,7 @@ manifest.version = bundledVersion;
 manifest.dependencies = {
   "inkboat-native": { path: "ext/inkboat-native" },
   "inkboat-updater": { path: "ext/inkboat-updater" },
+  "inkboat-voice": { path: "ext/inkboat-voice" },
 };
 writeFileSync(join(dir, "nsh.json"), JSON.stringify(manifest, null, 2) + "\n");
 console.log(dir);

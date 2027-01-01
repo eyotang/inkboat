@@ -4,6 +4,19 @@
 
 - Node 测试放在 `tests/*.spec.mjs`，运行 `node --test tests/*.spec.mjs`。NSH 界面测试和模拟窗口放在 `tests/nsh/`，运行 `bash scripts/test-nsh.sh`。原生测试模板放在 `tests/`，不在根目录新增测试文件。
 
+### 本地录音的合成测试
+
+在空白临时工作区用 Node 26、NSH 0.10.1 和当前主机的 Rust 工具链运行以下检查。测试不需要真实书库、麦克风或扬声器。
+
+```sh
+node --test --test-concurrency=1 tests/sparkRecording.spec.mjs tests/sparkMedia.spec.mjs tests/voicePlayback.spec.mjs
+cargo test --locked -j 1 --manifest-path ext/inkboat-voice/Cargo.toml
+nsh test tests/nsh/Recording.test.tsx
+nsh test tests/nsh/SparkScope.test.tsx
+```
+
+Rust 在工作线程边界注入采样，覆盖会话释放、过期授权、无输入超时和容量限制。[NSH 夹具](../tests/nsh/RecordingHarness.tsx)注入先静音、再轻声、再强声、最后回到静音的合成 PCM，播放器只记录收到的音频摘要。重开测试核对保存前后的摘要。Node 还在独立进程中读取临时附件，验证文件内容及损坏检测。这些检查不验证系统授权、实际设备和扬声器出声。
+
 ## 顶部 Toast
 
 - 保存、复制、删除等操作的短反馈统一调用 [app.toast.show](../src/state/toasts.ts)，传入稳定的功能 ID、消息和可选的 `success` 或 `warning`。已有响应式消息可用 `app.toast.bind` 绑定。避免在底栏、侧栏或按钮旁重复显示同一提示。

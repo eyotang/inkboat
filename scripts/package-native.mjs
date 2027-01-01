@@ -90,11 +90,14 @@ function desktop(tmp, windows) {
   const target = windows ? "windows" : "linux";
   const manifest = structuredClone(config);
   manifest.version = version;
-  const bridge = "ext/inkboat-updater";
-  cpSync(join(root, bridge), join(stage, bridge), {
-    recursive: true, filter: path => basename(path) !== "target",
-  });
-  manifest.dependencies = { "inkboat-updater": { path: bridge } };
+  manifest.dependencies = {};
+  for (const name of ["inkboat-updater", "inkboat-voice"]) {
+    const path = "ext/" + name;
+    cpSync(join(root, path), join(stage, path), {
+      recursive: true, filter: file => basename(file) !== "target",
+    });
+    manifest.dependencies[name] = { path };
+  }
   manifest.icon = { [target]: config.icon.macos };
   if (windows) delete manifest.capabilities.process;
   else manifest.capabilities.process.execute = [
@@ -176,8 +179,9 @@ Architecture: amd64
 Section: editors
 Priority: optional
 Maintainer: InkBoat <eyotang@users.noreply.github.com>
-Depends: libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, sqlite3
-Recommends: gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, poppler-utils, tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng, antiword
+Pre-Depends: libasound2t64
+Depends: libgtk-4-1 (>= 4.14), libwebkitgtk-6.0-4, libglib2.0-0t64, sqlite3
+Recommends: libpipewire-0.3-0t64, libgstreamer-plugins-base1.0-0, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, poppler-utils, tesseract-ocr, tesseract-ocr-chi-sim, tesseract-ocr-eng, antiword
 Description: 砚舟 — desktop writing workspace
 `,
   );

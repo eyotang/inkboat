@@ -46,7 +46,7 @@ export type RestoreReport = ReturnType<typeof importArchive>["items"] & {
 };
 
 export function createExchange(
-  { data, b, ready, edit, repo, previousPath, provenance, untouched }: Session,
+  { data, b, ready, edit, repo, previousPath, provenance, untouched, canChangeBook }: Session,
   { message, buffer }: Navigation,
   disk: Desktop,
   positions: ReturnType<typeof createWritingPosition>,
@@ -63,6 +63,7 @@ export function createExchange(
   async function append() {
     if (!ready()) return;
     try {
+      if (!canChangeBook()) return;
       const imported = readTransfer(buffer());
       edit(() => {
         appendLibrary(data(), imported);
@@ -280,6 +281,7 @@ export function createExchange(
       confirmReplace.set(true);
       return;
     }
+    if (!canChangeBook()) return;
     zipBusy = true;
     let safety = "", savedPath = "";
     let finishFonts: Awaited<ReturnType<typeof fonts.prepare>> | undefined;
@@ -368,6 +370,7 @@ export function createExchange(
           ? await promptFiles.plan({},true,next.promptEdits,data().promptEdits)
           : undefined;
       if (id !== repo.current()) throw Error();
+      if (!canChangeBook()) return;
       const raw = repo.serialize(next);
       restoringArchive.set(true);
       ready.set(false);

@@ -1,5 +1,6 @@
 import { signal } from "nsh";
-import { diagnoseVoice, monitorVoice } from "../core/sparkAudio";
+import { sparkRecording } from "./sparkRecording";
+import { awaitOutput, diagnoseVoice, monitorVoice, playbackIssue, playPcm, outputReviews, type OutputReview, type VoicePlayer } from "../core/sparkAudio";
 import { sparkDrop, dropTip, type SparkDrop } from "../core/sparkDrop";
 import { bookLabel } from "../core/identity";
 import { newInspiration } from "../core/inspiration";
@@ -22,17 +23,19 @@ export function sparkTransfer(
   disk: Desktop,
   session: Session,
   message: (s: string) => void,
+  closing: () => boolean = () => false,
+  localWarning?: (text: string) => () => void,
 ) {
   const store = sparkStore(disk);
   const pending = signal<
-    { type: SparkMedia["type"]; bytes: Uint8Array } | undefined
+    { type: SparkMedia["type"]; bytes: Uint8Array; recorded?: boolean } | undefined
   >(undefined);
   const draftTag = signal("");
   const preview = signal(""),
     working = signal(false),
     playing = signal(false);
   const target = signal<Card | SparkMedia | "draft" | null>(null);
-  const started = signal(false);
+  const started = signal(false), silentRoute = signal(false);
   const playingFor = (card?: Card) =>
     playing() && target() === (card ?? "draft");
   function detach(card: Card) {
@@ -41,31 +44,86 @@ export function sparkTransfer(
   const generation = signal(0);
   let playId = 0,
     playback: ReturnType<typeof monitorVoice> | undefined;
+  // Shared by PCM and the memory-backed media player. A failed release
+  // remains latched. Only the latest request may continue after this barrier.
+  let release: Promise<string> | undefined;
+  let waitingForMic = false;
+  let ownerCheck: ReturnType<typeof setTimeout> | undefined;
+  let stopping = false, lockedOutput = "";
+  const stoppingText = "正在停止语音，请稍后再切换作品";
+  let dismissWarning: (() => void) | undefined;
+  function warn(text: string) {
+    if (!disk.audioWarning) {
+      if (localWarning) dismissWarning = localWarning(text);
+      else message(text);
+      return;
+    }
+    // The window forwards toast.show. A void-only host cannot prove
+    // ownership, so never send a blanket clear to the shared channel.
+    const handle: unknown = disk.audioWarning(text);
+    dismissWarning = handle && typeof handle === "object" && "dismissIfCurrent" in handle &&
+      typeof handle.dismissIfCurrent === "function" ? handle.dismissIfCurrent as () => void : undefined;
+  }
+  function clearWarning() {
+    const dismiss = dismissWarning;
+    dismissWarning = undefined;
+    dismiss?.();
+  }
+  function allowBookChange() {
+    if (!release) return true;
+    const alreadyStopping = stopping;
+    stop();
+    if (!disk.audioWarning || alreadyStopping || !stopping) warn(lockedOutput || stoppingText);
+    return false;
+  }
   function stop() {
     playId++;
+    waitingForMic = false;
+    clearTimeout(ownerCheck);
+    if (playback && release && !stopping && !lockedOutput) {
+      stopping = true;
+      if (disk.audioWarning) warn(stoppingText);
+    }
     playback?.stop();
     playback = undefined;
     playing.set(false);
     target.set(null);
     started.set(false);
+    silentRoute.set(false);
   }
   function invalidate() {
+    if (recording.processing()) return;
     generation.update((n) => n + 1);
+    recording.cancel();
     stop();
-    working.set(false);
+    if (recording.phase() !== "releasing") working.set(false);
   }
   function removeAttachment() {
+    if (recording.processing()) return;
     invalidate();
     pending.set(undefined);
     preview.set("");
   }
-  function reset() {
-    removeAttachment();
+  function reset(parked = false) {
+    if (parked) {
+      generation.update((n) => n + 1);
+      stop();
+      pending.set(undefined);
+      preview.set("");
+    } else {
+      recording.cancel();
+      removeAttachment();
+    }
     draftTag.set("");
   }
   function restore(file: NonNullable<ReturnType<typeof pending>>) {
     stop();
-    preview.set(mediaURL(file.type, file.bytes));
+    // The player consumes PCM bytes directly. Avoid retaining a second,
+    // base64-encoded copy of each recording in the draft.
+    if (file.type === "语音") {
+      voice(file.bytes);
+      preview.set("");
+    } else preview.set(mediaURL(file.type, file.bytes));
     pending.set(file);
   }
   function guard() {
@@ -73,6 +131,43 @@ export function sparkTransfer(
       rev = generation();
     return () =>
       book === session.b() && book.localBookId === id && rev === generation() && session.ready();
+  }
+  const recording = sparkRecording(
+    disk.microphone,
+    working,
+    () => {
+      const file = pending();
+      const current = guard();
+      if (file && !file.recorded) return () => false;
+      stop();
+      return () => current() && file === pending();
+    },
+    bytes => restore({ type: "语音", bytes, recorded: true }),
+    message,
+  );
+  async function begin() {
+    if (closing() || working()) return;
+    if (release) {
+      stop();
+      const id = playId, current = guard(), file = pending();
+      waitingForMic = true;
+      const problem = await release;
+      if (!waitingForMic || id !== playId) return;
+      waitingForMic = false;
+      if (!current() || file !== pending() || closing()) return;
+      if (problem) return warn(problem);
+    }
+    if (!closing() && !working()) recording.begin();
+  }
+  function prepareExit() {
+    stop();
+    const input = recording.prepareExit();
+    if (!release) return input;
+    const review = outputReviews.get(session.repo);
+    return Promise.all([input, release]).then(([mic, output]) => {
+      if (review) review.exitFromOutput = !mic && !!output;
+      return mic || output;
+    });
   }
   type Draft = ReturnType<typeof signal<string>>;
   async function drop(event: SparkDrop, draft: Draft) {
@@ -149,7 +244,7 @@ export function sparkTransfer(
   async function play(m?: SparkMedia, card?: Card) {
     const next = card ?? m ?? "draft";
     if (playing() && target() === next) return stop();
-    if (working()) return;
+    if (working() || closing()) return;
     stop();
     const current = guard(),
       id = ++playId;
@@ -158,21 +253,112 @@ export function sparkTransfer(
     playing.set(true);
     message("");
     try {
+      const previous = release && await release;
+      if (!live() || working() || closing()) return;
+      if (previous) return warn(previous);
+      if ((m ?? pending())?.type !== "语音") return;
       const bytes = m ? await store.read(m) : pending()?.bytes;
-      if (!live() || !bytes) return;
+      if (!live() || !bytes || working() || closing()) return;
       const audio = voice(bytes);
-      // The native player decides whether a clip plays. Inspection is
-      // diagnostic only and cannot veto a custom decoder.
-      playback = monitorVoice(
-        (progress) => disk.playSpeech!(audio, 1, 1, progress),
+      const output = disk.sparkOutput;
+      const direct = audio.pcm16k && output;
+      let player: VoicePlayer | undefined;
+      // Check for invalidation even when no book command ran (for example,
+      // an in-place ID change). The worker can signal a fault before NULL.
+      function checkOwner() {
+        if (id !== playId) return;
+        if (!current()) return stop();
+        const issue = playbackIssue(player);
+        if (issue?.interrupted) {
+          // A bus error can precede a stuck NULL call. Arm the normal stop
+          // deadline now, without treating the error as a release receipt.
+          stop();
+          message(issue.text);
+          return;
+        }
+        silentRoute.set(player?.silentRoute?.() === true);
+        ownerCheck = setTimeout(checkOwner, 100);
+      }
+      if (output || disk.memorySpeech) checkOwner();
+      const monitor = playback = monitorVoice(
+        progress => player = direct
+          ? playPcm(direct, bytes, progress)
+          : disk.playSpeech!(audio, 1, 1, progress),
         () => {
           if (live()) started.set(true);
         },
       );
-      const result = await playback.done;
-      if (!live() || result === "end" || result === "cancelled") return;
+      // Install immediately, before the first await: even two clicks in
+      // one turn must wait for the very same close/dispose receipt.
+      const barrier = player && (output || player.released) ? monitor.done.then(() => awaitOutput(player!)) : undefined;
+      if (barrier) {
+        const review: OutputReview = { recovered: false };
+        outputReviews.set(session.repo, review);
+        release = barrier;
+        void barrier.then(problem => {
+          if (release !== barrier) return;
+          lockedOutput = problem;
+          if (!problem) {
+            outputReviews.delete(session.repo);
+            release = undefined;
+            if (stopping) clearWarning();
+          }
+          stopping = false;
+          if (problem && player?.confirmedRelease) {
+            // Keep the original barrier resolved with its error. Already
+            // queued play/record intents must fail even if proof races them.
+            // Both are already-published promises, never poll a second time.
+            // done=false is normal for cancellation; rejection is not.
+            const owner = player;
+            void Promise.all([player.confirmedRelease, player.done]).then(([ok]) => {
+              if (ok !== true || release !== barrier || outputReviews.get(session.repo) !== review) return;
+              try {
+                if (owner.failure && owner.failure() !== 0) return;
+              } catch { return; }
+              outputReviews.delete(session.repo);
+              release = undefined;
+              lockedOutput = "";
+              review.recovered = true;
+              clearWarning();
+              review.update?.();
+            }, () => { /* Rejected evidence leaves the fence in place. */ });
+          }
+          // A stop can also cancel the request queued behind this barrier.
+          // Report via the window, without touching a different book’s draft.
+          if (problem && !live()) {
+            const warning = (playbackIssue(player)?.text ?? "") + problem;
+            if (disk.audioWarning || current()) warn(warning);
+          }
+        });
+      }
+      const result = await monitor.done;
+      const locked = barrier && await barrier;
+      if (!live()) {
+        // A plain stop still needs to surface a failed drop or close. A
+        // superseding request owns its own message and release check.
+        const problem = player?.problem?.();
+        if (!locked && problem && current() && id + 1 === playId && result === "cancelled") message(problem);
+        return;
+      }
+      const issue = playbackIssue(player);
+      if (locked) return warn((issue?.text ?? "") + locked);
+      if (result === "end" || result === "cancelled") return;
       playback = undefined;
       playing.set(false);
+      const detail = player?.problem?.();
+      if (detail) return message(detail);
+      if (direct) {
+        message(result === "failed"
+          ? "语音输出失败，请检查默认音频输出"
+          : "语音输出超时，请检查默认音频输出后重试");
+        return;
+      }
+      if (issue && (!issue.inspect || !disk.voiceCheck)) return message(issue.text);
+      if (disk.memorySpeech && !disk.voiceCheck)
+        return message(result === "startup" || result === "stalled"
+          ? "语音播放超时，已停止，请检查音频输出后重试"
+          : "语音播放失败，请检查音频格式和输出设备");
+      // Diagnose the decoder route only. Never try a second player.
       const reason = disk.voiceCheck
         ? await diagnoseVoice(() => disk.voiceCheck!(audio.format))
         : "";
@@ -183,16 +369,17 @@ export function sparkTransfer(
           : result === "stalled"
             ? "语音播放中断，进度已停止。"
             : "语音播放失败。";
-      message(problem + (reason || "请检查音频设备或重新导入。"));
+      const advice = issue ? "请检查 GStreamer 和音频输出。" : "请检查音频设备或重新导入。";
+      message((issue?.text ?? problem) + (reason || advice));
     } catch {
       if (live()) message("无法读取语音，请重新导入");
     } finally {
-      if (live()) stop();
+      if (id === playId) stop();
     }
   }
   async function persist() {
     const m = pending();
-    return m && store.put(m.type, m.bytes);
+    return m && session.repo.stageAttachment(() => store.put(m.type, m.bytes));
   }
   async function image(m: SparkMedia) {
     return mediaURL("图片", await store.read(m));
@@ -449,6 +636,19 @@ export function sparkTransfer(
   }
   return {
     working,
+    recording: {
+      ...recording,
+      begin,
+      cancel() {
+        if (waitingForMic) stop();
+        recording.cancel();
+      },
+      leave() {
+        if (waitingForMic) stop();
+        return recording.leave();
+      },
+      prepareExit,
+    },
     guard,
     pending,
     preview,
@@ -463,6 +663,8 @@ export function sparkTransfer(
     stop,
     playing,
     playingFor,
+    silentRoute,
+    allowBookChange,
     detach,
     started,
     image,
@@ -470,5 +672,7 @@ export function sparkTransfer(
     reclaim,
     pocket,
     persist,
+    confirm: store.confirm,
+    discard: store.discard,
   };
 }

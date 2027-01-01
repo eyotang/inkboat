@@ -25,6 +25,7 @@ export function createSession(disk: Disk, restoreKeys?: () => Promise<void>) {
   // detection independent from the author's commands.
   let prompts: PromptWorkspace | undefined;
   let policy: WritingAccess | undefined;
+  let bookGuard: (() => boolean) | undefined;
   const access: WritingAccess = {
     contentLocked: (c, b) => policy?.contentLocked(c, b) ?? false,
     actionLocked: (c, b) => policy?.actionLocked(c, b) ?? false,
@@ -143,6 +144,10 @@ export function createSession(disk: Disk, restoreKeys?: () => Promise<void>) {
     writePrompt(file: PromptFileDef) {
       void prompts?.write(file);
     },
+    // Consult synchronously before mutating selection or replacing the owner.
+    // Never defer the mutation: a late audio receipt cannot replay navigation.
+    bindBookGuard(check: () => boolean) { bookGuard = check; },
+    canChangeBook: () => bookGuard?.() ?? true,
     bindWritingAccess(value: WritingAccess) {
       policy = value;
     },

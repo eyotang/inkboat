@@ -17,8 +17,9 @@ import {
   monitorVoice,
   diagnoseVoice,
   audioUnknown,
+  audioTimeout,
 } from "../src/core/sparkAudio.ts";
-import { sweepSpeech, writeSpeech } from "../src/platform/speechFiles.ts";
+import { legacyCopies } from "../src/platform/speechFiles.ts";
 
 function host(t) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -88,7 +89,7 @@ test("诊断无响应或检查器抛错均不能声称缺插件", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const pending = diagnoseVoice(() => new Promise(() => {}));
   t.mock.timers.tick(1200);
-  assert.equal(await pending, audioUnknown);
+  assert.equal(await pending, audioTimeout);
   assert.equal(
     await diagnoseVoice(async () => {
       throw Error();
@@ -103,7 +104,7 @@ const day = 86400000;
 const mp3 = new Uint8Array([255, 251, 144, 100, ...new Uint8Array(413)]);
 const wav = wave(0.1, (t) => 0.1 * Math.sin(t * 2000));
 const marker = "inkboat-speech-v1";
-test("重开只回收本应用陈旧临时音频，避开原件、正文、其他实例和未知文件", async () => {
+test("重开只提示旧版音频，保留未知归属的文件与标记", async () => {
   const root = await folder(),
     now = Date.now(),
     old = new Date(now - 2 * day);
@@ -133,32 +134,27 @@ test("重开只回收本应用陈旧临时音频，避开原件、正文、其�
     const linked = await add(name());
     await symlink(file(source), file(linked + ".live"));
     await symlink(root, file("linked"));
-    await sweepSpeech(file("linked"), now);
+    assert.equal(await legacyCopies(file("linked"), now), false);
     assert.ok((await lstat(file(abandoned))).isFile());
   }
-  const expected = (await readdir(root))
-    .filter((n) => ![abandoned, long, dead].includes(n))
-    .sort();
-  await sweepSpeech(root, now);
-  await sweepSpeech(root, now);
+  const expected = (await readdir(root)).sort();
+  assert.equal(await legacyCopies(root, now), true);
+  assert.equal(await legacyCopies(root, now), true);
   assert.deepEqual((await readdir(root)).sort(), expected);
+  assert.deepEqual(new Uint8Array(await readFile(file(abandoned))), mp3);
+  assert.deepEqual(new Uint8Array(await readFile(file(long))), wav);
+  assert.equal(await readFile(file(dead), "utf8"), marker);
   assert.deepEqual(new Uint8Array(await readFile(file(source))), mp3);
-  assert.deepEqual(JSON.parse(await readFile(file(book), "utf8")), {
-    title: "原稿",
-  });
+  assert.equal(JSON.parse(await readFile(file(book), "utf8")).title, "原稿");
 });
-test("同实例仍在播放的临时文件和刷新标记均受保护，停止清理，不动替换内容", async (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
-  const root = await folder();
-  const active = await writeSpeech(root, { format: "mp3", bytes: mp3 });
-  t.mock.timers.tick(300000);
-  await sweepSpeech(root, Date.now() + day * 2);
-  assert.deepEqual(new Uint8Array(await readFile(active.path)), mp3);
-  assert.equal(await readFile(active.path + ".live", "utf8"), marker);
-  await active.release();
-  assert.deepEqual(await readdir(root), []);
-  const changed = await writeSpeech(root, { format: "wav", bytes: wav });
-  await writeFile(changed.path, "不能清理的新稿");
-  await changed.release();
-  assert.equal(await readFile(changed.path, "utf8"), "不能清理的新稿");
+test("短期与活跃标记不误报，超过一天的遗留副本仅报告", async () => {
+  const root = await folder(), file = join(root, name());
+  await writeFile(file, mp3);
+  assert.equal(await legacyCopies(root), false);
+  await utimes(file, new Date(100000), new Date(100000));
+  await writeFile(file + ".live", marker);
+  assert.equal(await legacyCopies(root), false);
+  assert.equal(await legacyCopies(root, Date.now() + 2 * day), true);
+  assert.deepEqual(new Uint8Array(await readFile(file)), mp3);
+  assert.equal(await readFile(file + ".live", "utf8"), marker);
 });

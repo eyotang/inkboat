@@ -31,6 +31,7 @@ export function decideCreation(session: Session, r: Run, fields?: unknown) {
   try {
     const next = parseCreationDraft({ entity: "book", fields });
     if (proposal.revision !== undefined) next.revision = proposal.revision;
+    if (!session.canChangeBook()) return "语音尚未停止，暂不能切换作品";
     const text = bookProposalText(next);
     session.edit(() => {
       applyCreationDraft(session.data(), next, book, Date.now());

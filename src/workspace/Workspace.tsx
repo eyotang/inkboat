@@ -14,7 +14,7 @@ import { WordLibraryPicker } from "../overlays/WordLibraryPicker";
 import { RequestReview } from "../overlays/RequestReview";
 import { SpeechReview } from "../overlays/SpeechReview";
 import wenkai from "../../assets/desk/LXGWWenKai-Regular.ttf";
-import { RescueCopy } from "../overlays/RescueCopy";
+import { ExitReview } from "../overlays/ExitReview";
 import { installPet } from "./PetAssets";
 import { bindShortcuts } from "../state/commands";
 import { Palette, SearchLayer } from "../overlays/Palette";
@@ -188,29 +188,6 @@ function Unlocked(p: { app: ApplicationState }) {
   return (
     <ChallengeStage app={p.app}>
       {!shelf() ? <Backdrop app={p.app} /> : null}
-      {p.app.closing.warning() ? (
-        <View class="gap-2 bg-[#fff2cc] p-2">
-          <Text class="text-[#854216]">{p.app.closing.warning()}</Text>
-          {hasFiles ? (
-            <View>
-              <Action label="另存应急备份" run={p.app.exchange.rescue} />
-              <Text class="text-[#854216]">
-                {p.app.exchange.rescueStatus()}
-              </Text>
-            </View>
-          ) : null}
-          <RescueCopy
-            label="展开当前全库 JSON"
-            raw={() => JSON.stringify(p.app.session.data())}
-          />
-          <View class="flex-row gap-2">
-            <Action label="继续编辑" run={p.app.closing.cancel} />
-            {p.app.closing.canLeave() ? (
-              <Action label="确认仍要关闭" run={p.app.leave} />
-            ) : null}
-          </View>
-        </View>
-      ) : null}
       {shelf() ? null : focus() ? (
         <Action
           label="退出专注"
@@ -383,6 +360,7 @@ function Unlocked(p: { app: ApplicationState }) {
         <SpeechReview review={p.app.reading.cloud.pending()!} />
       ) : null}
       <ToastHost app={p.app} notices={notices()} />
+      {p.app.closing.warning() ? <ExitReview app={p.app} /> : null}
     </ChallengeStage>
   );
 }

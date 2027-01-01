@@ -64,10 +64,12 @@ test(
     const run = (...args) =>
       execFileSync("sh", ["install.sh", ...args], {
         cwd,
-        env: { ...process.env, XDG_DATA_HOME: data },
+        env: { ...process.env, XDG_DATA_HOME: data, PATH: cwd + ":" + process.env.PATH },
         stdio: "pipe",
       });
     copyFileSync("packaging/install.sh", join(cwd, "install.sh"));
+    const ldd = join(cwd, "ldd");
+    writeFileSync(ldd, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     mkdirSync(join(cwd, "nsh"));
     mkdirSync(join(cwd, "Licenses"));
     writeFileSync(join(cwd, "local.inkboat.nsh.png"), "icon");
@@ -79,6 +81,13 @@ test(
     const keep = join(dir, "keep");
     writeFileSync(keep, "private");
     writeFileSync(join(cwd, "inkboat"), "second");
+    for (const failure of ["echo 'libasound.so.2 => not found'", "exit 1"]) {
+      writeFileSync(ldd, "#!/bin/sh\n" + failure + "\n");
+      assert.throws(() => run(), /未替换程序/);
+      assert.equal(readFileSync(file, "utf8"), "first");
+      assert.equal(readFileSync(keep, "utf8"), "private");
+    }
+    writeFileSync(ldd, "#!/bin/sh\nexit 0\n");
     run();
     assert.equal(readFileSync(file, "utf8"), "second");
     run("--uninstall");
@@ -88,5 +97,36 @@ test(
     assert.throws(() => run(), /Unmanaged/);
     assert.throws(() => run("--uninstall"), /Unmanaged/);
     assert.equal(readFileSync(file, "utf8"), "unmanaged");
+  },
+);
+
+test(
+  "Linux 打包核对实际链接时的 PipeWire 配置，检查声明和失败编译均不作证明",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const dir = temp(t);
+    function compile(name, strict, flags, compiler = "true") {
+      const proof = join(dir, name);
+      execFileSync("bash", [
+        "scripts/verify-voice-rustc.sh", compiler,
+        "--crate-name", "inkboat_voice", "--emit=dep-info,link",
+        "--check-cfg", "cfg(inkboat_pw)", "--check-cfg", "cfg(inkboat_require_pw)",
+        ...flags,
+      ], {
+        env: { ...process.env, CARGO_PKG_NAME: "inkboat-voice",
+          INKBOAT_EXPECT_STRICT: strict, INKBOAT_VOICE_PROOF: proof },
+        stdio: "pipe",
+      });
+      assert.ok(existsSync(proof));
+    }
+    const pw = ["--cfg", "inkboat_pw"];
+    const both = [...pw, "--cfg", "inkboat_require_pw"];
+    compile("ubuntu", "no", pw);
+    compile("omarchy", "yes", both);
+    assert.throws(() => compile("missing", "no", []), /Unexpected PipeWire/);
+    assert.throws(() => compile("weak", "yes", pw), /Unexpected PipeWire/);
+    assert.throws(() => compile("failed", "yes", both, "false"), /Command failed/);
+    for (const name of ["missing", "weak", "failed"])
+      assert.ok(!existsSync(join(dir, name)));
   },
 );

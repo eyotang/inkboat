@@ -29,14 +29,19 @@ export function createToasts() {
     timers.delete(id);
     rows.update((list) => list.filter((item) => item.id !== id));
   }
+  function show(id: "voiceRelease", message: string, tone?: Toast["tone"]): { dismissIfCurrent(): void } | void;
+  function show(id: string, message: string, tone?: Toast["tone"]): void;
   function show(id: string, message: string, tone?: Toast["tone"]) {
     if (!message) return dismiss(id);
     clearTimeout(timers.get(id));
-    rows.update((list) => [
-      { id, message, tone },
-      ...list.filter((item) => item.id !== id),
-    ]);
-    timers.set(id, setTimeout(() => dismiss(id), tone === "warning" ? 5000 : 3000));
+    const row = { id, message, tone };
+    // Expiry and an asynchronous stop receipt belong to this write only.
+    const dismissIfCurrent = () => {
+      if (rows().includes(row)) dismiss(id);
+    };
+    timers.set(id, setTimeout(dismissIfCurrent, tone === "warning" ? 5000 : 3000));
+    rows.update((list) => [row, ...list.filter((item) => item.id !== id)]);
+    return id === "voiceRelease" ? { dismissIfCurrent } : undefined;
   }
   function bind(id: string, read: () => string, tone?: Toast["tone"]) {
     effect(() => {

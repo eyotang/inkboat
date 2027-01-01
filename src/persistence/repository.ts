@@ -430,6 +430,23 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
       if (id === revision) return { ...outcome, revision: id };
     }
   }
+  // A marker write can fail after the file rename. Inspect the actual files
+  // as well as any inline records, including removed cards and shared copies.
+  async function discardUnreferenced(id: string, remove: () => Promise<void>) {
+    await guard.exclusive(async () => {
+      const records = [await storage.getItem(key), await storage.getItem(backupKey)];
+      if (dataDir) {
+        records.push(await readRecord(null, mainPath), await readRecord(null, backupPath));
+        if ((records[0] === "@file" && !records[2]) || (records[1] === "@file" && !records[3])) return;
+      }
+      for (const raw of records) {
+        if (raw == null || (dataDir && raw === "@file")) continue;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed?.books) || JSON.stringify(parsed).includes(id)) return;
+      }
+      await remove();
+    });
+  }
   const snapshotKey = (path: string) => "editor.before." + disk.fingerprint(path);
   async function readSnapshot(path: string) {
     const stored = await storage.getItem(snapshotKey(path));
@@ -584,6 +601,8 @@ export function createRepository(disk: Disk, report: (status: string) => void) {
   }
   return {
     serialize,
+    discardUnreferenced,
+    stageAttachment: guard.exclusive,
     refreshStudy,
     checkStudy,
     importStudy,

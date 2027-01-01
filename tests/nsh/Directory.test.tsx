@@ -325,11 +325,14 @@ test("窄窗口卷章弹窗保持可操作，输入简介时不能直接关闭�
   await a.type("id:section-summary", "一段开篇");
   await a.window("main").pressClose();
   expect(a.windowIds().length).toBe(1);
+  await a.waitFor("请先保存或取消当前编辑");
+  expect(a.shows("id:exitReview")).toBe(true);
+  await a.press("继续编辑");
+  expect(a.shows("id:exitReview")).toBe(false);
   expect(a.value("id:section-summary")).toBe("一段开篇");
   expect(a.layout("创建卷")?.clipped).toBe(false);
   await a.press("创建卷");
   await a.waitFor("第三卷");
-  await a.press("继续编辑");
   await a.press("新建章节");
   expect(a.value("id:chapterTitle")).toBe("第1章");
   expect(a.shows("id:directory-name")).toBe(false);

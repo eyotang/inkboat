@@ -66,7 +66,9 @@ export function ToastHost(p: {
   const toast = p.app.toast;
   const active = p.modal ? toast.mountDialog() : () => !toast.dialog();
   const rows = computed(() =>
-    active() ? [...toast.rows(), ...(p.notices ?? [])].slice(0, 3) : [],
+    active() && !p.app.closing.warning()
+      ? [...toast.rows(), ...(p.notices ?? [])].slice(0, 3)
+      : [],
   );
   function List() {
     return (

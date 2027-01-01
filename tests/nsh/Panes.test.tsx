@@ -1,5 +1,5 @@
 import { open, test, expect } from "nsh/test";
-test("全库灵感编辑同步至来源书速记，取消关联保留双份", async () => {
+test("未共享灵感不跨书，回到来源书编辑同步速记，取消关联保留双份", async () => {
   const opts = { platform: "macos" as const, width: 1100, height: 900 };
   const app = await open("../../App.tsx", opts);
   await app.waitFor("尚未写入");
@@ -9,6 +9,15 @@ test("全库灵感编辑同步至来源书速记，取消关联保留双份", as
   await app.press("同步速记到灵感卡");
   await app.press("书架");
   await app.press("新建作品");
+  await app.press("工具");
+  await app.press("参考与素材");
+  await app.press("灵感卡");
+  await app.press("查看全库灵感");
+  await app.waitFor("全库 · 灵感 · 0 条");
+  expect(app.shows("作品 1 · 灵感速记")).toBe(false);
+  await app.press("收起参考");
+  await app.press("书架");
+  await app.press("作品 1");
   await app.press("工具");
   await app.press("参考与素材");
   await app.press("灵感卡");

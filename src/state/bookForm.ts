@@ -54,7 +54,7 @@ function editableProfile(info?: BookProfile): BookProfile {
 }
 
 export function createBookForm(
-  { data, ready, edit, untouched, repo }: Session,
+  { data, ready, edit, untouched, repo, canChangeBook }: Session,
   disk: Desktop,
   services: Pick<Services, "cover" | "runLocal">,
 ) {
@@ -155,6 +155,7 @@ export function createBookForm(
     if (info.intro.length > 500 && info.intro !== original?.profile?.intro)
       return validate("作品简介不能超过 500 字符");
     const now = Date.now();
+    if (!original && !canChangeBook()) return false;
     const reuse = !original && untouched();
     const item =
       original ?? (reuse ? data().books[0] : book(data().books.length + 1));

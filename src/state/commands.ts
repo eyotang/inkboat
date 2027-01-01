@@ -121,7 +121,7 @@ export function chooseSearchResult(app: ApplicationState, i: number) {
     const index = app.session
       .data()
       .books.findIndex((b) => b.localBookId === row.id);
-    if (index < 0) return;
+    if (index < 0 || (index !== app.session.data().index && !app.session.canChangeBook())) return;
     if (
       app.layout === "desktop" &&
       !app.navigation.shelf() &&
@@ -164,6 +164,7 @@ export function chooseSearchResult(app: ApplicationState, i: number) {
 export function bindShortcuts(app: ApplicationState) {
   const nav = app.navigation;
   const blocked = () =>
+    !!app.closing.warning() ||
     app.miaobi.historyOpen() ||
     !!app.miaobi.removal() ||
     app.wordLibrary.visible() ||

@@ -135,6 +135,7 @@ export function createListeningHistory(
   function open(book: Book) {
     const at = session.data().books.indexOf(book);
     if (!session.ready() || at < 0 || session.untouched()) return false;
+    if (session.data().index !== at && !session.canChangeBook()) return false;
     if (session.data().index !== at)
       session.edit(() => {
         session.data().index = at;

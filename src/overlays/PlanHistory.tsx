@@ -276,6 +276,7 @@ export function PlanHistory(p: { app: App }) {
     const i = data().books.indexOf(owner);
     if (i < 0 || !owner.plans.includes(row) || app.plans.busy()) return;
     if (owner !== b()) {
+      if (!app.session.canChangeBook()) return;
       if (app.navigation.shelf())
         app.session.edit(() => {
           data().index = i;
@@ -288,7 +289,7 @@ export function PlanHistory(p: { app: App }) {
   }
   function enter(target: Book, queue = false) {
     const i = data().books.indexOf(target);
-    if (i < 0) return;
+    if (i < 0 || (target !== b() && !app.session.canChangeBook())) return;
     app.manuscript.selectBook(i);
     if (queue) app.navigation.section.set("模型草稿");
   }

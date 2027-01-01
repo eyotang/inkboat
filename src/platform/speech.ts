@@ -1,12 +1,16 @@
-import { AudioPlayer } from "nsh";
+import { AudioPlayer, platform } from "nsh";
 import process from "process";
-import { mkdir } from "fs/promises";
-import { writeSpeech, sweepSpeech } from "./speechFiles";
-import { maxSpeechBytes, type SpeechAudio } from "../core/speech";
+import { legacyCopies } from "./speechFiles";
+import type { SpeechAudio } from "../core/speech";
+import { memoryPlayer, type MemorySpeech } from "../core/speechPlayer";
 import { localSpeech } from "../core/reading";
 
-export function recoverSpeech() {
-  if (process.dataDir) void sweepSpeech(process.dataDir).catch(() => {});
+export async function recoverSpeech(warn: (message: string) => void) {
+  if (!process.dataDir) return;
+  const found = await legacyCopies(process.dataDir).catch(() => undefined);
+  if (found !== false) warn(found
+    ? "发现旧版临时语音副本，无法确认归属，已保留。请检查应用数据目录"
+    : "无法核实旧版临时语音副本，未删除任何文件");
 }
 
 export function speak(
@@ -38,63 +42,22 @@ export function speak(
   return { done, stop: () => child.kill() };
 }
 
-// AudioPlayer requires a file URL. Keep the authenticated response and the
-// remote URL out of the player. Release the temporary clip on every exit.
 export function playSpeech(
   audio: SpeechAudio,
   rate: number,
   volume: number,
   progress?: (seconds: number) => void,
+  native?: MemorySpeech,
 ) {
-  let stopped = false;
-  let finish = (ok: boolean) => {};
-  const done = (async () => {
-    const base = process.dataDir;
-    if (
-      !base ||
-      !["mp3", "wav"].includes(audio.format) ||
-      !audio.bytes.length ||
-      audio.bytes.length > maxSpeechBytes
-    )
-      return false;
-    let file: Awaited<ReturnType<typeof writeSpeech>> | undefined;
-    let player: AudioPlayer | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await mkdir(base, { recursive: true });
-      if (stopped) return false;
-      file = await writeSpeech(base, audio);
-      if (stopped) return false;
-      player = new AudioPlayer(
-        "file://" + file.path.split("/").map(encodeURIComponent).join("/"),
-        { rate, volume },
-      );
-      const ended = new Promise<boolean>((resolve) => {
-        finish = resolve;
-      });
-      player.on("end", () => finish(true));
-      player.on("error", () => finish(false));
-      // Voice notes have an independent startup and inactivity deadline.
-      // Keep the existing total timeout only for synthesized reading.
-      if (progress) player.on("progress", (e) => progress(e.currentTime));
-      else timer = setTimeout(() => finish(false), 180000);
-      void player.play().catch(() => finish(false));
-      return await ended;
-    } catch {
-      return false;
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      try {
-        player?.dispose();
-      } catch {}
-      await file?.release();
-    }
-  })();
-  return {
-    done,
-    stop() {
-      stopped = true;
-      finish(false);
-    },
-  };
+  // NSH 0.10.1 on macOS treats data URLs as paths. Sound.load also
+  // writes a temporary file. Only the native memory bridge is suitable.
+  if (platform.os === "macos" && !native) {
+    return {
+      done: Promise.resolve(false),
+      stop() {},
+      problem: () => "当前 macOS 开发入口未加载语音播放桥。请先保存草稿，再从 mac-target.mjs 生成的目录启动完整版。",
+    };
+  }
+  return memoryPlayer(audio, rate, volume, progress,
+    uri => new AudioPlayer(uri, { rate, volume }), native);
 }

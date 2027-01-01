@@ -106,7 +106,7 @@ export function MyBooks(p: { app: ApplicationState }) {
   cleanup(app.bookTransfer.close);
   function navigate(item: Book, mode: "write" | "edit" | "listen") {
     const index = data().books.indexOf(item);
-    if (index < 0 || !app.session.ready()) return;
+    if (index < 0 || !app.session.ready() || (item !== b() && !app.session.canChangeBook())) return;
     if (app.palette.visible()) app.palette.toggle();
     app.desk.focus.set(false);
     app.navigation.typesetting.set(null);

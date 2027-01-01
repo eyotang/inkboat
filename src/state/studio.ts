@@ -374,7 +374,7 @@ export function createStudio(
   }
   function chooseOwner(book: Book) {
     const index = data().books.indexOf(book);
-    if (index < 0 || !ready() || failed() || busy() || book === b()) return;
+    if (index < 0 || !ready() || failed() || busy() || book === b() || !session.canChangeBook()) return;
     edit(() => {
       data().index = index;
     });
@@ -604,7 +604,7 @@ export function createStudio(
   }
   function add() {
     const value = staged();
-    if (!value || !ready() || failed() || busy()) return;
+    if (!value || !ready() || failed() || busy() || !session.canChangeBook()) return;
     reset();
     edit(() => {
       // Attachments publish synchronously.
@@ -617,6 +617,7 @@ export function createStudio(
     const index = data().books.indexOf(owner);
     if (index < 0 || !ready() || failed() || studies.foreground()) return;
     if (owner !== b()) {
+      if (!session.canChangeBook()) return;
       // Browsing another window's live queue must not rewrite its selection.
       if (studies.windows.observing()) data.set({...data(),index});
       else edit(() => { data().index = index; });
