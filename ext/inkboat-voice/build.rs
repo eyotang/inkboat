@@ -61,7 +61,7 @@ fn main() {
         cc::Build::new()
             .cpp(true)
             .file("src/memory.cpp")
-            .flag("/std:c++17")
+            .flag("/std:c++20")
             .flag("/EHsc")
             .compile("inkboat_memory");
         println!("cargo:rustc-link-lib=windowsapp");
